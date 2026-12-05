@@ -1,0 +1,26 @@
+{
+  "showcaseUrl": "cards/showcase.html",
+  "count": 2,
+  "items": [
+    {
+      "slug": "christmas-vintage",
+      "name": "雪夜复古烫金",
+      "occasion": "圣诞 / 元旦",
+      "finishLabel": "水粉笔触 + 真金反光 + 飘雪",
+      "summary": "墨绿冬青烫金雕花框 + 雪夜暖灯木屋原画，随光标晃动呈现真实金属反光与细雪飘落。",
+      "tierHint": "19.9 定制同款工艺",
+      "standaloneUrl": "cards/christmas-vintage.html",
+      "featured": true
+    },
+    {
+      "slug": "starry-birthday",
+      "name": "星河许愿灯",
+      "occasion": "生日惊喜 / 异地恋告白",
+      "finishLabel": "香槟玫瑰金 + 流星 + 飘心",
+      "summary": "午夜星空、星轨雕花、两盏缓缓升起的暖光孔明灯与点亮蜡烛的生日蛋糕，配流星与星芒闪烁。",
+      "tierHint": "39.9 精修同款工艺",
+      "standaloneUrl": "cards/starry-birthday.html",
+      "featured": true
+    }
+  ]
+}

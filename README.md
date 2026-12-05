@@ -1,0 +1,46 @@
+# MCS 个人网站与 3D 互动电子贺卡工坊
+
+本仓库包含两部分：
+1. `site/`：MCS 个人品牌网站（静态网页，零后端依赖，可直接部署到 GitHub Pages / Cloudflare Pages / Netlify）。
+2. `card-studio/`：基于主知识库权威 Skill（`skills/interactive-greeting-card`，MIT 协议可商用）的 3D 互动贺卡自动化构建流水线。
+
+## 日常最常用：30 秒生成一张新贺卡
+
+### 方式 A：批量更新网站展厅样品
+1. 把新封面图放进 `card-studio/artworks/`；
+2. 在 `card-studio/cards.json` 追加一项卡片配置（标题、祝福语、烫金色系、特效等）；
+3. 运行构建脚本：
+   ```powershell
+   python card-studio/build_cards.py
+   ```
+   脚本会自动校验配置、生成单卡 HTML 到 `site/cards/<slug>.html`、更新多卡展厅 `site/cards/showcase.html`，并同步 `site/cards/manifest.json`（网站首页会自动读取展示，无需手改 HTML）。
+
+### 方式 B：客户下单，快速出一张独立交付链接
+```powershell
+python card-studio/build_cards.py --quick `
+  --slug order-20261224-alice `
+  --title "圣诞快乐 · Alice" `
+  --image "card-studio/artworks/christmas-vintage-gold.jpg" `
+  --message "亲爱的 Alice，\n愿这个冬天所有温暖都奔你而来。\n圣诞快乐！\n—— 你的名字" `
+  --sender "MCS" `
+  --finish paint --foil gold --snow --sparkle
+```
+生成的单个自包含 HTML 会保存在 `site/cards/orders/order-20261224-alice.html`，推送上线后把对应 URL 发给买家即可。
+
+## 替换成你自己的收款 / 联系二维码
+
+把你的真实二维码图片保存为以下路径，网站会自动替换占位框：
+- 微信二维码：`site/assets/wechat-qr.png`
+- 小红书二维码：`site/assets/xhs-qr.png`
+
+## 本地预览
+
+```powershell
+python -m http.server 8080 --directory site
+```
+浏览器打开 `http://localhost:8080` 即可预览完整网站与 3D 互动贺卡。
+
+## 一键上线（推荐 GitHub Pages，免费）
+
+1. 在 GitHub 新建公开仓库（例如 `mcs-site` 或 `<你的用户名>.github.io`）；
+2. 将本项目推送上去，在仓库 `Settings -> Pages` 选择从 `site/` 目录（或 GitHub Actions）发布，几分钟即可获得可分享的正式网址。

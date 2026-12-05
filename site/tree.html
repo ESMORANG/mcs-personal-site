@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>3D 星海照片圣诞树 · MCS 互动实验室</title>
+  <meta name="description" content="MCS 自研互动 3D 粒子照片圣诞树：支持鼠标/触控变形、本地上传回忆照片挂上树、可选摄像头 AI 手势控制（张手炸裂成星海，握拳聚合成圣诞树）。" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <style>
+    :root {
+      --bg: #070B14;
+      --panel: rgba(13, 20, 34, 0.78);
+      --border: rgba(214, 178, 110, 0.28);
+      --gold: #E4C27A;
+      --text: #F2EFE8;
+      --muted: #A3AEBF;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #121E36 0%, #070B14 70%);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hud-top {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top));
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+    .hud-brand, .hud-status {
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .hud-brand a {
+      color: var(--gold);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-block;
+      margin-bottom: 2px;
+    }
+    .hud-brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .hud-brand p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .hud-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      max-width: 280px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+      flex: none;
+      box-shadow: 0 0 10px var(--gold);
+    }
+    .dot.is-live {
+      background: #4ADE80;
+      box-shadow: 0 0 10px #4ADE80;
+    }
+    .hud-bottom {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      width: min(calc(100% - 24px), 720px);
+      padding: 10px 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      border-radius: 16px;
+    }
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    }
+    .ctrl-btn:hover {
+      background: rgba(228, 194, 122, 0.18);
+      border-color: var(--gold);
+    }
+    .ctrl-btn:active { transform: scale(0.98); }
+    .ctrl-btn.is-primary {
+      background: linear-gradient(135deg, #D5A852, #A67B2B);
+      color: #0A0E17;
+      border-color: transparent;
+      font-weight: 700;
+    }
+    .ctrl-btn.is-active {
+      background: rgba(74, 222, 128, 0.18);
+      border-color: #4ADE80;
+      color: #D9FDE5;
+    }
+    #cam-preview {
+      position: fixed;
+      right: 16px;
+      bottom: 92px;
+      width: 152px;
+      height: 114px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: none;
+      z-index: 18;
+      background: #000;
+    }
+    .photo-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(4, 7, 14, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .photo-modal.is-open { display: flex; }
+    .polaroid-zoom {
+      background: #FAF8F3;
+      color: #1A1F29;
+      padding: 14px 14px 20px;
+      border-radius: 6px;
+      max-width: min(380px, 92vw);
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+    .polaroid-zoom img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 2px;
+      display: block;
+      margin-bottom: 12px;
+    }
+    .polaroid-zoom p {
+      margin: 0 0 12px;
+      font-size: 0.96rem;
+      font-weight: 600;
+    }
+    .polaroid-zoom button {
+      border: 0;
+      background: #1A1F29;
+      color: #fff;
+      padding: 8px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .hint-badge {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%);
+      font-size: 0.78rem;
+      color: rgba(242, 239, 232, 0.65);
+      pointer-events: none;
+      text-align: center;
+      width: 90%;
+    }
+    @media (max-width: 640px) {
+      .hud-status { display: none; }
+      .ctrl-btn { padding: 8px 11px; font-size: 0.8rem; }
+      .hint-badge { bottom: 118px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <header class="hud-top">
+    <div class="hud-brand">
+      <a href="index.html">返回 MCS 个人主页</a>
+      <h1>3D 星海照片圣诞树</h1>
+      <p>拖动旋转 · 点照片放大 · 支持上传你的相册或开启手势</p>
+    </div>
+    <div class="hud-status" id="gesture-status">
+      <span class="dot" id="status-dot"></span>
+      <span id="status-text">触控模式：点击下方按钮或按空格切换形态</span>
+    </div>
+  </header>
+
+  <p class="hint-badge" id="hint-text">当前形态：发光圣诞树（点击「炸裂成星海」或按空格键散开照片墙）</p>
+
+  <video id="cam-preview" playsinline muted></video>
+
+  <div class="hud-bottom">
+    <button type="button" class="ctrl-btn is-primary" id="btn-morph">炸裂成星海照片墙</button>
+    <button type="button" class="ctrl-btn" id="btn-gesture">开启 AI 手势控制</button>
+    <label class="ctrl-btn" for="photo-upload" style="display:inline-flex;align-items:center;">
+      上传照片挂上树
+      <input id="photo-upload" type="file" accept="image/*" multiple hidden />
+    </label>
+    <button type="button" class="ctrl-btn" id="btn-music">八音盒旋律：关</button>
+    <a class="ctrl-btn" href="index.html#pricing" style="text-decoration:none;">定制专属版</a>
+  </div>
+
+  <div class="photo-modal" id="photo-modal" role="dialog" aria-modal="true">
+    <div class="polaroid-zoom">
+      <img id="modal-img" alt="回忆拍立得放大预览" />
+      <p id="modal-caption"></p>
+      <button type="button" id="modal-close">关闭预览</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+    const canvas = document.getElementById("scene");
+    const btnMorph = document.getElementById("btn-morph");
+    const btnGesture = document.getElementById("btn-gesture");
+    const btnMusic = document.getElementById("btn-music");
+    const photoUpload = document.getElementById("photo-upload");
+    const statusDot = document.getElementById("status-dot");
+    const statusText = document.getElementById("status-text");
+    const hintText = document.getElementById("hint-text");
+    const camPreview = document.getElementById("cam-preview");
+    const photoModal = document.getElementById("photo-modal");
+    const modalImg = document.getElementById("modal-img");
+    const modalCaption = document.getElementById("modal-caption");
+    const modalClose = document.getElementById("modal-close");
+
+    // Renderer & Scene
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x070b14, 0.038);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.3, 10.6);
+
+    const root = new THREE.Group();
+    scene.add(root);
+
+    // Glow sprite texture for soft glowing particles
+    function makeGlowTexture() {
+      const c = document.createElement("canvas");
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext("2d");
+      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, "rgba(255,255,255,1)");
+      g.addColorStop(0.28, "rgba(255,244,210,0.85)");
+      g.addColorStop(0.65, "rgba(255,210,130,0.22)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+    const glowTex = makeGlowTexture();
+
+    // 1. Tree Particles (3200 particles morphing between conical Christmas tree & starry galaxy)
+    const COUNT = 3200;
+    const treePos = new Float32Array(COUNT * 3);
+    const galaxyPos = new Float32Array(COUNT * 3);
+    const curPos = new Float32Array(COUNT * 3);
+    const colors = new Float32Array(COUNT * 3);
+
+    const palette = [
+      new THREE.Color("#2D9C6A"), // pine emerald
+      new THREE.Color("#1E7A50"), // deep fir
+      new THREE.Color("#F3CE78"), // warm champagne gold
+      new THREE.Color("#FFE8B0"), // starlight white-gold
+      new THREE.Color("#D94E5A"), // berry crimson ornament
+    ];
+
+    for (let i = 0; i < COUNT; i++) {
+      const t = i / COUNT;
+      // Spiral cone for Christmas tree
+      const height = t * 6.8 - 2.9; // -2.9 to +3.9
+      const radiusBase = (1 - t) * 2.55;
+      const angle = t * Math.PI * 26 + (Math.random() - 0.5) * 0.6;
+      const jitterR = radiusBase * (0.72 + Math.random() * 0.34);
+      const tx = Math.cos(angle) * jitterR;
+      const tz = Math.sin(angle) * jitterR;
+      const ty = height + (Math.random() - 0.5) * 0.16;
+
+      treePos[i * 3] = tx;
+      treePos[i * 3 + 1] = ty;
+      treePos[i * 3 + 2] = tz;
+
+      // Galaxy sphere/ring burst
+      const u = Math.random();
+      const v = Math.random();
+      const theta = u * Math.PI * 2;
+      const phi = Math.acos(2 * v - 1);
+      const rad = 3.2 + Math.random() * 5.2;
+      galaxyPos[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+      galaxyPos[i * 3 + 1] = rad * Math.cos(phi) * 0.68 + 0.4;
+      galaxyPos[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+
+      curPos[i * 3] = tx;
+      curPos[i * 3 + 1] = ty;
+      curPos[i * 3 + 2] = tz;
+
+      // Color distribution: mostly pine + golden ribbon + crimson accents
+      let col;
+      const r = Math.random();
+      if (i % 11 === 0 || r < 0.28) col = palette[2];
+      else if (r < 0.38) col = palette[3];
+      else if (r < 0.46) col = palette[4];
+      else col = r < 0.72 ? palette[0] : palette[1];
+      colors[i * 3] = col.r;
+      colors[i * 3 + 1] = col.g;
+      colors[i * 3 + 2] = col.b;
+    }
+
+    const treeGeo = new THREE.BufferGeometry();
+    treeGeo.setAttribute("position", new THREE.BufferAttribute(curPos, 3));
+    treeGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+    const treeMat = new THREE.PointsMaterial({
+      size: 0.16,
+      map: glowTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const treePoints = new THREE.Points(treeGeo, treeMat);
+    root.add(treePoints);
+
+    // 2. Top Star
+    const starGroup = new THREE.Group();
+    const starCore = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.32, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffe69c })
+    );
+    const starSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: glowTex, color: 0xffd573, transparent: true, blending: THREE.AdditiveBlending })
+    );
+    starSprite.scale.set(2.1, 2.1, 1);
+    starGroup.add(starCore, starSprite);
+    starGroup.position.set(0, 4.15, 0);
+    root.add(starGroup);
+
+    // 3. Background Snow
+    const SNOW_COUNT = 550;
+    const snowArr = new Float32Array(SNOW_COUNT * 3);
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      snowArr[i * 3] = (Math.random() - 0.5) * 24;
+      snowArr[i * 3 + 1] = Math.random() * 14 - 5;
+      snowArr[i * 3 + 2] = (Math.random() - 0.5) * 20;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowArr, 3));
+    const snowPoints = new THREE.Points(
+      snowGeo,
+      new THREE.PointsMaterial({ size: 0.09, map: glowTex, color: 0xdbeafe, transparent: true, opacity: 0.55, depthWrite: false })
+    );
+    scene.add(snowPoints);
+
+    // 4. Polaroid Photo Ornaments (10 cards — default artistic holiday cards, replaceable by user's own photos!)
+    const defaultMemories = [
+      { title: "雪夜的第一份祝福", sub: "Merry Christmas 2026", bg1: "#183B33", bg2: "#0B1F1B", accent: "#E4C27A" },
+      { title: "热红酒与暖黄路灯", sub: "Winter Warmth", bg1: "#4C1D24", bg2: "#1D0B0F", accent: "#F2C683" },
+      { title: "隔着山海也想见你", sub: "Across the Miles", bg1: "#1A2B4C", bg2: "#0C1528", accent: "#E9B9A6" },
+      { title: "把今年的好运存起来", sub: "2026 Memory", bg1: "#2A3452", bg2: "#12182B", accent: "#F6D98B" },
+      { title: "和你一起看的星河", sub: "Starlight Night", bg1: "#1E293B", bg2: "#0B1120", accent: "#93C5FD" },
+      { title: "冬日限定小确幸", sub: "Cozy December", bg1: "#3F2A1D", bg2: "#1B120C", accent: "#F5C97B" },
+      { title: "新的一年平安喜乐", sub: "Happy New Year", bg1: "#1A3344", bg2: "#0B1822", accent: "#FCD34D" },
+      { title: "每一张照片都闪闪发光", sub: "上传你的相册试试", bg1: "#3B1E36", bg2: "#190C18", accent: "#F9A8D4" },
+      { title: "岁岁常欢愉", sub: "Best Wishes", bg1: "#1E3A34", bg2: "#0C1B18", accent: "#E4C27A" },
+      { title: "MCS 互动实验室", sub: "定制你的专属照片树", bg1: "#1E3A5F", bg2: "#0C1A2E", accent: "#E4C27A" },
+    ];
+
+    function renderPolaroidTexture(mem, imgObj = null) {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 610;
+      const ctx = c.getContext("2d");
+      // Paper frame
+      ctx.fillStyle = "#FAF7F0";
+      ctx.fillRect(0, 0, 512, 610);
+      // Inner photo area
+      const px = 28, py = 28, pw = 456, ph = 456;
+      if (imgObj) {
+        const ir = imgObj.width / imgObj.height;
+        let sx = 0, sy = 0, sw = imgObj.width, sh = imgObj.height;
+        if (ir > 1) { sw = imgObj.height; sx = (imgObj.width - sw) / 2; }
+        else { sh = imgObj.width; sy = (imgObj.height - sh) / 2; }
+        ctx.drawImage(imgObj, sx, sy, sw, sh, px, py, pw, ph);
+      } else {
+        const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
+        g.addColorStop(0, mem.bg1);
+        g.addColorStop(1, mem.bg2);
+        ctx.fillStyle = g;
+        ctx.fillRect(px, py, pw, ph);
+        // Gold frame line & twinkling stars
+        ctx.strokeStyle = mem.accent;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(px + 18, py + 18, pw - 36, ph - 36);
+        ctx.fillStyle = mem.accent;
+        for (let s = 0; s < 16; s++) {
+          const rx = px + 36 + ((s * 97) % (pw - 72));
+          const ry = py + 36 + ((s * 61) % (ph - 72));
+          ctx.beginPath();
+          ctx.arc(rx, ry, (s % 3) + 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#FAF7F0";
+        ctx.font = "600 34px 'Noto Serif SC', Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.fillText(mem.title, 256, 250);
+        ctx.fillStyle = mem.accent;
+        ctx.font = "500 22px Georgia, serif";
+        ctx.fillText(mem.sub, 256, 300);
+      }
+      // Caption
+      ctx.fillStyle = "#262B36";
+      ctx.font = "600 26px 'Noto Sans SC', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(mem.title, 256, 556);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return { tex, dataUrl: c.toDataURL("image/jpeg", 0.9) };
+    }
+
+    const photoMeshes = [];
+    const photoGeo = new THREE.PlaneGeometry(0.86, 1.02);
+
+    defaultMemories.forEach((mem, idx) => {
+      const { tex, dataUrl } = renderPolaroidTexture(mem);
+      const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(photoGeo, mat);
+
+      // Position on tree
+      const frac = 0.14 + (idx / defaultMemories.length) * 0.72;
+      const yTree = frac * 5.8 - 2.3;
+      const rTree = (1 - frac) * 2.45 + 0.42;
+      const aTree = idx * 1.48;
+      const pTree = new THREE.Vector3(Math.cos(aTree) * rTree, yTree, Math.sin(aTree) * rTree);
+
+      // Position in galaxy ring (facing outward, easy to click!)
+      const aGal = (idx / defaultMemories.length) * Math.PI * 2;
+      const rGal = 4.5 + (idx % 2) * 0.85;
+      const yGal = (idx % 3 - 1) * 1.25 + 0.5;
+      const pGal = new THREE.Vector3(Math.cos(aGal) * rGal, yGal, Math.sin(aGal) * rGal);
+
+      mesh.position.copy(pTree);
+      mesh.userData = {
+        pTree,
+        pGal,
+        caption: mem.title,
+        dataUrl,
+        baseRotY: -aTree + Math.PI / 2,
+      };
+      root.add(mesh);
+      photoMeshes.push(mesh);
+    });
+
+    // State & Morph control
+    let targetMorph = 0; // 0 = tree, 1 = galaxy burst
+    let morph = 0;
+    let targetRotY = 0;
+    let rotY = 0;
+    let targetRotX = 0.05;
+    let rotX = 0.05;
+    let isDragging = false;
+    let dragStart = { x: 0, y: 0 };
+    let dragMoved = false;
+
+    function setMorphState(expanded) {
+      targetMorph = expanded ? 1 : 0;
+      btnMorph.textContent = expanded ? "握拳聚合 · 回到圣诞树" : "炸裂成星海照片墙";
+      hintText.textContent = expanded
+        ? "当前形态：星海回忆照片墙（点击任意一张拍立得可放大查看）"
+        : "当前形态：发光圣诞树（点击「炸裂成星海」或按空格键散开照片墙）";
+    }
+
+    btnMorph.addEventListener("click", () => setMorphState(targetMorph < 0.5));
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && !photoModal.classList.contains("is-open")) {
+        e.preventDefault();
+        setMorphState(targetMorph < 0.5);
+      } else if (e.code === "Escape") {
+        photoModal.classList.remove("is-open");
+      }
+    });
+
+    // Pointer rotation & raycast click on Polaroids
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      dragMoved = false;
+      dragStart = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      if (Math.hypot(dx, dy) > 6) dragMoved = true;
+      targetRotY += dx * 0.007;
+      targetRotX = Math.max(-0.45, Math.min(0.45, targetRotX + dy * 0.004));
+      dragStart = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener("pointerup", (e) => {
+      if (isDragging && !dragMoved) {
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(photoMeshes);
+        if (hits.length > 0) {
+          const m = hits[0].object;
+          modalImg.src = m.userData.dataUrl;
+          modalCaption.textContent = m.userData.caption;
+          photoModal.classList.add("is-open");
+        }
+      }
+      isDragging = false;
+    });
+    canvas.addEventListener("wheel", (e) => {
+      camera.position.z = Math.max(6.2, Math.min(15.5, camera.position.z + e.deltaY * 0.006));
+    }, { passive: true });
+
+    modalClose.addEventListener("click", () => photoModal.classList.remove("is-open"));
+    photoModal.addEventListener("click", (e) => {
+      if (e.target === photoModal) photoModal.classList.remove("is-open");
+    });
+
+    // Upload user's own photos onto the 3D Polaroids!
+    let nextUploadSlot = 0;
+    photoUpload.addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const slot = photoMeshes[nextUploadSlot % photoMeshes.length];
+            nextUploadSlot++;
+            const cleanTitle = file.name.replace(/\.[^.]+$/, "").slice(0, 14) || "专属回忆";
+            const { tex, dataUrl } = renderPolaroidTexture({ title: cleanTitle, sub: "" }, img);
+            slot.material.map.dispose();
+            slot.material.map = tex;
+            slot.material.needsUpdate = true;
+            slot.userData.caption = cleanTitle;
+            slot.userData.dataUrl = dataUrl;
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+      statusText.textContent = `已挂上 ${files.length} 张你的照片！炸裂成星海即可点开放大`;
+      photoUpload.value = "";
+    });
+
+    // Gentle WebAudio Music Box melody (zero external audio file dependency!)
+    let audioCtx = null;
+    let musicTimer = null;
+    let musicOn = false;
+    const notes = [
+      392.0, 440.0, 392.0, 329.63, 392.0, 440.0, 392.0, 329.63,
+      587.33, 587.33, 493.88, 523.25, 523.25, 392.0,
+      440.0, 440.0, 523.25, 493.88, 440.0, 392.0, 440.0, 392.0, 329.63,
+    ];
+    let noteIdx = 0;
+    function playBell(freq) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.2);
+    }
+    btnMusic.addEventListener("click", () => {
+      musicOn = !musicOn;
+      btnMusic.textContent = musicOn ? "八音盒旋律：开" : "八音盒旋律：关";
+      btnMusic.classList.toggle("is-active", musicOn);
+      if (musicOn) {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        playBell(notes[noteIdx++ % notes.length]);
+        musicTimer = setInterval(() => playBell(notes[noteIdx++ % notes.length]), 520);
+      } else {
+        clearInterval(musicTimer);
+      }
+    });
+
+    // Optional AI Hand Gesture Control (MediaPipe Hands loaded on-demand, local browser only)
+    let gestureActive = false;
+    let camStream = null;
+    let handsInstance = null;
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) return resolve();
+        const s = document.createElement("script");
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    async function toggleGesture() {
+      if (gestureActive) {
+        gestureActive = false;
+        if (camStream) camStream.getTracks().forEach((t) => t.stop());
+        camStream = null;
+        camPreview.style.display = "none";
+        btnGesture.classList.remove("is-active");
+        btnGesture.textContent = "开启 AI 手势控制";
+        statusDot.classList.remove("is-live");
+        statusText.textContent = "已关闭摄像头，切回鼠标/触控模式";
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusText.textContent = "当前浏览器不支持摄像头，可直接用按钮和拖动操作";
+        return;
+      }
+
+      btnGesture.textContent = "正在加载手势模型…";
+      try {
+        await loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js");
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: "user" } });
+        camPreview.srcObject = camStream;
+        await camPreview.play();
+        camPreview.style.display = "block";
+
+        handsInstance = new window.Hands({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`,
+        });
+        handsInstance.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
+        handsInstance.onResults((results) => {
+          if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) return;
+          const lm = results.multiHandLandmarks[0];
+          const wrist = lm[0];
+          const tips = [8, 12, 16, 20];
+          let avgDist = 0;
+          tips.forEach((idx) => {
+            avgDist += Math.hypot(lm[idx].x - wrist.x, lm[idx].y - wrist.y);
+          });
+          avgDist /= tips.length;
+          // Open palm -> burst into starlight photo wall; closed fist -> gather into Christmas tree
+          if (avgDist > 0.34) {
+            setMorphState(true);
+            statusText.textContent = "检测到张开手掌 → 粒子炸裂成星海照片墙";
+          } else if (avgDist < 0.22) {
+            setMorphState(false);
+            statusText.textContent = "检测到握拳 → 粒子聚合成发光圣诞树";
+          }
+          // Hand horizontal motion subtly steers tree rotation
+          targetRotY = (0.5 - wrist.x) * 4.2;
+        });
+
+        gestureActive = true;
+        btnGesture.classList.add("is-active");
+        btnGesture.textContent = "关闭 AI 手势控制";
+        statusDot.classList.add("is-live");
+        statusText.textContent = "手势已就绪：张手炸裂 · 握拳聚合 · 左右摆手旋转";
+
+        const pump = async () => {
+          if (!gestureActive) return;
+          if (camPreview.readyState >= 2) {
+            try { await handsInstance.send({ image: camPreview }); } catch {}
+          }
+          requestAnimationFrame(pump);
+        };
+        requestAnimationFrame(pump);
+      } catch {
+        btnGesture.textContent = "开启 AI 手势控制";
+        statusText.textContent = "未获取到摄像头权限或网络受限，已保留触控/空格交互";
+      }
+    }
+    btnGesture.addEventListener("click", toggleGesture);
+
+    // Resize & Animation Loop
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      morph += (targetMorph - morph) * Math.min(1, dt * 3.6);
+      if (!isDragging && !gestureActive) {
+        targetRotY += dt * (morph > 0.5 ? 0.14 : 0.28);
+      }
+      rotY += (targetRotY - rotY) * Math.min(1, dt * 5.0);
+      rotX += (targetRotX - rotX) * Math.min(1, dt * 5.0);
+      root.rotation.y = rotY;
+      root.rotation.x = rotX;
+
+      // Interpolate 3200 particles
+      const posAttr = treeGeo.attributes.position;
+      const arr = posAttr.array;
+      for (let i = 0; i < COUNT * 3; i += 3) {
+        const swirl = Math.sin(elapsed * 1.1 + i * 0.01) * 0.03 * (0.4 + morph);
+        arr[i] = treePos[i] + (galaxyPos[i] - treePos[i]) * morph + swirl;
+        arr[i + 1] = treePos[i + 1] + (galaxyPos[i + 1] - treePos[i + 1]) * morph;
+        arr[i + 2] = treePos[i + 2] + (galaxyPos[i + 2] - treePos[i + 2]) * morph;
+      }
+      posAttr.needsUpdate = true;
+
+      // Top star scales gently
+      starCore.rotation.y = elapsed * 1.4;
+      starGroup.scale.setScalar(1 - morph * 0.55 + Math.sin(elapsed * 3) * 0.05);
+
+      // Photos glide smoothly and face viewer in galaxy mode
+      photoMeshes.forEach((m, idx) => {
+        m.position.lerpVectors(m.userData.pTree, m.userData.pGal, morph);
+        m.position.y += Math.sin(elapsed * 1.4 + idx) * 0.04;
+        const sc = 1 + morph * 0.45;
+        m.scale.setScalar(sc);
+        m.lookAt(camera.position);
+      });
+
+      // Snowfall
+      const sArr = snowGeo.attributes.position.array;
+      for (let i = 0; i < SNOW_COUNT; i++) {
+        sArr[i * 3 + 1] -= dt * 0.55;
+        if (sArr[i * 3 + 1] < -5.5) sArr[i * 3 + 1] = 8.5;
+      }
+      snowGeo.attributes.position.needsUpdate = true;
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
