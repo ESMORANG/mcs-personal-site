@@ -23,9 +23,32 @@
   const btnLivePreview = document.getElementById("btn-live-preview");
   const btnSyncOrder = document.getElementById("btn-sync-order");
 
+  const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
   const templateCache = new Map();
   let uploadedPhotoDataUrl = null;
   let uploadedPhotoName = "";
+
+  function isSafeCardUrl(url) {
+    if (typeof url !== "string") return false;
+    const trimmed = url.trim();
+    if (!/^cards\/[a-zA-Z0-9._/-]+\.html$/.test(trimmed)) return false;
+    return !trimmed.includes("..");
+  }
+
+  // Graceful QR image fallback without inline onerror handlers
+  document.querySelectorAll(".qr-frame img").forEach((img) => {
+    const showFallback = () => {
+      img.style.display = "none";
+      const placeholder = img.nextElementSibling;
+      if (placeholder && placeholder.classList.contains("qr-placeholder")) {
+        placeholder.style.display = "flex";
+      }
+    };
+    img.addEventListener("error", showFallback);
+    if (img.complete && img.naturalWidth === 0) {
+      showFallback();
+    }
+  });
 
   let toastTimer = null;
   function showToast(msg) {
@@ -55,13 +78,13 @@
 
     const src = btn.dataset.cardSrc;
     const standalone = btn.dataset.standalone || src;
-    if (src) {
+    if (src && isSafeCardUrl(src)) {
       stageFrame.removeAttribute("srcdoc");
       if (stageFrame.getAttribute("src") !== src) {
         stageFrame.setAttribute("src", src);
       }
     }
-    if (stageOpenLink) {
+    if (stageOpenLink && isSafeCardUrl(standalone)) {
       stageOpenLink.setAttribute("href", standalone);
     }
     if (stageLabel) {
@@ -87,9 +110,37 @@
         if (custPhotoHint) custPhotoHint.textContent = "留空则使用上面选中的复古烫金原画";
         return;
       }
+      if (!file.type || !file.type.startsWith("image/")) {
+        uploadedPhotoDataUrl = null;
+        uploadedPhotoName = "";
+        custPhoto.value = "";
+        if (custPhotoHint) custPhotoHint.textContent = "仅支持图片文件（JPG / PNG / WebP）";
+        showToast("请选择有效的图片文件");
+        return;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        uploadedPhotoDataUrl = null;
+        uploadedPhotoName = "";
+        custPhoto.value = "";
+        if (custPhotoHint) custPhotoHint.textContent = "图片体积需在 15MB 以内，请压缩后重试";
+        showToast("图片超过 15MB 上限，请换一张小一点的照片");
+        return;
+      }
       const reader = new FileReader();
+      reader.onerror = () => {
+        uploadedPhotoDataUrl = null;
+        uploadedPhotoName = "";
+        if (custPhotoHint) custPhotoHint.textContent = "图片读取失败，请重新选择";
+        showToast("图片读取失败，请重试");
+      };
       reader.onload = () => {
         const img = new Image();
+        img.onerror = () => {
+          uploadedPhotoDataUrl = null;
+          uploadedPhotoName = "";
+          if (custPhotoHint) custPhotoHint.textContent = "无法解析该图片格式，请改用 JPG 或 PNG";
+          showToast("无法解析该图片，请换一张常见格式图片");
+        };
         img.onload = () => {
           const maxSide = 1200;
           let w = img.width;
@@ -117,6 +168,7 @@
   }
 
   async function fetchCardTemplateHtml(url) {
+    if (!isSafeCardUrl(url)) throw new Error("Invalid card template URL");
     if (templateCache.has(url)) return templateCache.get(url);
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -264,19 +316,23 @@ ${msg}`;
       const manifest = await res.json();
       if (!Array.isArray(manifest.items) || manifest.items.length === 0) return;
 
+      const validItems = manifest.items.filter((item) => item && isSafeCardUrl(item.standaloneUrl));
+      if (validItems.length === 0) return;
+      const safeShowcaseUrl = isSafeCardUrl(manifest.showcaseUrl) ? manifest.showcaseUrl : "cards/showcase.html";
+
       if (switcher) {
         switcher.innerHTML = "";
         const allBtn = document.createElement("button");
         allBtn.type = "button";
         allBtn.className = "tab-btn is-active";
-        allBtn.dataset.cardSrc = manifest.showcaseUrl || "cards/showcase.html";
-        allBtn.dataset.standalone = manifest.showcaseUrl || "cards/showcase.html";
+        allBtn.dataset.cardSrc = safeShowcaseUrl;
+        allBtn.dataset.standalone = safeShowcaseUrl;
         allBtn.setAttribute("role", "tab");
         allBtn.setAttribute("aria-selected", "true");
         allBtn.textContent = "全部样品合集";
         switcher.appendChild(allBtn);
 
-        manifest.items.forEach((item) => {
+        validItems.forEach((item) => {
           const b = document.createElement("button");
           b.type = "button";
           b.className = "tab-btn";
@@ -290,7 +346,7 @@ ${msg}`;
       }
 
       if (custTemplate) {
-        custTemplate.innerHTML = manifest.items
+        custTemplate.innerHTML = validItems
           .map(
             (item) =>
               `<option value="${escapeHtml(item.standaloneUrl)}">${escapeHtml(item.name)}${
@@ -301,7 +357,7 @@ ${msg}`;
       }
 
       if (catalogEl) {
-        catalogEl.innerHTML = manifest.items
+        catalogEl.innerHTML = validItems
           .map(
             (item) => `
           <article class="catalog-row">
@@ -311,7 +367,7 @@ ${msg}`;
             </div>
             <div class="catalog-meta">
               ${item.finishLabel ? `<span class="meta-tag">${escapeHtml(item.finishLabel)}</span>` : ""}
-              <a class="text-link" href="${escapeHtml(item.standaloneUrl)}" target="_blank" rel="noopener">打开单卡链接</a>
+              <a class="text-link" href="${escapeHtml(item.standaloneUrl)}" target="_blank" rel="noopener noreferrer">打开单卡链接</a>
             </div>
           </article>`
           )

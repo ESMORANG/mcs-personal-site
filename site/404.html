@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <meta name="robots" content="noindex" />
+  <title>页面未找到 · MCS</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .not-found-wrap {
+      min-height: calc(100vh - 148px);
+      display: flex;
+      align-items: center;
+      padding: 64px 0;
+    }
+    .not-found-card {
+      max-width: 620px;
+      border-top: 2px solid var(--ink);
+      padding-top: 28px;
+    }
+    .not-found-code {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      color: var(--gilt);
+      margin: 0 0 12px;
+    }
+    .not-found-card h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.9rem, 4vw, 2.5rem);
+      line-height: 1.25;
+      margin: 0 0 14px;
+      font-weight: 600;
+    }
+    .not-found-card p {
+      color: var(--muted);
+      margin: 0 0 28px;
+      max-width: 52ch;
+    }
+    .not-found-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="返回 MCS 首页">
+        <span class="brand-mark">MCS</span>
+        <span class="brand-meta">南京 · 南航机器人工程</span>
+      </a>
+      <nav class="site-nav" aria-label="快捷导航">
+        <a href="/#card-studio">3D 贺卡定制台</a>
+        <a href="/tree.html">3D 照片圣诞树</a>
+        <a href="/#pricing">定制与价格</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="not-found-wrap">
+    <div class="container">
+      <section class="not-found-card" aria-labelledby="nf-title">
+        <p class="not-found-code">HTTP 404</p>
+        <h1 id="nf-title">这个页面地址不存在或已移动。</h1>
+        <p>请检查链接是否拼写完整，或直接从下方进入主页、3D 贺卡在线定制台与 3D 照片圣诞树。</p>
+        <div class="not-found-actions">
+          <a class="btn btn-primary" href="/">返回 MCS 首页</a>
+          <a class="btn btn-secondary" href="/#card-studio">打开 3D 贺卡定制台</a>
+          <a class="btn btn-secondary" href="/tree.html">试玩 3D 照片圣诞树</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>MCS · esmorang.dev</p>
+      <p class="footer-note">如确认是已交付贺卡链接失效，请联系 MCS 重新核对地址</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /cards/orders/
+
+Sitemap: https://esmorang.dev/sitemap.xml

@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net data: blob:; worker-src 'self' blob:; media-src 'self' mediastream: blob:;" />
   <title>3D 星海照片圣诞树 · MCS 互动实验室</title>
   <meta name="description" content="MCS 自研互动 3D 粒子照片圣诞树：支持鼠标/触控变形、本地上传回忆照片挂上树、可选摄像头 AI 手势控制（张手炸裂成星海，握拳聚合成圣诞树）。" />
   <link rel="canonical" href="https://esmorang.dev/tree.html" />
@@ -257,7 +259,7 @@
   </div>
 
   <script type="module">
-    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+    import * as THREE from "./vendor/three.module.min.js";
 
     const canvas = document.getElementById("scene");
     const btnMorph = document.getElementById("btn-morph");
@@ -273,8 +275,15 @@
     const modalCaption = document.getElementById("modal-caption");
     const modalClose = document.getElementById("modal-close");
 
-    // Renderer & Scene
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    // Renderer & Scene (graceful fallback if WebGL is unavailable)
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch {
+      hintText.textContent = "当前浏览器未开启 WebGL 3D 加速，请尝试使用系统自带浏览器（Safari / Chrome）打开。";
+      statusText.textContent = "WebGL 不可用";
+      throw new Error("WebGL unavailable");
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
 
@@ -576,14 +585,25 @@
     });
 
     // Upload user's own photos onto the 3D Polaroids!
+    const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
     let nextUploadSlot = 0;
     photoUpload.addEventListener("change", (e) => {
-      const files = Array.from(e.target.files || []);
+      const files = Array.from(e.target.files || []).slice(0, photoMeshes.length);
       if (!files.length) return;
+      let accepted = 0;
+      let skipped = 0;
       files.forEach((file) => {
+        if (!file.type || !file.type.startsWith("image/") || file.size > MAX_IMAGE_BYTES) {
+          skipped++;
+          return;
+        }
+        accepted++;
         const reader = new FileReader();
         reader.onload = () => {
           const img = new Image();
+          img.onerror = () => {
+            statusText.textContent = "有图片格式无法解析，建议使用 JPG / PNG 照片";
+          };
           img.onload = () => {
             const slot = photoMeshes[nextUploadSlot % photoMeshes.length];
             nextUploadSlot++;
@@ -599,7 +619,13 @@
         };
         reader.readAsDataURL(file);
       });
-      statusText.textContent = `已挂上 ${files.length} 张你的照片！炸裂成星海即可点开放大`;
+      if (accepted > 0) {
+        statusText.textContent = skipped > 0
+          ? `已挂上 ${accepted} 张照片（跳过 ${skipped} 个非图片或超 15MB 文件）`
+          : `已挂上 ${accepted} 张你的照片！炸裂成星海即可点开放大`;
+      } else {
+        statusText.textContent = "请选择 15MB 以内的 JPG / PNG 图片文件";
+      }
       photoUpload.value = "";
     });
 
@@ -647,18 +673,39 @@
     let camStream = null;
     let handsInstance = null;
 
-    function loadScript(src) {
+    function loadScript(src, timeoutMs = 12000) {
       return new Promise((resolve, reject) => {
         if (document.querySelector(`script[src="${src}"]`)) return resolve();
         const s = document.createElement("script");
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          s.remove();
+          reject(new Error("Script load timeout"));
+        }, timeoutMs);
         s.src = src;
-        s.onload = resolve;
-        s.onerror = reject;
+        s.crossOrigin = "anonymous";
+        s.onload = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        s.onerror = (err) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          s.remove();
+          reject(err);
+        };
         document.head.appendChild(s);
       });
     }
 
+    let gestureLoading = false;
     async function toggleGesture() {
+      if (gestureLoading) return;
       if (gestureActive) {
         gestureActive = false;
         if (camStream) camStream.getTracks().forEach((t) => t.stop());
@@ -676,6 +723,8 @@
         return;
       }
 
+      gestureLoading = true;
+      btnGesture.disabled = true;
       btnGesture.textContent = "正在加载手势模型…";
       try {
         await loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js");
@@ -725,8 +774,16 @@
         };
         requestAnimationFrame(pump);
       } catch {
+        if (camStream) {
+          camStream.getTracks().forEach((t) => t.stop());
+          camStream = null;
+        }
+        camPreview.style.display = "none";
         btnGesture.textContent = "开启 AI 手势控制";
-        statusText.textContent = "未获取到摄像头权限或网络受限，已保留触控/空格交互";
+        statusText.textContent = "摄像头未授权或手势模型加载超时，可继续用按钮/触控与空格操作";
+      } finally {
+        gestureLoading = false;
+        btnGesture.disabled = false;
       }
     }
     btnGesture.addEventListener("click", toggleGesture);
