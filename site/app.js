@@ -203,7 +203,7 @@
       const card = Array.isArray(data.cards) && data.cards[0] ? data.cards[0] : data;
 
       card.message = (custMessage ? custMessage.value : "").trim() || "祝你平安喜乐，万事胜意。";
-      const sig = (custSignature ? custSignature.value : "").trim() || "MCS";
+      const sig = (custSignature ? custSignature.value : "").trim() || "ESMORANG";
       card.signature = ["Made with care by", sig];
 
       const foilCol = custFoil ? custFoil.value : "gold";
@@ -284,7 +284,7 @@
       if (effSparkle && effSparkle.checked) fxList.push("烫金星芒");
       const tier = uploadedPhotoDataUrl ? "39.9 照片与插画精修款" : "19.9 专属祝福定制款";
       const msg = (custMessage ? custMessage.value : "").trim();
-      const sig = (custSignature ? custSignature.value : "").trim() || "MCS";
+      const sig = (custSignature ? custSignature.value : "").trim() || "ESMORANG";
 
       const composed = `【3D 贺卡定制】
 档位：${tier}
@@ -296,7 +296,7 @@
 ${msg}`;
 
       orderTextEl.textContent = composed;
-      copyText(composed, "已同步当前配置并复制，扫码发给 MCS 即可出正式链接");
+      copyText(composed, "已同步当前配置并复制，扫码发给 ESMORANG 即可出正式链接");
       const pricingEl = document.getElementById("pricing");
       if (pricingEl) pricingEl.scrollIntoView({ behavior: "smooth" });
     });
@@ -304,7 +304,7 @@ ${msg}`;
 
   if (copyOrderBtn && orderTextEl) {
     copyOrderBtn.addEventListener("click", () => {
-      copyText(orderTextEl.textContent.trim(), "下单模板已复制，直接粘贴发给 MCS 即可");
+      copyText(orderTextEl.textContent.trim(), "下单模板已复制，直接粘贴发给 ESMORANG 即可");
     });
   }
 

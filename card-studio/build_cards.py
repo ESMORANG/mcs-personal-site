@@ -87,7 +87,7 @@ def build_from_catalog(catalog_path: Path) -> None:
         page_cfg = dict(item.get("page", {}))
         single_spec = {
             "title": item.get("title", card_cfg.get("name", slug)),
-            "description": item.get("summary", "MCS 3D 互动电子贺卡"),
+            "description": item.get("summary", "ESMORANG 3D 互动电子贺卡"),
             "lang": "zh-CN",
             "page": {
                 "hint": True,
@@ -118,7 +118,7 @@ def build_from_catalog(catalog_path: Path) -> None:
 
     if showcase_cards:
         showcase_spec = {
-            "title": data.get("showcaseTitle", "MCS 3D 互动电子贺卡展厅"),
+            "title": data.get("showcaseTitle", "ESMORANG 3D 互动电子贺卡展厅"),
             "description": "滑动感受烫金反光，轻点翻开手写祝福，点击底部切换不同主题。",
             "lang": "zh-CN",
             "page": {
@@ -169,7 +169,7 @@ def build_quick_order(args: argparse.Namespace) -> None:
         "foil": {"colour": args.foil, "on": "details" if args.finish == "foil" else "none", "border": True},
         "paper": args.paper,
         "message": args.message.replace("\\n", "\n"),
-        "signature": ["Made with care by", args.sender or "MCS"],
+        "signature": ["Made with care by", args.sender or "ESMORANG"],
         "page": {
             "hint": True,
             "hintText": "轻点翻开专属祝福 · 左右拖动看背面",
@@ -191,7 +191,7 @@ def main() -> None:
     parser.add_argument("--title", default="", help="页面标题")
     parser.add_argument("--image", default="", help="封面图片路径")
     parser.add_argument("--message", default="", help="贺卡内页祝福语（支持 \\n 换行）")
-    parser.add_argument("--sender", default="MCS", help="背面烫金署名")
+    parser.add_argument("--sender", default="ESMORANG", help="背面烫金署名")
     parser.add_argument("--finish", choices=["foil", "paint", "print"], default="foil", help="表面工艺")
     parser.add_argument("--foil", choices=["gold", "silver", "rose", "copper", "pink", "holo"], default="gold", help="烫金色系")
     parser.add_argument("--paper", default="cream", help="纸张底色")

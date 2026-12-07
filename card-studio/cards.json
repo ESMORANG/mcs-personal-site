@@ -1,5 +1,5 @@
 {
-  "showcaseTitle": "MCS 3D 互动电子贺卡展厅",
+  "showcaseTitle": "ESMORANG 3D 互动电子贺卡展厅",
   "items": [
     {
       "slug": "christmas-vintage",
@@ -27,7 +27,7 @@
         "paper": "#F7F2E8",
         "message": "见字如晤，圣诞快乐。\n\n这一年辛苦啦，\n愿冬夜的灯光和雪花，\n替我把所有温暖都送到你手里。\n\n新的一年，平安喜乐，\n我们都要慢慢变好。\n\n—— 你的名字",
         "messageAt": 0.48,
-        "signature": ["Made with care by", "MCS"],
+        "signature": ["Made with care by", "ESMORANG"],
         "effects": {
           "snow": { "count": 28 },
           "sparkle": { "count": 14 }
@@ -60,7 +60,7 @@
         "paper": "#F6F1EC",
         "message": "生日快乐，我最在意的人。\n\n哪怕此刻隔着山海与城市，\n抬头看同一片星空的时候，\n我的祝福也正亮着灯奔向你。\n\n许个愿吧，\n愿你岁岁常欢愉，万事皆胜意。\n\n—— 一直都在的 TA",
         "messageAt": 0.48,
-        "signature": ["Made with care by", "MCS"],
+        "signature": ["Made with care by", "ESMORANG"],
         "effects": {
           "shootingStars": true,
           "hearts": true,
