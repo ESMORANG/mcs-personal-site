@@ -40,7 +40,8 @@ python -m http.server 8080 --directory site
 ```
 浏览器打开 `http://localhost:8080` 即可预览完整网站与 3D 互动贺卡。
 
-## 一键上线（推荐 GitHub Pages，免费）
+## 一键上线与自定义域名（GitHub Pages）
 
-1. 在 GitHub 新建公开仓库（例如 `mcs-site` 或 `<你的用户名>.github.io`）；
-2. 将本项目推送上去，在仓库 `Settings -> Pages` 选择从 `site/` 目录（或 GitHub Actions）发布，几分钟即可获得可分享的正式网址。
+- 正式访问地址：`https://esmorang.dev/`（`www.esmorang.dev` 自动跳转至主域）
+- 部署方式：推送 `main` 分支后，由 `.github/workflows/deploy-pages.yml` 自动发布 `site/` 目录至 GitHub Pages 并强制 HTTPS。
+- 域名解析备忘（Name.com DNS）：根域名 `@` 指向 GitHub Pages 4 条官方 `A` 记录（`185.199.108.153` ~ `185.199.111.153`），`www` 使用 `CNAME` 指向 `esmorang.github.io`；已在仓库 `Settings -> Pages -> Custom domain` 绑定 `esmorang.dev` 并勾选 `Enforce HTTPS`。
