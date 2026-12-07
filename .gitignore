@@ -5,3 +5,6 @@ Thumbs.db
 tmp/
 .tmp/
 site/cards/orders/
+.venv-fonts/
+card-studio/fonts/*.ttf
+card-studio/fonts/*.otf

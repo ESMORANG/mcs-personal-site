@@ -15,8 +15,10 @@ MCS 3D 互动电子贺卡自动化构建流水线
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,6 +28,136 @@ ROOT = Path(__file__).resolve().parent.parent
 STUDIO_DIR = ROOT / "card-studio"
 SITE_CARDS_DIR = ROOT / "site" / "cards"
 DEFAULT_CATALOG = STUDIO_DIR / "cards.json"
+CJK_FONT_TTF = STUDIO_DIR / "fonts" / "LXGWWenKai-Regular.ttf"
+VENV_PYFTSUBSET = ROOT / ".venv-fonts" / "bin" / "pyftsubset"
+
+
+def extract_cjk_chars(spec: dict) -> str:
+    """Collect unique non-ASCII characters (CJK + fullwidth punctuation) for tight WOFF2 subsetting."""
+    chunks: list[str] = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, str):
+            chunks.append(node)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+        elif isinstance(node, dict):
+            for k, v in node.items():
+                if k in ("message", "signature", "title", "name", "hintText"):
+                    walk(v)
+                elif k in ("cards", "page"):
+                    walk(v)
+
+    walk(spec)
+    # Include common fullwidth punctuation + tilde so Chinese punctuation matches LXGW WenKai
+    raw = "".join(chunks) + "，。、！？：；“”‘’（）《》——……~·"
+    chars = sorted({ch for ch in raw if ord(ch) > 127 or ch in "~!?,.:;-"})
+    return "".join(chars)
+
+
+def build_cjk_woff2_b64(chars: str) -> str | None:
+    if not chars or not CJK_FONT_TTF.is_file():
+        return None
+    pyft = str(VENV_PYFTSUBSET) if VENV_PYFTSUBSET.is_file() else "pyftsubset"
+    with tempfile.NamedTemporaryFile(suffix=".woff2", delete=False) as tmp:
+        out_woff2 = Path(tmp.name)
+    try:
+        cmd = [
+            pyft,
+            str(CJK_FONT_TTF),
+            f"--text={chars}",
+            "--flavor=woff2",
+            "--layout-features=*",
+            f"--output-file={out_woff2}",
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0 or not out_woff2.is_file():
+            print(f"[WARN] CJK font subset failed: {res.stderr.strip()}")
+            return None
+        raw_bytes = out_woff2.read_bytes()
+        print(f"     [CJK Font] Embedded LXGW WenKai subset ({len(chars)} glyphs, {len(raw_bytes) / 1024:.1f} KB woff2)")
+        return base64.b64encode(raw_bytes).decode("ascii")
+    except FileNotFoundError:
+        print("[WARN] pyftsubset not found; skipping CJK WOFF2 subset embedding.")
+        return None
+    finally:
+        out_woff2.unlink(missing_ok=True)
+
+
+def enhance_cjk_typography(output_html: Path, spec: dict) -> None:
+    """Upgrade generated card HTML with embedded LXGW WenKai + refined Chinese stationery typography."""
+    chars = extract_cjk_chars(spec)
+    cjk_only = [ch for ch in chars if ord(ch) >= 0x4E00]
+    if not cjk_only:
+        return
+
+    html = output_html.read_text(encoding="utf-8")
+    sample_char = cjk_only[0]
+    woff2_b64 = build_cjk_woff2_b64(chars)
+
+    if woff2_b64 and "font-family: 'LXGW WenKai'" not in html:
+        cjk_face = (
+            "@font-face { font-family: 'LXGW WenKai'; font-style: normal; font-weight: 400 700; "
+            f"font-display: block; src: url(data:font/woff2;base64,{woff2_b64}) format('woff2'); }}\n"
+        )
+        html = html.replace("@font-face {", cjk_face + "@font-face {", 1)
+
+    # 1. Put LXGW WenKai first (non-Latin glyphs render in LXGW WenKai; Latin falls through to Caveat)
+    html = html.replace(
+        "var tf=\"'Caveat', 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive\"",
+        "var tf=\"'LXGW WenKai', 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'Songti SC', serif\"",
+    )
+    html = html.replace(
+        "font-family: 'Caveat', cursive;",
+        "font-family: 'LXGW WenKai', 'Caveat', 'Kaiti SC', 'STKaiti', 'Songti SC', serif;",
+    )
+
+    # 2. Ensure CJK font face is preloaded before WebGL card texture rendering
+    preload_target = "try{await document.fonts.load(`500 48px ${tf}`)}catch{}"
+    preload_repl = (
+        f"try{{await Promise.all([document.fonts.load(`500 48px 'Caveat'`),"
+        f"document.fonts.load(`500 48px 'LXGW WenKai'`,{json.dumps(sample_char, ensure_ascii=False)}),"
+        f"document.fonts.ready])}}catch{{}}"
+    )
+    html = html.replace(preload_target, preload_repl)
+
+    preload_inner = "try{await document.fonts.load(`500 ${r.w*.088}px ${n.hand}`)}catch{}"
+    preload_inner_repl = (
+        f"try{{await Promise.all([document.fonts.load(`500 ${{r.w*.056}}px 'Caveat'`),"
+        f"document.fonts.load(`500 ${{r.w*.056}}px 'LXGW WenKai'`,{json.dumps(sample_char, ensure_ascii=False)}),"
+        f"document.fonts.ready])}}catch{{}}"
+    )
+    html = html.replace(preload_inner, preload_inner_repl)
+
+    # 3. Refined Chinese stationery typography: warm espresso-charcoal ink, airy 1.54 line-height,
+    #    subtle letter-spacing, delicate max font size (0.056w), and calm centered alignment (no crooked wobble)
+    html = html.replace('lx="rgba(22, 20, 26, 0.92)"', 'lx="rgba(52, 43, 36, 0.90)"')
+
+    old_dx = (
+        "function dx(i,t,{font:e,size:n,middle:s}){let r=n*1.18,a=i.h*s-(t.length-1)*r/2,o=i.pg;"
+        "o.save(),o.font=e,o.textAlign=\"center\",o.textBaseline=\"middle\",o.fillStyle=lx,"
+        "t.forEach((l,c)=>{o.save(),o.translate(i.w/2+Math.sin(c*1.7+.6)*n*.12,a+c*r),"
+        "o.rotate(Math.sin(c*2.3+i.w)*.018),o.fillText(l,0,0),o.restore()}),o.restore()}"
+    )
+    new_dx = (
+        "function dx(i,t,{font:e,size:n,middle:s}){let r=n*1.54,a=i.h*s-(t.length-1)*r/2,o=i.pg;"
+        "o.save(),o.font=e,o.textAlign=\"center\",o.textBaseline=\"middle\",o.fillStyle=lx,"
+        "o.letterSpacing=`${(n*.05).toFixed(1)}px`,"
+        "t.forEach((l,c)=>{o.save(),o.translate(i.w/2,a+c*r),o.fillText(l,0,0),o.restore()}),o.restore()}"
+    )
+    if old_dx in html:
+        html = html.replace(old_dx, new_dx, 1)
+
+    old_px_head = "let f=n*.088,d;for(;s.font=`500 ${f}px ${e}`,d=c(),!(d.length*f*1.18<=a||f<=o);)f=Math.max(o,f*.94);s.restore();let u=Math.max(1,Math.floor(a/(f*1.18)));"
+    new_px_head = "let f=n*.056,d;for(;s.font=`400 ${f}px ${e}`,s.letterSpacing=`${(f*.05).toFixed(1)}px`,d=c(),!(d.length*f*1.54<=a||f<=o);)f=Math.max(o,f*.94);s.restore();let u=Math.max(1,Math.floor(a/(f*1.54)));"
+    if old_px_head in html:
+        html = html.replace(old_px_head, new_px_head, 1)
+
+    # Use weight 400 (Regular) for delicate KaiTi strokes inside the letter
+    html = html.replace("dx(d,u,{font:`500 ${p}px ${n.hand}`,size:p,middle:r.insert.messageAt})", "dx(d,u,{font:`400 ${p}px ${n.hand}`,size:p,middle:r.insert.messageAt})")
+
+    output_html.write_text(html, encoding="utf-8")
 
 
 def resolve_skill_script() -> Path:
@@ -62,6 +194,7 @@ def run_make_card(make_card_py: Path, spec: dict, output_html: Path, base_dir: P
         res_build = subprocess.run(build_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if res_build.returncode != 0:
             raise RuntimeError(f"卡片编译失败 ({output_html.name}):\n{res_build.stdout}\n{res_build.stderr}")
+        enhance_cjk_typography(output_html, spec)
         size_kb = output_html.stat().st_size / 1024
         print(f"[OK] {output_html.relative_to(ROOT)} ({size_kb:.1f} KB)")
         if res_build.stdout.strip():
