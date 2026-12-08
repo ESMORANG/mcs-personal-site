@@ -1,0 +1,69 @@
+{
+  "fonts": [
+    {
+      "id": "lxgw-wenkai",
+      "name": "霞鹜文楷",
+      "family": "LXGW WenKai",
+      "styleDesc": "温润手写楷韵",
+      "sampleText": "生日快乐",
+      "sampleUrl": "/assets/fonts/samples/lxgw-wenkai.woff2",
+      "previewUrl": "/assets/fonts/preview/lxgw-wenkai.woff2",
+      "fallback": "'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', 'Songti SC', serif",
+      "license": "SIL OFL 1.1",
+      "lineHeight": 1.54,
+      "letterSpacing": 0.05
+    },
+    {
+      "id": "noto-serif-sc",
+      "name": "思源宋体",
+      "family": "Noto Serif SC",
+      "styleDesc": "典雅书卷衬线",
+      "sampleText": "生日快乐",
+      "sampleUrl": "/assets/fonts/samples/noto-serif-sc.woff2",
+      "previewUrl": "/assets/fonts/preview/noto-serif-sc.woff2",
+      "fallback": "'Caveat', 'Songti SC', 'SimSun', Georgia, serif",
+      "license": "SIL OFL 1.1",
+      "lineHeight": 1.58,
+      "letterSpacing": 0.04
+    },
+    {
+      "id": "noto-sans-sc",
+      "name": "思源黑体",
+      "family": "Noto Sans SC",
+      "styleDesc": "现代极简无衬线",
+      "sampleText": "生日快乐",
+      "sampleUrl": "/assets/fonts/samples/noto-sans-sc.woff2",
+      "previewUrl": "/assets/fonts/preview/noto-sans-sc.woff2",
+      "fallback": "'Caveat', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+      "license": "SIL OFL 1.1",
+      "lineHeight": 1.56,
+      "letterSpacing": 0.03
+    },
+    {
+      "id": "ma-shan-zheng",
+      "name": "马善政楷书",
+      "family": "Ma Shan Zheng",
+      "styleDesc": "潇洒毛笔手书",
+      "sampleText": "生日快乐",
+      "sampleUrl": "/assets/fonts/samples/ma-shan-zheng.woff2",
+      "previewUrl": "/assets/fonts/preview/ma-shan-zheng.woff2",
+      "fallback": "'Caveat', 'Kaiti SC', 'STKaiti', cursive",
+      "license": "SIL OFL 1.1",
+      "lineHeight": 1.54,
+      "letterSpacing": 0.06
+    },
+    {
+      "id": "zcool-huangyou",
+      "name": "站酷庆科黄油体",
+      "family": "ZCOOL QingKe HuangYou",
+      "styleDesc": "圆润可爱俏皮",
+      "sampleText": "生日快乐",
+      "sampleUrl": "/assets/fonts/samples/zcool-huangyou.woff2",
+      "previewUrl": "/assets/fonts/preview/zcool-huangyou.woff2",
+      "fallback": "'Caveat', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+      "license": "SIL OFL 1.1",
+      "lineHeight": 1.56,
+      "letterSpacing": 0.05
+    }
+  ]
+}

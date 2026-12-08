@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; frame-src 'self' blob:; connect-src 'self';" />
+  <title>个人小店 · 3D 互动电子贺卡 · ESMORANG</title>
+  <meta name="description" content="ESMORANG 个人小店：3D 烫金互动电子贺卡展厅与实时定制台，提供 6 款主题封面与 5 款开源可商用中文字体，现开放邀请码免费体验。" />
+  <link rel="canonical" href="https://esmorang.dev/shop/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://esmorang.dev/shop/" />
+  <meta property="og:title" content="个人小店 · 3D 互动电子贺卡 · ESMORANG" />
+  <meta property="og:description" content="邀请码免费体验 3D 互动电子贺卡：6 款主题、5 款字体实时预览，生成属于你的独立短码交付链接。" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="ESMORANG 首页">
+        <span class="brand-mark">ESMORANG</span>
+        <span class="brand-meta">机器人工程 · AI 工作流 · 3D 互动工坊</span>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/profile/">个人资料</a>
+        <a href="/shop/" class="is-current" aria-current="page">个人小店</a>
+        <a href="/social/">社交账号</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-intro">
+      <div class="container">
+        <p class="eyebrow-tag">个人小店 · 邀请码免费体验</p>
+        <h1>3D 互动电子贺卡</h1>
+        <p class="page-lead">
+          目前小店只开放这一款数字作品：收信人在微信或手机浏览器打开链接，就能晃出金属烫金反光、轻点翻开手写内页、拖动翻看背面署名。现阶段免付费，凭邀请码免费体验一次专属链接交付。
+        </p>
+      </div>
+    </section>
+
+    <!-- 1. 展厅样品：6 款封面缩略图一览 -->
+    <section id="gallery" class="section shop-gallery-section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>展厅样品（6 款主题可选）</h2>
+            <p class="section-desc">
+              先看风格再定制：点击任意样品卡片可直接在下方 3D 舞台试玩，或打开全屏独立样卡。
+            </p>
+          </div>
+          <div class="studio-switcher">
+            <button type="button" class="tab-btn is-active" id="btn-show-all-cards" data-card-src="/cards/showcase.html">
+              全部样品合集
+            </button>
+            <a class="btn btn-secondary" href="/cards/showcase.html" target="_blank" rel="noopener noreferrer">全屏逛展厅</a>
+          </div>
+        </div>
+
+        <div class="style-gallery-grid" id="style-gallery-grid" aria-live="polite">
+          <!-- JS 从 /cards/manifest.json 动态增强；同时保留静态 6 款降级 -->
+          <article class="gallery-card">
+            <img src="/assets/thumbs/christmas-vintage.jpg" alt="雪夜复古烫金封面缩略图" loading="lazy" />
+            <div class="gallery-card-body">
+              <span class="gallery-occasion">圣诞 / 元旦</span>
+              <h3>雪夜复古烫金</h3>
+              <p>墨绿冬青烫金雕花框 + 雪夜暖灯木屋原画</p>
+              <div class="gallery-actions">
+                <a class="text-link" href="/cards/christmas-vintage.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
+              </div>
+            </div>
+          </article>
+          <article class="gallery-card">
+            <img src="/assets/thumbs/starry-birthday.jpg" alt="星河许愿灯封面缩略图" loading="lazy" />
+            <div class="gallery-card-body">
+              <span class="gallery-occasion">生日惊喜 / 异地告白</span>
+              <h3>星河许愿灯</h3>
+              <p>午夜星空、星轨雕花与暖光孔明灯</p>
+              <div class="gallery-actions">
+                <a class="text-link" href="/cards/starry-birthday.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
+              </div>
+            </div>
+          </article>
+          <article class="gallery-card">
+            <img src="/assets/thumbs/spring-sakura.jpg" alt="春日樱花封面缩略图" loading="lazy" />
+            <div class="gallery-card-body">
+              <span class="gallery-occasion">春日问候 / 告白 / 纪念</span>
+              <h3>春日樱花</h3>
+              <p>淡粉水彩纸底与轻盈落樱枝桠</p>
+              <div class="gallery-actions">
+                <a class="text-link" href="/cards/spring-sakura.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
+              </div>
+            </div>
+          </article>
+          <article class="gallery-card">
+            <img src="/assets/thumbs/seaside-sunset.jpg" alt="海边落日封面缩略图" loading="lazy" />
+            <div class="gallery-card-body">
+              <span class="gallery-occasion">纪念日 / 异地思念 / 治愈</span>
+              <h3>海边落日</h3>
+              <p>杏橙晚霞与流金波纹海面</p>
+              <div class="gallery-actions">
+                <a class="text-link" href="/cards/seaside-sunset.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
+              </div>
+            </div>
+          </article>
+          <article class="gallery-card">
+            <img src="/assets/thumbs/minimal-letter.jpg" alt="极简信笺封面缩略图" loading="lazy" />
+            <div class="gallery-card-body">
+              <span class="gallery-occasion">日常问候 / 感谢 / 正式邀请</span>
+              <h3>极简信笺</h3>
+              <p>暖调棉纸配建筑感几何金框与火漆徽章</p>
+              <div class="gallery-actions">
+                <a class="text-link" href="/cards/minimal-letter.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
+              </div>
+            </div>
+          </article>
+          <article class="gallery-card">
+            <img src="/assets/thumbs/newyear-red-gold.jpg" alt="新年红金封面缩略图" loading="lazy" />
+            <div class="gallery-card-body">
+              <span class="gallery-occasion">春节 / 元旦 / 喜庆祝福</span>
+              <h3>新年红金</h3>
+              <p>朱砂洒金宣纸配三重暖光宫灯与梅枝</p>
+              <div class="gallery-actions">
+                <a class="text-link" href="/cards/newyear-red-gold.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 邀请码免费体验入口 + 实时 3D 定制台 -->
+    <section id="card-studio" class="section studio-section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>邀请码免费体验 · 实时 3D 定制台</h2>
+            <p class="section-desc">
+              流程：输入邀请码验证 → 挑选款式、字体与祝福语实时预览 → 提交生成属于你的 8 位随机短码独立链接（noindex 隐私交付，每人限体验一次）。
+            </p>
+          </div>
+        </div>
+
+        <!-- 邀请码验证栏 -->
+        <div id="invite-gate" class="invite-gate">
+          <div class="invite-gate-main">
+            <div class="invite-gate-copy">
+              <h3>第 1 步：验证你的体验邀请码</h3>
+              <p id="invite-status" class="invite-status">
+                暂无邀请码？你可以先在下方自由试玩款式与字体实时预览，也可以前往 <a href="/social/">社交账号页</a> 联系 ESMORANG 领取体验码。
+              </p>
+            </div>
+            <form id="invite-verify-form" class="invite-form">
+              <input
+                id="invite-code-input"
+                type="text"
+                maxlength="32"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="输入邀请码（例如 ESM-XXXX）"
+                aria-label="输入体验邀请码"
+              />
+              <button type="submit" class="btn btn-primary" id="btn-verify-invite">验证邀请码</button>
+            </form>
+          </div>
+          <div id="recovered-link-box" class="recovered-link-box" hidden>
+            <span id="recovered-link-msg">你已经体验过啦，这是你上次生成的专属链接：</span>
+            <div class="link-copy-row">
+              <input id="recovered-link-url" type="text" readonly aria-label="上次生成的贺卡链接" />
+              <button type="button" class="btn btn-secondary" id="btn-copy-recovered">一键复制</button>
+              <a class="btn btn-primary" id="btn-open-recovered" href="#" target="_blank" rel="noopener noreferrer">打开查看</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-workspace">
+          <div class="stage-shell">
+            <div class="stage-topbar">
+              <div class="stage-status">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span id="stage-current-label">全部样品合集 · 移动光标看烫金反光，点击卡片翻开内页</span>
+              </div>
+              <div class="stage-links">
+                <a id="stage-open-link" class="text-link" href="/cards/showcase.html" target="_blank" rel="noopener noreferrer">
+                  全屏打开当前样卡
+                </a>
+              </div>
+            </div>
+            <div class="stage-viewport">
+              <iframe
+                id="studio-stage-frame"
+                src="/cards/showcase.html"
+                title="ESMORANG 3D 互动贺卡在线定制预览"
+                loading="lazy"
+                sandbox="allow-scripts"
+              ></iframe>
+            </div>
+          </div>
+
+          <aside class="customizer-panel" aria-label="贺卡款式、字体与祝福语定制台">
+            <div class="customizer-head">
+              <h3>第 2 步：挑选款式、字体与祝福语</h3>
+              <p>点选任意款式或字体，左侧 3D 贺卡立即同步切换，所见即所得。</p>
+            </div>
+
+            <form id="card-customizer-form" class="customizer-form">
+              <div class="field">
+                <span>1. 选择封面款式（6 款）</span>
+                <div id="style-picker-grid" class="style-picker-grid" role="radiogroup" aria-label="选择贺卡封面款式"></div>
+                <select id="cust-template" class="sr-only-select" aria-label="选择封面款式下拉备选"></select>
+              </div>
+
+              <div class="field">
+                <span>2. 选择手写/正文文字字体（5 款开源可商用）</span>
+                <div id="font-picker-grid" class="font-picker-grid" role="radiogroup" aria-label="选择贺卡文字字体"></div>
+                <select id="cust-font" class="sr-only-select" aria-label="选择贺卡字体下拉备选"></select>
+              </div>
+
+              <label class="field">
+                <span>3. 或上传自己的照片当封面（可选，仅 JPG/PNG/WebP，15MB 内）</span>
+                <div class="photo-upload-row">
+                  <input id="cust-photo" type="file" accept="image/*" />
+                  <button type="button" class="btn-inline-clear" id="btn-clear-photo" hidden>恢复款式原画</button>
+                </div>
+                <small id="cust-photo-hint">留空则使用上面选中的原创插画封面</small>
+              </label>
+
+              <label class="field">
+                <span>4. 内页祝福语（换行自动排版）</span>
+                <textarea id="cust-message" rows="5">见字如晤，圣诞快乐。
+
+这一年辛苦啦，
+愿冬夜的灯光和雪花，
+替我把所有温暖都送到你手里。
+
+新的一年，平安喜乐，
+我们都要慢慢变好。
+
+—— 你的名字</textarea>
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>背面烫金署名</span>
+                  <input id="cust-signature" type="text" value="ESMORANG" maxlength="24" />
+                </label>
+                <label class="field">
+                  <span>烫金色系</span>
+                  <select id="cust-foil">
+                    <option value="gold">经典烫金</option>
+                    <option value="rose">浪漫玫瑰金</option>
+                    <option value="silver">冰川银</option>
+                    <option value="holo">全息彩虹</option>
+                  </select>
+                </label>
+              </div>
+
+              <fieldset class="effect-checks">
+                <legend>动态特效（选 1–2 个效果最干净）</legend>
+                <label><input type="checkbox" id="eff-snow" checked /> 飘雪</label>
+                <label><input type="checkbox" id="eff-hearts" /> 飘心</label>
+                <label><input type="checkbox" id="eff-stars" /> 流星</label>
+                <label><input type="checkbox" id="eff-fireflies" /> 萤火虫</label>
+                <label><input type="checkbox" id="eff-sparkle" checked /> 烫金星芒</label>
+              </fieldset>
+
+              <div class="customizer-actions">
+                <button type="submit" class="btn btn-secondary" id="btn-live-preview">刷新 3D 实时预览</button>
+                <button type="button" class="btn btn-primary" id="btn-redeem-submit">提交并生成我的独立贺卡链接</button>
+              </div>
+            </form>
+
+            <div id="generated-link-result" class="generated-link-result" hidden>
+              <p class="result-title">第 3 步：你的专属 3D 贺卡独立链接已生成</p>
+              <div class="link-copy-row">
+                <input id="generated-link-url" type="text" readonly aria-label="生成的独立贺卡链接" />
+                <button type="button" class="btn btn-primary" id="btn-copy-generated">一键复制</button>
+              </div>
+              <p class="result-note">该链接托管于独立私密交付域并已设置禁止搜索引擎收录，发给对方即可直接点开。</p>
+            </div>
+          </aside>
+        </div>
+
+        <ul class="craft-strip" aria-label="体验与交付特点">
+          <li><strong>手机免安装直开</strong>：微信、Safari、Chrome 点开链接即可 3D 晃动与翻页，单文件完整自包含。</li>
+          <li><strong>按需嵌入开源字体</strong>：最终交付只将你用到的文字子集化为约 20 KB WOFF2 内嵌，国内加载快且零外部 CDN 依赖。</li>
+          <li><strong>隐私与防收录保护</strong>：照片与祝福语仅进私密交付库，独立链接使用 8 位随机短码并默认 `noindex`。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 3. 联系领码入口 + 未来数字产品预留位 -->
+    <section class="section shop-footer-section">
+      <div class="container shop-bottom-grid">
+        <div class="invite-cta-card">
+          <span class="dir-label">获取体验资格</span>
+          <h2>还没有邀请码？</h2>
+          <p>欢迎前往社交账号页联系 ESMORANG 说明想要体验的贺卡场景，我会单独发放一次性体验邀请码。</p>
+          <a class="btn btn-primary" href="/social/">前往社交账号页领码</a>
+        </div>
+
+        <div class="future-slot-card" aria-label="未来数字产品预留位置">
+          <span class="dir-label">后续扩展预留</span>
+          <h2>更多数字作品 · 筹备中</h2>
+          <p>小店目前专注打磨好 3D 互动电子贺卡体验；后续若有新的工程模板或互动小工具上线，会陆续上架到这个区域。</p>
+          <span class="slot-badge">暂未上架其他产品</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>ESMORANG · 机器人工程、AI 工作流与 3D 互动工坊</p>
+      <p class="footer-note">3D 贺卡引擎基于 MIT 开源项目 interactive-greeting-card-skill 构建</p>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+  <script src="/shop.js"></script>
+</body>
+</html>

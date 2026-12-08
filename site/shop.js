@@ -1,0 +1,639 @@
+(() => {
+  const ui = window.ESMORANG_UI || {
+    showToast: () => {},
+    copyText: async () => {},
+  };
+
+  const stageFrame = document.getElementById("studio-stage-frame");
+  const stageLabel = document.getElementById("stage-current-label");
+  const stageOpenLink = document.getElementById("stage-open-link");
+  const galleryGrid = document.getElementById("style-gallery-grid");
+  const btnShowAll = document.getElementById("btn-show-all-cards");
+
+  // Studio & Customizer controls
+  const custForm = document.getElementById("card-customizer-form");
+  const stylePickerGrid = document.getElementById("style-picker-grid");
+  const fontPickerGrid = document.getElementById("font-picker-grid");
+  const custTemplateSelect = document.getElementById("cust-template");
+  const custFontSelect = document.getElementById("cust-font");
+  const custPhoto = document.getElementById("cust-photo");
+  const btnClearPhoto = document.getElementById("btn-clear-photo");
+  const custPhotoHint = document.getElementById("cust-photo-hint");
+  const custMessage = document.getElementById("cust-message");
+  const custSignature = document.getElementById("cust-signature");
+  const custFoil = document.getElementById("cust-foil");
+  const effSnow = document.getElementById("eff-snow");
+  const effHearts = document.getElementById("eff-hearts");
+  const effStars = document.getElementById("eff-stars");
+  const effFireflies = document.getElementById("eff-fireflies");
+  const effSparkle = document.getElementById("eff-sparkle");
+  const btnLivePreview = document.getElementById("btn-live-preview");
+  const btnRedeemSubmit = document.getElementById("btn-redeem-submit");
+
+  // Invite gate & link output controls
+  const inviteForm = document.getElementById("invite-verify-form");
+  const inviteInput = document.getElementById("invite-code-input");
+  const inviteStatus = document.getElementById("invite-status");
+  const recoveredBox = document.getElementById("recovered-link-box");
+  const recoveredUrlInput = document.getElementById("recovered-link-url");
+  const btnCopyRecovered = document.getElementById("btn-copy-recovered");
+  const btnOpenRecovered = document.getElementById("btn-open-recovered");
+  const generatedResult = document.getElementById("generated-link-result");
+  const generatedUrlInput = document.getElementById("generated-link-url");
+  const btnCopyGenerated = document.getElementById("btn-copy-generated");
+
+  const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+  const templateCache = new Map();
+  const fontB64Cache = new Map();
+
+  let catalogItems = [];
+  let fontItems = [];
+  let selectedSlug = "";
+  let selectedFontId = "lxgw-wenkai";
+  let userEditedMessage = false;
+  let uploadedPhotoDataUrl = null;
+  let uploadedPhotoName = "";
+  let verifiedInviteCode = "";
+
+  // Pluggable Invite Adapter (Scheme A or Scheme B will bind here in Phase 2)
+  const INVITE_ADAPTER = {
+    mode: "pending_selection",
+    async verifyCode(code) {
+      return {
+        ok: false,
+        reason: "pending_selection",
+        message: `邀请码校验服务正在等待方案确认（当前输入：${code}）。你现在可以先试玩全部 6 款款式与 5 款字体的实时 3D 预览。`,
+      };
+    },
+    async redeemAndGenerate() {
+      return {
+        ok: false,
+        reason: "pending_selection",
+        message: "独立短码交付将在选定邀请码方案（方案 A 或方案 B）并完成配置后开启。",
+      };
+    },
+  };
+  window.ESMORANG_INVITE_ADAPTER = INVITE_ADAPTER;
+
+  function isSafeRelativePath(url, prefix, ext) {
+    if (typeof url !== "string") return false;
+    const trimmed = url.trim();
+    if (trimmed.includes("..")) return false;
+    const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`^${escapedPrefix}[a-zA-Z0-9._/-]+\\.${ext}$`);
+    return re.test(trimmed);
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getSelectedItem() {
+    return catalogItems.find((it) => it.slug === selectedSlug) || catalogItems[0] || null;
+  }
+
+  function getSelectedFont() {
+    return fontItems.find((f) => f.id === selectedFontId) || fontItems[0] || null;
+  }
+
+  async function fetchCardTemplateHtml(url) {
+    if (!isSafeRelativePath(url, "/cards/", "html")) {
+      throw new Error("Invalid card template URL");
+    }
+    if (templateCache.has(url)) return templateCache.get(url);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const html = await res.text();
+    templateCache.set(url, html);
+    return html;
+  }
+
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    const chunkSize = 0x8000;
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  }
+
+  async function fetchFontPreviewBase64(fontMeta) {
+    if (!fontMeta || !isSafeRelativePath(fontMeta.previewUrl, "/assets/fonts/preview/", "woff2")) {
+      return null;
+    }
+    if (fontB64Cache.has(fontMeta.id)) return fontB64Cache.get(fontMeta.id);
+    const res = await fetch(fontMeta.previewUrl);
+    if (!res.ok) throw new Error(`Font fetch HTTP ${res.status}`);
+    const buf = await res.arrayBuffer();
+    const b64 = arrayBufferToBase64(buf);
+    fontB64Cache.set(fontMeta.id, b64);
+    return b64;
+  }
+
+  function injectSampleFontStyles(fonts) {
+    const existing = document.getElementById("dynamic-font-samples");
+    if (existing) existing.remove();
+    const rules = fonts
+      .filter((f) => isSafeRelativePath(f.sampleUrl, "/assets/fonts/samples/", "woff2"))
+      .map(
+        (f) =>
+          `@font-face { font-family: 'Sample_${f.id}'; font-style: normal; font-weight: 400; font-display: swap; src: url('${f.sampleUrl}') format('woff2'); }`
+      )
+      .join("\n");
+    if (!rules) return;
+    const style = document.createElement("style");
+    style.id = "dynamic-font-samples";
+    style.textContent = rules;
+    document.head.appendChild(style);
+  }
+
+  function buildEffectsConfig() {
+    const fx = {};
+    if (effSnow && effSnow.checked) fx.snow = { count: 28 };
+    if (effHearts && effHearts.checked) fx.hearts = true;
+    if (effStars && effStars.checked) fx.shootingStars = true;
+    if (effFireflies && effFireflies.checked) fx.fireflies = true;
+    if (effSparkle && effSparkle.checked) fx.sparkle = { count: 14 };
+    return fx;
+  }
+
+  function applyStyleDefaults(item) {
+    if (!item) return;
+    if (!userEditedMessage && custMessage && item.defaultMessage) {
+      custMessage.value = item.defaultMessage;
+    }
+    if (custFoil && item.defaultFoil) {
+      custFoil.value = item.defaultFoil;
+    }
+    const fx = item.defaultEffects || {};
+    if (effSnow) effSnow.checked = Boolean(fx.snow);
+    if (effHearts) effHearts.checked = Boolean(fx.hearts);
+    if (effStars) effStars.checked = Boolean(fx.shootingStars);
+    if (effFireflies) effFireflies.checked = Boolean(fx.fireflies);
+    if (effSparkle) effSparkle.checked = Boolean(fx.sparkle);
+  }
+
+  function patchTemplateFont(html, fontMeta, fontB64, msgText) {
+    if (!fontMeta || !fontB64) return html;
+    let out = html;
+    const sampleMatch = msgText.match(/[\u4e00-\u9fff]/);
+    const sampleChar = sampleMatch ? sampleMatch[0] : "生";
+
+    // Replace the first non-Caveat @font-face (the embedded CJK subset) with selected preview WOFF2
+    const newFace = `@font-face { font-family: '${fontMeta.family}'; font-style: normal; font-weight: 400 700; font-display: block; src: url(data:font/woff2;base64,${fontB64}) format('woff2'); }`;
+    const firstFaceRe = /@font-face\s*\{\s*font-family:\s*'([^']+)'[^}]*\}/;
+    const firstFaceMatch = out.match(firstFaceRe);
+    if (firstFaceMatch && firstFaceMatch[1] !== "Caveat") {
+      out = out.replace(firstFaceRe, newFace);
+    } else {
+      out = out.replace("@font-face {", newFace + "\n@font-face {", 1);
+    }
+
+    const fontStack = `'${fontMeta.family}', ${fontMeta.fallback}`;
+    out = out.replace(/var tf="[^"]+"/, () => `var tf="${fontStack}"`);
+
+    const safeSample = JSON.stringify(sampleChar);
+    out = out.replace(
+      /document\.fonts\.load\(`400 48px '[^']+'`,[^)]+\)/,
+      () => `document.fonts.load(\`400 48px '${fontMeta.family}'\`,${safeSample})`
+    );
+    out = out.replace(
+      /document\.fonts\.load\(`400 \$\{r\.w\*\.056\}px '[^']+'`,[^)]+\)/,
+      () => `document.fonts.load(\`400 \${r.w*.056}px '${fontMeta.family}'\`,${safeSample})`
+    );
+
+    return out;
+  }
+
+  let renderSeq = 0;
+  async function renderLiveCustomPreview(showConfirmToast = false) {
+    if (!stageFrame) return;
+    const item = getSelectedItem();
+    const fontMeta = getSelectedFont();
+    if (!item) return;
+
+    const mySeq = ++renderSeq;
+    if (btnLivePreview) {
+      btnLivePreview.disabled = true;
+      btnLivePreview.textContent = "正在同步 3D 预览…";
+    }
+
+    try {
+      const [rawHtml, fontB64] = await Promise.all([
+        fetchCardTemplateHtml(item.standaloneUrl),
+        fontMeta ? fetchFontPreviewBase64(fontMeta) : Promise.resolve(null),
+      ]);
+      if (mySeq !== renderSeq) return;
+
+      const re = /(<script id="card-data" type="application\/json">)([\s\S]*?)(<\/script>)/;
+      const match = rawHtml.match(re);
+      if (!match) throw new Error("Template card-data tag not found");
+
+      const data = JSON.parse(match[2]);
+      const card = Array.isArray(data.cards) && data.cards[0] ? data.cards[0] : data;
+
+      const msgVal = (custMessage ? custMessage.value : "").trim() || item.defaultMessage || "祝你平安喜乐，万事胜意。";
+      card.message = msgVal;
+      const sig = (custSignature ? custSignature.value : "").trim() || "ESMORANG";
+      card.signature = ["Made with care by", sig];
+
+      const foilCol = custFoil ? custFoil.value : item.defaultFoil || "gold";
+      if (uploadedPhotoDataUrl) {
+        card.image = uploadedPhotoDataUrl;
+        card.finish = "print";
+        card.foil = { colour: foilCol, on: "none", border: true };
+      } else {
+        if (typeof card.foil === "object" && card.foil !== null) {
+          card.foil.colour = foilCol;
+        } else {
+          card.foil = { colour: foilCol, on: "details", amount: 0.14 };
+        }
+      }
+
+      const fx = buildEffectsConfig();
+      if (Object.keys(fx).length > 0) card.effects = fx;
+      else delete card.effects;
+
+      const safeJson = JSON.stringify(data).replace(/<\/script>/gi, "<\\/script>");
+      let patchedHtml = rawHtml.replace(re, () => `${match[1]}${safeJson}${match[3]}`);
+      patchedHtml = patchTemplateFont(patchedHtml, fontMeta, fontB64, msgVal);
+
+      if (mySeq !== renderSeq) return;
+      stageFrame.srcdoc = patchedHtml;
+
+      if (btnShowAll) btnShowAll.classList.remove("is-active");
+      if (stageOpenLink && isSafeRelativePath(item.standaloneUrl, "/cards/", "html")) {
+        stageOpenLink.setAttribute("href", item.standaloneUrl);
+      }
+      if (stageLabel) {
+        const coverText = uploadedPhotoDataUrl ? `自选照片（${uploadedPhotoName}）` : item.name;
+        const fontText = fontMeta ? fontMeta.name : "默认字体";
+        stageLabel.textContent = `实时预览 · ${coverText} · ${fontText}（点击卡片翻开看内页）`;
+      }
+      if (showConfirmToast) {
+        ui.showToast("已刷新 3D 实时预览，轻点左侧卡片翻开内页");
+      }
+    } catch {
+      ui.showToast("预览加载失败，请通过本地服务器或正式域名访问");
+    } finally {
+      if (btnLivePreview && mySeq === renderSeq) {
+        btnLivePreview.disabled = false;
+        btnLivePreview.textContent = "刷新 3D 实时预览";
+      }
+    }
+  }
+
+  function updatePickerSelectionUI() {
+    if (stylePickerGrid) {
+      stylePickerGrid.querySelectorAll(".style-chip").forEach((btn) => {
+        const active = btn.dataset.slug === selectedSlug;
+        btn.classList.toggle("is-selected", active);
+        btn.setAttribute("aria-checked", active ? "true" : "false");
+      });
+    }
+    if (custTemplateSelect) custTemplateSelect.value = selectedSlug;
+
+    if (fontPickerGrid) {
+      fontPickerGrid.querySelectorAll(".font-chip").forEach((btn) => {
+        const active = btn.dataset.fontId === selectedFontId;
+        btn.classList.toggle("is-selected", active);
+        btn.setAttribute("aria-checked", active ? "true" : "false");
+      });
+    }
+    if (custFontSelect) custFontSelect.value = selectedFontId;
+  }
+
+  function selectStyle(slug, triggerPreview = true) {
+    const item = catalogItems.find((it) => it.slug === slug);
+    if (!item) return;
+    selectedSlug = slug;
+    applyStyleDefaults(item);
+    updatePickerSelectionUI();
+    if (triggerPreview) {
+      renderLiveCustomPreview(false);
+    }
+  }
+
+  function selectFont(fontId, triggerPreview = true) {
+    const fontMeta = fontItems.find((f) => f.id === fontId);
+    if (!fontMeta) return;
+    selectedFontId = fontId;
+    updatePickerSelectionUI();
+    if (triggerPreview) {
+      renderLiveCustomPreview(false);
+    }
+  }
+
+  function renderGalleryGrid() {
+    if (!galleryGrid || catalogItems.length === 0) return;
+    galleryGrid.innerHTML = catalogItems
+      .map(
+        (item) => `
+      <article class="gallery-card">
+        <img src="${escapeHtml(item.thumbnailUrl)}" alt="${escapeHtml(item.name)}封面缩略图" loading="lazy" />
+        <div class="gallery-card-body">
+          <span class="gallery-occasion">${escapeHtml(item.occasion || "")}</span>
+          <h3>${escapeHtml(item.name)}</h3>
+          <p>${escapeHtml(item.summary || "")}</p>
+          <div class="gallery-actions">
+            <button type="button" class="btn btn-secondary btn-sm js-pick-style" data-slug="${escapeHtml(item.slug)}">在定制台试玩</button>
+            <a class="text-link" href="${escapeHtml(item.standaloneUrl)}" target="_blank" rel="noopener noreferrer">打开样卡</a>
+          </div>
+        </div>
+      </article>`
+      )
+      .join("");
+  }
+
+  function renderStylePicker() {
+    if (!stylePickerGrid || catalogItems.length === 0) return;
+    stylePickerGrid.innerHTML = catalogItems
+      .map(
+        (item) => `
+      <button type="button" class="style-chip" role="radio" aria-checked="false" data-slug="${escapeHtml(item.slug)}">
+        <img src="${escapeHtml(item.thumbnailUrl)}" alt="${escapeHtml(item.name)}" loading="lazy" />
+        <span class="style-chip-name">${escapeHtml(item.name)}</span>
+      </button>`
+      )
+      .join("");
+
+    if (custTemplateSelect) {
+      custTemplateSelect.innerHTML = catalogItems
+        .map((item) => `<option value="${escapeHtml(item.slug)}">${escapeHtml(item.name)}</option>`)
+        .join("");
+    }
+  }
+
+  function renderFontPicker() {
+    if (!fontPickerGrid || fontItems.length === 0) return;
+    fontPickerGrid.innerHTML = fontItems
+      .map(
+        (f) => `
+      <button type="button" class="font-chip" role="radio" aria-checked="false" data-font-id="${escapeHtml(f.id)}">
+        <span class="font-chip-sample" style="font-family: 'Sample_${escapeHtml(f.id)}', ${escapeHtml(f.fallback)};">${escapeHtml(f.sampleText || "生日快乐")}</span>
+        <span class="font-chip-meta">
+          <strong style="font-family: 'Sample_${escapeHtml(f.id)}', ${escapeHtml(f.fallback)};">${escapeHtml(f.name)}</strong>
+          <small>${escapeHtml(f.styleDesc || "")}</small>
+        </span>
+      </button>`
+      )
+      .join("");
+
+    if (custFontSelect) {
+      custFontSelect.innerHTML = fontItems
+        .map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}（${escapeHtml(f.styleDesc)}）</option>`)
+        .join("");
+    }
+  }
+
+  // Event bindings
+  if (galleryGrid) {
+    galleryGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest(".js-pick-style");
+      if (!btn) return;
+      selectStyle(btn.dataset.slug, true);
+      const studioEl = document.getElementById("card-studio");
+      if (studioEl) studioEl.scrollIntoView({ behavior: "smooth" });
+    });
+  }
+
+  if (btnShowAll && stageFrame) {
+    btnShowAll.addEventListener("click", () => {
+      stageFrame.removeAttribute("srcdoc");
+      stageFrame.setAttribute("src", "/cards/showcase.html");
+      btnShowAll.classList.add("is-active");
+      if (stageOpenLink) stageOpenLink.setAttribute("href", "/cards/showcase.html");
+      if (stageLabel) stageLabel.textContent = "全部样品合集 · 移动光标看烫金反光，点击卡片翻开内页";
+      const studioEl = document.getElementById("card-studio");
+      if (studioEl) studioEl.scrollIntoView({ behavior: "smooth" });
+    });
+  }
+
+  if (stylePickerGrid) {
+    stylePickerGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest(".style-chip");
+      if (btn) selectStyle(btn.dataset.slug, true);
+    });
+  }
+
+  if (custTemplateSelect) {
+    custTemplateSelect.addEventListener("change", () => {
+      selectStyle(custTemplateSelect.value, true);
+    });
+  }
+
+  if (fontPickerGrid) {
+    fontPickerGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest(".font-chip");
+      if (btn) selectFont(btn.dataset.fontId, true);
+    });
+  }
+
+  if (custFontSelect) {
+    custFontSelect.addEventListener("change", () => {
+      selectFont(custFontSelect.value, true);
+    });
+  }
+
+  if (custMessage) {
+    custMessage.addEventListener("input", () => {
+      userEditedMessage = true;
+    });
+  }
+
+  [custFoil, effSnow, effHearts, effStars, effFireflies, effSparkle].forEach((el) => {
+    if (el) {
+      el.addEventListener("change", () => renderLiveCustomPreview(false));
+    }
+  });
+
+  if (custPhoto) {
+    custPhoto.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) {
+        uploadedPhotoDataUrl = null;
+        uploadedPhotoName = "";
+        if (btnClearPhoto) btnClearPhoto.hidden = true;
+        if (custPhotoHint) custPhotoHint.textContent = "留空则使用上面选中的原创插画封面";
+        return;
+      }
+      if (!file.type || !file.type.startsWith("image/")) {
+        uploadedPhotoDataUrl = null;
+        uploadedPhotoName = "";
+        custPhoto.value = "";
+        if (btnClearPhoto) btnClearPhoto.hidden = true;
+        if (custPhotoHint) custPhotoHint.textContent = "仅支持图片文件（JPG / PNG / WebP）";
+        ui.showToast("请选择有效的图片文件");
+        return;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        uploadedPhotoDataUrl = null;
+        uploadedPhotoName = "";
+        custPhoto.value = "";
+        if (btnClearPhoto) btnClearPhoto.hidden = true;
+        if (custPhotoHint) custPhotoHint.textContent = "图片体积需在 15MB 以内，请压缩后重试";
+        ui.showToast("图片超过 15MB 上限，请换一张小一点的照片");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => {
+        uploadedPhotoDataUrl = null;
+        uploadedPhotoName = "";
+        if (custPhotoHint) custPhotoHint.textContent = "图片读取失败，请重新选择";
+        ui.showToast("图片读取失败，请重试");
+      };
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => {
+          uploadedPhotoDataUrl = null;
+          uploadedPhotoName = "";
+          if (custPhotoHint) custPhotoHint.textContent = "无法解析该图片格式，请改用 JPG 或 PNG";
+          ui.showToast("无法解析该图片，请换一张常见格式图片");
+        };
+        img.onload = () => {
+          const maxSide = 1200;
+          let w = img.width;
+          let h = img.height;
+          if (Math.max(w, h) > maxSide) {
+            const scale = maxSide / Math.max(w, h);
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+          }
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          uploadedPhotoDataUrl = c.toDataURL("image/jpeg", 0.88);
+          uploadedPhotoName = file.name;
+          if (btnClearPhoto) btnClearPhoto.hidden = false;
+          if (custPhotoHint) custPhotoHint.textContent = `已加载自选照片：${file.name}`;
+          renderLiveCustomPreview(false);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  if (btnClearPhoto) {
+    btnClearPhoto.addEventListener("click", () => {
+      uploadedPhotoDataUrl = null;
+      uploadedPhotoName = "";
+      if (custPhoto) custPhoto.value = "";
+      btnClearPhoto.hidden = true;
+      if (custPhotoHint) custPhotoHint.textContent = "留空则使用上面选中的原创插画封面";
+      renderLiveCustomPreview(false);
+    });
+  }
+
+  if (custForm) {
+    custForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      renderLiveCustomPreview(true);
+    });
+  }
+
+  if (inviteForm) {
+    inviteForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const raw = (inviteInput ? inviteInput.value : "").trim().toUpperCase();
+      if (!raw) {
+        ui.showToast("请先输入体验邀请码");
+        return;
+      }
+      const res = await INVITE_ADAPTER.verifyCode(raw);
+      if (inviteStatus) inviteStatus.textContent = res.message || "";
+      if (res.ok) {
+        verifiedInviteCode = raw;
+        if (res.existingUrl && recoveredBox && recoveredUrlInput && btnOpenRecovered) {
+          recoveredUrlInput.value = res.existingUrl;
+          btnOpenRecovered.href = res.existingUrl;
+          recoveredBox.hidden = false;
+        }
+      } else {
+        ui.showToast(res.message || "邀请码校验尚未启用");
+      }
+    });
+  }
+
+  if (btnRedeemSubmit) {
+    btnRedeemSubmit.addEventListener("click", async () => {
+      const payload = {
+        inviteCode: verifiedInviteCode || (inviteInput ? inviteInput.value.trim().toUpperCase() : ""),
+        slug: selectedSlug,
+        fontId: selectedFontId,
+        message: custMessage ? custMessage.value.trim() : "",
+        signature: custSignature ? custSignature.value.trim() : "ESMORANG",
+        foil: custFoil ? custFoil.value : "gold",
+        effects: buildEffectsConfig(),
+        photoDataUrl: uploadedPhotoDataUrl,
+      };
+      const res = await INVITE_ADAPTER.redeemAndGenerate(payload);
+      if (res.ok && res.url && generatedResult && generatedUrlInput) {
+        generatedUrlInput.value = res.url;
+        generatedResult.hidden = false;
+        ui.showToast("专属独立贺卡链接已生成！");
+      } else {
+        ui.showToast(res.message || "当前暂未启用独立链接生成");
+      }
+    });
+  }
+
+  if (btnCopyRecovered && recoveredUrlInput) {
+    btnCopyRecovered.addEventListener("click", () => {
+      if (recoveredUrlInput.value) ui.copyText(recoveredUrlInput.value, "已复制上次生成的贺卡链接");
+    });
+  }
+
+  if (btnCopyGenerated && generatedUrlInput) {
+    btnCopyGenerated.addEventListener("click", () => {
+      if (generatedUrlInput.value) ui.copyText(generatedUrlInput.value, "专属贺卡链接已复制，发给 TA 即可打开");
+    });
+  }
+
+  async function init() {
+    try {
+      const [manifestRes, fontsRes] = await Promise.all([
+        fetch("/cards/manifest.json", { cache: "no-store" }),
+        fetch("/assets/fonts/fonts.json", { cache: "no-store" }),
+      ]);
+      if (manifestRes.ok) {
+        const manifest = await manifestRes.json();
+        if (Array.isArray(manifest.items)) {
+          catalogItems = manifest.items.filter((it) => it && isSafeRelativePath(it.standaloneUrl, "/cards/", "html"));
+        }
+      }
+      if (fontsRes.ok) {
+        const fontsData = await fontsRes.json();
+        if (Array.isArray(fontsData.fonts)) {
+          fontItems = fontsData.fonts;
+        }
+      }
+      injectSampleFontStyles(fontItems);
+      renderGalleryGrid();
+      renderStylePicker();
+      renderFontPicker();
+
+      if (catalogItems.length > 0) {
+        selectedSlug = catalogItems[0].slug;
+        applyStyleDefaults(catalogItems[0]);
+      }
+      if (fontItems.length > 0) {
+        selectedFontId = fontItems[0].id;
+      }
+      updatePickerSelectionUI();
+    } catch {
+      // Offline / file:// fallback silently keeps static gallery cards
+    }
+  }
+
+  init();
+})();

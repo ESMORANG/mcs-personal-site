@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """
-MCS 3D 互动电子贺卡自动化构建流水线
-=====================================
+ESMORANG 3D 互动电子贺卡自动化构建流水线
+==========================================
 基于主知识库权威 Skill（skills/interactive-greeting-card，MIT 协议）构建：
 1. 批量模式（默认）：读取 card-studio/cards.json
-   - 为每张贺卡独立生成单文件 HTML -> site/cards/<slug>.html（客户独立交付链接形态）
-   - 将所有 featured=true 的贺卡打包生成多卡切换展厅 -> site/cards/showcase.html（网站内嵌展台）
-   - 自动更新 site/cards/manifest.json（网站前端自动读取展示，无需手改 HTML）
-2. 快速接单模式（--quick）：
-   python card-studio/build_cards.py --quick --slug order-101 --image path/to/pic.jpg --message "生日快乐！" --finish foil --foil gold --snow
-   一键输出到 site/cards/orders/order-101.html
+   - 为每张贺卡独立生成单文件 HTML -> site/cards/<slug>.html
+   - 将所有 featured=true 的贺卡打包生成多卡切换展厅 -> site/cards/showcase.html
+   - 生成缩略图 -> site/assets/thumbs/<slug>.jpg
+   - 生成 5 款 SIL OFL 1.1 字体的轻量示例与预览 WOFF2 -> site/assets/fonts/
+   - 自动更新 site/cards/manifest.json 与 site/assets/fonts/fonts.json
+2. 快速交付模式（--quick）：
+   python3 card-studio/build_cards.py --quick --slug <short8> --image path/to/pic.jpg --font lxgw-wenkai --message "生日快乐！"
 """
 
 from __future__ import annotations
@@ -18,18 +19,105 @@ import argparse
 import base64
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 STUDIO_DIR = ROOT / "card-studio"
-SITE_CARDS_DIR = ROOT / "site" / "cards"
+FONTS_DIR = STUDIO_DIR / "fonts"
+SITE_DIR = ROOT / "site"
+SITE_CARDS_DIR = SITE_DIR / "cards"
+SITE_THUMBS_DIR = SITE_DIR / "assets" / "thumbs"
+SITE_FONTS_DIR = SITE_DIR / "assets" / "fonts"
 DEFAULT_CATALOG = STUDIO_DIR / "cards.json"
-CJK_FONT_TTF = STUDIO_DIR / "fonts" / "LXGWWenKai-Regular.ttf"
 VENV_PYFTSUBSET = ROOT / ".venv-fonts" / "bin" / "pyftsubset"
+
+FONT_REGISTRY: dict[str, dict[str, object]] = {
+    "lxgw-wenkai": {
+        "id": "lxgw-wenkai",
+        "name": "霞鹜文楷",
+        "family": "LXGW WenKai",
+        "styleDesc": "温润手写楷韵",
+        "sampleText": "生日快乐",
+        "file": FONTS_DIR / "LXGWWenKai-Regular.ttf",
+        "fallback": "'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', 'Songti SC', serif",
+        "license": "SIL OFL 1.1",
+        "weight": "400",
+        "lineHeight": 1.54,
+        "letterSpacing": 0.05,
+        "maxPreviewChars": 1800,
+    },
+    "noto-serif-sc": {
+        "id": "noto-serif-sc",
+        "name": "思源宋体",
+        "family": "Noto Serif SC",
+        "styleDesc": "典雅书卷衬线",
+        "sampleText": "生日快乐",
+        "file": FONTS_DIR / "NotoSerifSC-Regular.otf",
+        "fallback": "'Caveat', 'Songti SC', 'SimSun', Georgia, serif",
+        "license": "SIL OFL 1.1",
+        "weight": "400",
+        "lineHeight": 1.58,
+        "letterSpacing": 0.04,
+        "maxPreviewChars": 1600,
+    },
+    "noto-sans-sc": {
+        "id": "noto-sans-sc",
+        "name": "思源黑体",
+        "family": "Noto Sans SC",
+        "styleDesc": "现代极简无衬线",
+        "sampleText": "生日快乐",
+        "file": FONTS_DIR / "NotoSansSC-Regular.otf",
+        "fallback": "'Caveat', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+        "license": "SIL OFL 1.1",
+        "weight": "400",
+        "lineHeight": 1.56,
+        "letterSpacing": 0.03,
+        "maxPreviewChars": 1800,
+    },
+    "ma-shan-zheng": {
+        "id": "ma-shan-zheng",
+        "name": "马善政楷书",
+        "family": "Ma Shan Zheng",
+        "styleDesc": "潇洒毛笔手书",
+        "sampleText": "生日快乐",
+        "file": FONTS_DIR / "MaShanZheng-Regular.ttf",
+        "fallback": "'Caveat', 'Kaiti SC', 'STKaiti', cursive",
+        "license": "SIL OFL 1.1",
+        "weight": "400",
+        "lineHeight": 1.54,
+        "letterSpacing": 0.06,
+        "maxPreviewChars": 1150,
+    },
+    "zcool-huangyou": {
+        "id": "zcool-huangyou",
+        "name": "站酷庆科黄油体",
+        "family": "ZCOOL QingKe HuangYou",
+        "styleDesc": "圆润可爱俏皮",
+        "sampleText": "生日快乐",
+        "file": FONTS_DIR / "ZCOOLQingKeHuangYou-Regular.ttf",
+        "fallback": "'Caveat', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+        "license": "SIL OFL 1.1",
+        "weight": "400",
+        "lineHeight": 1.56,
+        "letterSpacing": 0.05,
+        "maxPreviewChars": 1700,
+    },
+}
+
+GREETING_CORE_CHARS = (
+    "生日快乐圣诞元旦春节新年平安喜乐万事胜意顺遂安康见字如晤见信开心幸福温暖温柔"
+    "星河许愿灯花落樱海边落日山川湖海风吹微风阳光月光冬雪梅花灯笼烟花礼物浪漫惊喜"
+    "亲爱朋友挚友家人爸爸妈妈老师同学恋人对象宝宝哥哥姐姐弟弟妹妹自己我们你们他们她"
+    "谢谢感谢辛苦加油祝愿希望期待珍惜陪伴一直都在永远长久慢慢变好岁岁常欢愉年年有今日"
+    "山高水长来日方长此致敬礼署名来自送给写给专属定制卡片贺卡链接打开点击轻点翻开背面"
+    "春风有信暮色温柔极简信笺雪夜复古烫金红金一二三四五六七八九十百千万零廿卅"
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    " .,!?-_:;()/~'\"，。、！？：；“”‘’（）《》——……·"
+)
 
 
 def extract_cjk_chars(spec: dict) -> str:
@@ -50,43 +138,56 @@ def extract_cjk_chars(spec: dict) -> str:
                     walk(v)
 
     walk(spec)
-    # Include common fullwidth punctuation + tilde so Chinese punctuation matches LXGW WenKai
     raw = "".join(chunks) + "，。、！？：；“”‘’（）《》——……~·"
     chars = sorted({ch for ch in raw if ord(ch) > 127 or ch in "~!?,.:;-"})
     return "".join(chars)
 
 
-def build_cjk_woff2_b64(chars: str) -> str | None:
-    if not chars or not CJK_FONT_TTF.is_file():
-        return None
+def subset_font_to_woff2(font_path: Path, chars: str, out_woff2: Path) -> bytes:
+    if not chars or not font_path.is_file():
+        raise FileNotFoundError(f"找不到字体文件或字符集为空：{font_path}")
     pyft = str(VENV_PYFTSUBSET) if VENV_PYFTSUBSET.is_file() else "pyftsubset"
+    out_woff2.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        pyft,
+        str(font_path),
+        f"--text={chars}",
+        "--flavor=woff2",
+        "--layout-features=*",
+        f"--output-file={out_woff2}",
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0 or not out_woff2.is_file():
+        raise RuntimeError(f"pyftsubset 失败 ({font_path.name}): {res.stderr.strip()}")
+    return out_woff2.read_bytes()
+
+
+def build_cjk_woff2_b64(chars: str, font_id: str = "lxgw-wenkai") -> str | None:
+    meta = FONT_REGISTRY.get(font_id, FONT_REGISTRY["lxgw-wenkai"])
+    font_path = Path(meta["file"])  # type: ignore[arg-type]
+    if not chars or not font_path.is_file():
+        return None
     with tempfile.NamedTemporaryFile(suffix=".woff2", delete=False) as tmp:
         out_woff2 = Path(tmp.name)
     try:
-        cmd = [
-            pyft,
-            str(CJK_FONT_TTF),
-            f"--text={chars}",
-            "--flavor=woff2",
-            "--layout-features=*",
-            f"--output-file={out_woff2}",
-        ]
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode != 0 or not out_woff2.is_file():
-            print(f"[WARN] CJK font subset failed: {res.stderr.strip()}")
-            return None
-        raw_bytes = out_woff2.read_bytes()
-        print(f"     [CJK Font] Embedded LXGW WenKai subset ({len(chars)} glyphs, {len(raw_bytes) / 1024:.1f} KB woff2)")
+        raw_bytes = subset_font_to_woff2(font_path, chars, out_woff2)
+        print(f"     [Font: {meta['name']}] Embedded subset ({len(chars)} glyphs, {len(raw_bytes) / 1024:.1f} KB woff2)")
         return base64.b64encode(raw_bytes).decode("ascii")
-    except FileNotFoundError:
-        print("[WARN] pyftsubset not found; skipping CJK WOFF2 subset embedding.")
+    except Exception as exc:
+        print(f"[WARN] Font subset failed ({font_id}): {exc}")
         return None
     finally:
         out_woff2.unlink(missing_ok=True)
 
 
-def enhance_cjk_typography(output_html: Path, spec: dict) -> None:
-    """Upgrade generated card HTML with embedded LXGW WenKai + refined Chinese stationery typography."""
+def enhance_cjk_typography(output_html: Path, spec: dict, font_id: str = "lxgw-wenkai") -> None:
+    """Upgrade generated card HTML with embedded OFL font WOFF2 + refined Chinese stationery typography."""
+    meta = FONT_REGISTRY.get(font_id, FONT_REGISTRY["lxgw-wenkai"])
+    family = str(meta["family"])
+    fallback = str(meta["fallback"])
+    line_height = float(meta["lineHeight"])  # type: ignore[arg-type]
+    letter_spacing = float(meta["letterSpacing"])  # type: ignore[arg-type]
+
     chars = extract_cjk_chars(spec)
     cjk_only = [ch for ch in chars if ord(ch) >= 0x4E00]
     if not cjk_only:
@@ -94,30 +195,29 @@ def enhance_cjk_typography(output_html: Path, spec: dict) -> None:
 
     html = output_html.read_text(encoding="utf-8")
     sample_char = cjk_only[0]
-    woff2_b64 = build_cjk_woff2_b64(chars)
+    woff2_b64 = build_cjk_woff2_b64(chars, font_id=font_id)
 
-    if woff2_b64 and "font-family: 'LXGW WenKai'" not in html:
+    if woff2_b64 and f"font-family: '{family}'" not in html:
         cjk_face = (
-            "@font-face { font-family: 'LXGW WenKai'; font-style: normal; font-weight: 400 700; "
+            f"@font-face {{ font-family: '{family}'; font-style: normal; font-weight: 400 700; "
             f"font-display: block; src: url(data:font/woff2;base64,{woff2_b64}) format('woff2'); }}\n"
         )
         html = html.replace("@font-face {", cjk_face + "@font-face {", 1)
 
-    # 1. Put LXGW WenKai first (non-Latin glyphs render in LXGW WenKai; Latin falls through to Caveat)
+    font_stack = f"'{family}', {fallback}"
     html = html.replace(
         "var tf=\"'Caveat', 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive\"",
-        "var tf=\"'LXGW WenKai', 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'Songti SC', serif\"",
+        f"var tf=\"{font_stack}\"",
     )
     html = html.replace(
         "font-family: 'Caveat', cursive;",
-        "font-family: 'LXGW WenKai', 'Caveat', 'Kaiti SC', 'STKaiti', 'Songti SC', serif;",
+        f"font-family: {font_stack};",
     )
 
-    # 2. Ensure CJK font face is preloaded before WebGL card texture rendering
     preload_target = "try{await document.fonts.load(`500 48px ${tf}`)}catch{}"
     preload_repl = (
         f"try{{await Promise.all([document.fonts.load(`500 48px 'Caveat'`),"
-        f"document.fonts.load(`500 48px 'LXGW WenKai'`,{json.dumps(sample_char, ensure_ascii=False)}),"
+        f"document.fonts.load(`400 48px '{family}'`,{json.dumps(sample_char, ensure_ascii=False)}),"
         f"document.fonts.ready])}}catch{{}}"
     )
     html = html.replace(preload_target, preload_repl)
@@ -125,13 +225,11 @@ def enhance_cjk_typography(output_html: Path, spec: dict) -> None:
     preload_inner = "try{await document.fonts.load(`500 ${r.w*.088}px ${n.hand}`)}catch{}"
     preload_inner_repl = (
         f"try{{await Promise.all([document.fonts.load(`500 ${{r.w*.056}}px 'Caveat'`),"
-        f"document.fonts.load(`500 ${{r.w*.056}}px 'LXGW WenKai'`,{json.dumps(sample_char, ensure_ascii=False)}),"
+        f"document.fonts.load(`400 ${{r.w*.056}}px '{family}'`,{json.dumps(sample_char, ensure_ascii=False)}),"
         f"document.fonts.ready])}}catch{{}}"
     )
     html = html.replace(preload_inner, preload_inner_repl)
 
-    # 3. Refined Chinese stationery typography: warm espresso-charcoal ink, airy 1.54 line-height,
-    #    subtle letter-spacing, delicate max font size (0.056w), and calm centered alignment (no crooked wobble)
     html = html.replace('lx="rgba(22, 20, 26, 0.92)"', 'lx="rgba(52, 43, 36, 0.90)"')
 
     old_dx = (
@@ -141,21 +239,23 @@ def enhance_cjk_typography(output_html: Path, spec: dict) -> None:
         "o.rotate(Math.sin(c*2.3+i.w)*.018),o.fillText(l,0,0),o.restore()}),o.restore()}"
     )
     new_dx = (
-        "function dx(i,t,{font:e,size:n,middle:s}){let r=n*1.54,a=i.h*s-(t.length-1)*r/2,o=i.pg;"
+        f"function dx(i,t,{{font:e,size:n,middle:s}}){{let r=n*{line_height},a=i.h*s-(t.length-1)*r/2,o=i.pg;"
         "o.save(),o.font=e,o.textAlign=\"center\",o.textBaseline=\"middle\",o.fillStyle=lx,"
-        "o.letterSpacing=`${(n*.05).toFixed(1)}px`,"
+        f"o.letterSpacing=`${{(n*{letter_spacing}).toFixed(1)}}px`,"
         "t.forEach((l,c)=>{o.save(),o.translate(i.w/2,a+c*r),o.fillText(l,0,0),o.restore()}),o.restore()}"
     )
     if old_dx in html:
         html = html.replace(old_dx, new_dx, 1)
 
     old_px_head = "let f=n*.088,d;for(;s.font=`500 ${f}px ${e}`,d=c(),!(d.length*f*1.18<=a||f<=o);)f=Math.max(o,f*.94);s.restore();let u=Math.max(1,Math.floor(a/(f*1.18)));"
-    new_px_head = "let f=n*.056,d;for(;s.font=`400 ${f}px ${e}`,s.letterSpacing=`${(f*.05).toFixed(1)}px`,d=c(),!(d.length*f*1.54<=a||f<=o);)f=Math.max(o,f*.94);s.restore();let u=Math.max(1,Math.floor(a/(f*1.54)));"
+    new_px_head = f"let f=n*.056,d;for(;s.font=`400 ${{f}}px ${{e}}`,s.letterSpacing=`${{(f*{letter_spacing}).toFixed(1)}}px`,d=c(),!(d.length*f*{line_height}<=a||f<=o);)f=Math.max(o,f*.94);s.restore();let u=Math.max(1,Math.floor(a/(f*{line_height})));"
     if old_px_head in html:
         html = html.replace(old_px_head, new_px_head, 1)
 
-    # Use weight 400 (Regular) for delicate KaiTi strokes inside the letter
-    html = html.replace("dx(d,u,{font:`500 ${p}px ${n.hand}`,size:p,middle:r.insert.messageAt})", "dx(d,u,{font:`400 ${p}px ${n.hand}`,size:p,middle:r.insert.messageAt})")
+    html = html.replace(
+        "dx(d,u,{font:`500 ${p}px ${n.hand}`,size:p,middle:r.insert.messageAt})",
+        "dx(d,u,{font:`400 ${p}px ${n.hand}`,size:p,middle:r.insert.messageAt})",
+    )
 
     output_html.write_text(html, encoding="utf-8")
 
@@ -176,7 +276,7 @@ def resolve_skill_script() -> Path:
     )
 
 
-def run_make_card(make_card_py: Path, spec: dict, output_html: Path, base_dir: Path) -> None:
+def run_make_card(make_card_py: Path, spec: dict, output_html: Path, base_dir: Path, font_id: str = "lxgw-wenkai") -> None:
     output_html.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
         mode="w", suffix=".json", prefix="card_spec_", dir=str(base_dir), delete=False, encoding="utf-8"
@@ -194,7 +294,7 @@ def run_make_card(make_card_py: Path, spec: dict, output_html: Path, base_dir: P
         res_build = subprocess.run(build_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if res_build.returncode != 0:
             raise RuntimeError(f"卡片编译失败 ({output_html.name}):\n{res_build.stdout}\n{res_build.stderr}")
-        enhance_cjk_typography(output_html, spec)
+        enhance_cjk_typography(output_html, spec, font_id=font_id)
         size_kb = output_html.stat().st_size / 1024
         print(f"[OK] {output_html.relative_to(ROOT)} ({size_kb:.1f} KB)")
         if res_build.stdout.strip():
@@ -202,6 +302,110 @@ def run_make_card(make_card_py: Path, spec: dict, output_html: Path, base_dir: P
     finally:
         if tmp_path.exists():
             tmp_path.unlink()
+
+
+def generate_thumbnail(src_image: Path, dst_thumb: Path, w: int = 360, h: int = 504) -> None:
+    im = Image.open(src_image).convert("RGB")
+    sw, sh = im.size
+    target_ratio = w / h
+    cur_ratio = sw / sh
+    if cur_ratio > target_ratio:
+        nw = int(round(sh * target_ratio))
+        left = (sw - nw) // 2
+        im = im.crop((left, 0, left + nw, sh))
+    elif cur_ratio < target_ratio:
+        nh = int(round(sw / target_ratio))
+        top = (sh - nh) // 2
+        im = im.crop((0, top, sw, top + nh))
+    im = im.resize((w, h), Image.Resampling.LANCZOS)
+    dst_thumb.parent.mkdir(parents=True, exist_ok=True)
+    im.save(dst_thumb, format="JPEG", quality=84, optimize=True)
+    print(f"[OK] {dst_thumb.relative_to(ROOT)} ({dst_thumb.stat().st_size / 1024:.1f} KB)")
+
+
+def build_gb2312_common_chars() -> list[str]:
+    """GB2312 Level-1 characters ordered roughly by GB2312 frequency/code order."""
+    chars: list[str] = []
+    for area in range(16, 56):
+        for pos in range(1, 95):
+            if area == 55 and pos > 89:
+                continue
+            try:
+                chars.append(bytes([0xA0 + area, 0xA0 + pos]).decode("gb2312"))
+            except Exception:
+                pass
+    return chars
+
+
+def build_web_font_assets(catalog_items: list[dict]) -> None:
+    """Build lightweight sample WOFF2 + compact preview WOFF2 + fonts.json for the shop customizer."""
+    samples_dir = SITE_FONTS_DIR / "samples"
+    preview_dir = SITE_FONTS_DIR / "preview"
+    samples_dir.mkdir(parents=True, exist_ok=True)
+    preview_dir.mkdir(parents=True, exist_ok=True)
+
+    catalog_text = "".join(
+        f"{it.get('displayName', '')}{it.get('title', '')}{it.get('card', {}).get('message', '')}"
+        for it in catalog_items
+    )
+    sample_base = (
+        "生日快乐 平安喜乐 见字如晤 岁岁常欢愉 "
+        + "".join(f"{m['name']} {m['styleDesc']} {m['sampleText']} " for m in FONT_REGISTRY.values())
+        + "ESMORANG 0123456789，。！？、"
+    )
+    sample_chars = "".join(sorted(set(sample_base)))
+
+    gb_chars = build_gb2312_common_chars()
+    priority_chars = list(dict.fromkeys(list(GREETING_CORE_CHARS) + list(catalog_text)))
+
+    fonts_manifest = []
+    for font_id, meta in FONT_REGISTRY.items():
+        font_path = Path(meta["file"])  # type: ignore[arg-type]
+        if not font_path.is_file():
+            raise FileNotFoundError(f"缺少字体源文件：{font_path}")
+
+        sample_out = samples_dir / f"{font_id}.woff2"
+        sample_bytes = subset_font_to_woff2(font_path, sample_chars, sample_out)
+
+        max_chars = int(meta["maxPreviewChars"])  # type: ignore[arg-type]
+        merged = list(priority_chars)
+        seen = set(merged)
+        for ch in gb_chars:
+            if len(merged) >= max_chars:
+                break
+            if ch not in seen:
+                seen.add(ch)
+                merged.append(ch)
+        preview_chars = "".join(sorted(merged))
+
+        preview_out = preview_dir / f"{font_id}.woff2"
+        preview_bytes = subset_font_to_woff2(font_path, preview_chars, preview_out)
+
+        print(
+            f"[OK] {meta['name']} ({font_id}): "
+            f"sample={len(sample_bytes) / 1024:.1f} KB, "
+            f"preview={len(preview_bytes) / 1024:.1f} KB ({len(preview_chars)} glyphs)"
+        )
+
+        fonts_manifest.append(
+            {
+                "id": font_id,
+                "name": meta["name"],
+                "family": meta["family"],
+                "styleDesc": meta["styleDesc"],
+                "sampleText": meta["sampleText"],
+                "sampleUrl": f"/assets/fonts/samples/{font_id}.woff2",
+                "previewUrl": f"/assets/fonts/preview/{font_id}.woff2",
+                "fallback": meta["fallback"],
+                "license": meta["license"],
+                "lineHeight": meta["lineHeight"],
+                "letterSpacing": meta["letterSpacing"],
+            }
+        )
+
+    fonts_json = SITE_FONTS_DIR / "fonts.json"
+    fonts_json.write_text(json.dumps({"fonts": fonts_manifest}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"[OK] {fonts_json.relative_to(ROOT)} ({len(fonts_manifest)} fonts)")
 
 
 def build_from_catalog(catalog_path: Path) -> None:
@@ -216,6 +420,9 @@ def build_from_catalog(catalog_path: Path) -> None:
 
     for item in items:
         slug = item["slug"]
+        font_id = item.get("defaultFont", "lxgw-wenkai")
+        if font_id not in FONT_REGISTRY:
+            font_id = "lxgw-wenkai"
         card_cfg = dict(item["card"])
         page_cfg = dict(item.get("page", {}))
         single_spec = {
@@ -231,7 +438,11 @@ def build_from_catalog(catalog_path: Path) -> None:
             **card_cfg,
         }
         out_html = SITE_CARDS_DIR / f"{slug}.html"
-        run_make_card(make_card_py, single_spec, out_html, catalog_path.parent)
+        run_make_card(make_card_py, single_spec, out_html, catalog_path.parent, font_id=font_id)
+
+        src_img = STUDIO_DIR / card_cfg["image"]
+        thumb_path = SITE_THUMBS_DIR / f"{slug}.jpg"
+        generate_thumbnail(src_img, thumb_path)
 
         if item.get("featured", True):
             showcase_cards.append(card_cfg)
@@ -243,8 +454,14 @@ def build_from_catalog(catalog_path: Path) -> None:
                 "occasion": item.get("occasion", ""),
                 "finishLabel": item.get("finishLabel", ""),
                 "summary": item.get("summary", ""),
-                "tierHint": item.get("tierHint", ""),
-                "standaloneUrl": f"cards/{slug}.html",
+                "defaultFont": font_id,
+                "defaultFoil": (card_cfg.get("foil") or {}).get("colour", "gold"),
+                "defaultPaper": card_cfg.get("paper", "cream"),
+                "defaultEffects": card_cfg.get("effects", {}),
+                "defaultMessage": card_cfg.get("message", ""),
+                "defaultSignature": (card_cfg.get("signature") or ["Made with care by", "ESMORANG"])[-1],
+                "standaloneUrl": f"/cards/{slug}.html",
+                "thumbnailUrl": f"/assets/thumbs/{slug}.jpg",
                 "featured": bool(item.get("featured", True)),
             }
         )
@@ -262,10 +479,12 @@ def build_from_catalog(catalog_path: Path) -> None:
             },
             "cards": showcase_cards,
         }
-        run_make_card(make_card_py, showcase_spec, SITE_CARDS_DIR / "showcase.html", catalog_path.parent)
+        run_make_card(make_card_py, showcase_spec, SITE_CARDS_DIR / "showcase.html", catalog_path.parent, font_id="lxgw-wenkai")
+
+    build_web_font_assets(items)
 
     manifest = {
-        "showcaseUrl": "cards/showcase.html",
+        "showcaseUrl": "/cards/showcase.html",
         "count": len(manifest_items),
         "items": manifest_items,
     }
@@ -313,18 +532,19 @@ def build_quick_order(args: argparse.Namespace) -> None:
         spec["effects"] = effects
 
     out_html = Path(args.output) if args.output else (SITE_CARDS_DIR / "orders" / f"{args.slug}.html")
-    run_make_card(make_card_py, spec, out_html, ROOT)
+    run_make_card(make_card_py, spec, out_html, ROOT, font_id=args.font)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="MCS 3D 互动电子贺卡自动化构建工具")
+    parser = argparse.ArgumentParser(description="ESMORANG 3D 互动电子贺卡自动化构建工具")
     parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG, help="批量构建清单 JSON 路径")
-    parser.add_argument("--quick", action="store_true", help="快速单卡接单模式")
+    parser.add_argument("--quick", action="store_true", help="快速单卡交付模式")
     parser.add_argument("--slug", default="custom-card", help="快速模式输出文件名标识")
     parser.add_argument("--title", default="", help="页面标题")
     parser.add_argument("--image", default="", help="封面图片路径")
     parser.add_argument("--message", default="", help="贺卡内页祝福语（支持 \\n 换行）")
     parser.add_argument("--sender", default="ESMORANG", help="背面烫金署名")
+    parser.add_argument("--font", choices=list(FONT_REGISTRY.keys()), default="lxgw-wenkai", help="贺卡中文字体")
     parser.add_argument("--finish", choices=["foil", "paint", "print"], default="foil", help="表面工艺")
     parser.add_argument("--foil", choices=["gold", "silver", "rose", "copper", "pink", "holo"], default="gold", help="烫金色系")
     parser.add_argument("--paper", default="cream", help="纸张底色")

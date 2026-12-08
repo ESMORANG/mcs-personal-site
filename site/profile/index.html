@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; frame-src 'self' blob:; connect-src 'self';" />
+  <title>个人资料 · ESMORANG</title>
+  <meta name="description" content="ESMORANG 的真实工程项目档案：双足强化学习仿真、双臂柔性装配、嵌入式运动控制、机器人战队电控、数学建模、AI 知识库工作流与 3D 互动贺卡工坊。" />
+  <link rel="canonical" href="https://esmorang.dev/profile/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://esmorang.dev/profile/" />
+  <meta property="og:title" content="个人资料 · ESMORANG" />
+  <meta property="og:description" content="记录 ESMORANG 做过的 7 项机器人、嵌入式、AI 工作流与 3D 互动工程实践。" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="ESMORANG 首页">
+        <span class="brand-mark">ESMORANG</span>
+        <span class="brand-meta">机器人工程 · AI 工作流 · 3D 互动工坊</span>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/profile/" class="is-current" aria-current="page">个人资料</a>
+        <a href="/shop/">个人小店</a>
+        <a href="/social/">社交账号</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-intro">
+      <div class="container">
+        <p class="eyebrow-tag">项目档案</p>
+        <h1>个人资料 · 做过的工程项目</h1>
+        <p class="page-lead">
+          这里只记录实际推进过的工程与技术项目：做了什么、用了什么技术、解决了什么问题，以及当前仍待补充验证的边界。
+        </p>
+      </div>
+    </section>
+
+    <section class="section work-section">
+      <div class="container">
+        <div class="project-grid">
+          <article class="project-card">
+            <div class="project-head">
+              <span class="project-period">2026 · 进行中</span>
+              <span class="project-domain">具身智能 / 强化学习仿真</span>
+            </div>
+            <h2>MicroDuck 双足 RL 仿真</h2>
+            <dl class="project-facts">
+              <div>
+                <dt>做了什么</dt>
+                <dd>从倒立摆动力学反馈与自定义强化学习环境起步，推进双足机器人运动控制策略仿真训练与环境调试。</dd>
+              </div>
+              <div>
+                <dt>技术栈与当前进展</dt>
+                <dd>基于 Python、PyTorch、Warp、MuJoCo-Warp 与 mjlab，在本地 WSL2 GPU 环境下完成高达 4096 并行环境冒烟压测（峰值显存 4.83 GB）与 viser 网页 3D 回放验证；完整步行策略训练与真机迁移指标待补充。</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="project-card">
+            <div class="project-head">
+              <span class="project-period">2026 · 进行中</span>
+              <span class="project-domain">双臂机器人 / 运动学仿真</span>
+            </div>
+            <h2>AR10 柔性插拔装配</h2>
+            <dl class="project-facts">
+              <div>
+                <dt>做了什么</dt>
+                <dd>面向七自由度双臂柔性插拔装配任务，搭建机器人运动学建模与仿真验证底座。</dd>
+              </div>
+              <div>
+                <dt>技术栈与当前进展</dt>
+                <dd>已完成 AR10 左右臂 URDF 模型解析（7 轴、球形手腕、零位法兰高 1.021 m）与支架装配体几何核查，正在推进 MATLAB 与 Isaac Sim 双臂仿真及柔顺装配实验；闭环装配测试数据待补充。</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="project-card">
+            <div class="project-head">
+              <span class="project-period">2026</span>
+              <span class="project-domain">嵌入式 / 运动控制</span>
+            </div>
+            <h2>嵌入式控制系统项目</h2>
+            <dl class="project-facts">
+              <div>
+                <dt>做了什么</dt>
+                <dd>围绕车载平衡滚球运动控制系统，搭建高安全性、可回退的底层执行器固件与硬件联调流程。</dd>
+              </div>
+              <div>
+                <dt>技术栈与当前进展</dt>
+                <dd>基于 STM32F407 开发板与达妙 DM-J4310 减速电机，采用 C、CMake、CLion 与 ST-Link 实现 CAN 1 Mbps 通信、上电不自动使能状态机（按键人工使能/失能、100 ms 超时保护），并完成空载小角度平滑往复硬件验收；横梁标定与位置传感闭环待补充。</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="project-card">
+            <div class="project-head">
+              <span class="project-period">2025–2026</span>
+              <span class="project-domain">嵌入式电控 / 机器人系统</span>
+            </div>
+            <h2>机器人战队电控项目</h2>
+            <dl class="project-facts">
+              <div>
+                <dt>做了什么</dt>
+                <dd>参与移动机器人整车电控分层架构梳理、外设通信驱动设计及视觉控制串口接口适配。</dd>
+              </div>
+              <div>
+                <dt>技术栈与当前进展</dt>
+                <dd>围绕 STM32H723 与 FreeRTOS 架构组织 FDCAN、UART、SPI、DMA 通信及云台、底盘、执行机构多任务模块，并基于开源视觉框架完成自定义串口协议与弹道/控制接口适配；整车完整闭环联调实测数据待补充。</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="project-card">
+            <div class="project-head">
+              <span class="project-period">2026</span>
+              <span class="project-domain">数学建模 / 数据分析</span>
+            </div>
+            <h2>数学建模与数据分析项目</h2>
+            <dl class="project-facts">
+              <div>
+                <dt>做了什么</dt>
+                <dd>针对实际工程与系统问题进行数学抽象、数据清洗、模型建立与求解分析。</dd>
+              </div>
+              <div>
+                <dt>技术栈与当前进展</dt>
+                <dd>具体题目背景、核心算法与量化验证结果待补充。</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="project-card">
+            <div class="project-head">
+              <span class="project-period">2026 · 持续迭代</span>
+              <span class="project-domain">AI 工作流 / 效率工具</span>
+            </div>
+            <h2>AI 知识库工作流</h2>
+            <dl class="project-facts">
+              <div>
+                <dt>做了什么</dt>
+                <dd>构建跨设备 Git 同步的个人 AI 知识库与可复用技能体系，把高频学习整理、文档排版与自动化交付标准化。</dd>
+              </div>
+              <div>
+                <dt>技术栈与当前进展</dt>
+                <dd>已沉淀 18 个可复用工作流 Skill（覆盖前端界面设计、3D 贺卡编译、技术文档整理与风格审校），并基于 Cloudflare Workers 与 SQLite Durable Objects 搭建私有任务调度中枢与本机守护进程。</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="project-card">
+            <div class="project-head">
+              <span class="project-period">2026 · 持续迭代</span>
+              <span class="project-domain">WebGL 3D / 自动化交付</span>
+            </div>
+            <h2>3D 互动贺卡工坊</h2>
+            <dl class="project-facts">
+              <div>
+                <dt>做了什么</dt>
+                <dd>开发面向普通用户的 3D 互动电子贺卡展厅、实时定制台与单文件自动化编译交付流水线，解决传统电子贺卡缺乏立体光影质感与多端打开依赖的问题。</dd>
+              </div>
+              <div>
+                <dt>技术栈与当前进展</dt>
+                <dd>基于 WebGL 渲染引擎、Python 与 fontTools 实现多款式金属烫金反光、粒子特效及 5 款开源中文字体按需 WOFF2 子集内嵌，并通过独立私密域名与 8 位随机短码目录完成单文件交付。</dd>
+              </div>
+            </dl>
+          </article>
+        </div>
+
+        <div class="inline-callout">
+          <p>想亲自体验里面的 3D 互动工坊成品？现在可以去个人小店凭邀请码免费定制一张专属贺卡。</p>
+          <a class="btn btn-primary" href="/shop/">前往个人小店</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>ESMORANG · 机器人工程、AI 工作流与 3D 互动工坊</p>
+      <p class="footer-note">3D 贺卡引擎基于 MIT 开源项目 interactive-greeting-card-skill 构建</p>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

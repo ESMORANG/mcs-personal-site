@@ -1,6 +1,6 @@
 {
-  "showcaseUrl": "cards/showcase.html",
-  "count": 2,
+  "showcaseUrl": "/cards/showcase.html",
+  "count": 6,
   "items": [
     {
       "slug": "christmas-vintage",
@@ -8,18 +8,125 @@
       "occasion": "圣诞 / 元旦",
       "finishLabel": "水粉笔触 + 真金反光 + 飘雪",
       "summary": "墨绿冬青烫金雕花框 + 雪夜暖灯木屋原画，随光标晃动呈现真实金属反光与细雪飘落。",
-      "tierHint": "19.9 定制同款工艺",
-      "standaloneUrl": "cards/christmas-vintage.html",
+      "defaultFont": "lxgw-wenkai",
+      "defaultFoil": "gold",
+      "defaultPaper": "#F7F2E8",
+      "defaultEffects": {
+        "snow": {
+          "count": 28
+        },
+        "sparkle": {
+          "count": 14
+        }
+      },
+      "defaultMessage": "见字如晤，圣诞快乐。\n\n这一年辛苦啦，\n愿冬夜的灯光和雪花，\n替我把所有温暖都送到你手里。\n\n新的一年，平安喜乐，\n我们都要慢慢变好。\n\n—— 你的名字",
+      "defaultSignature": "ESMORANG",
+      "standaloneUrl": "/cards/christmas-vintage.html",
+      "thumbnailUrl": "/assets/thumbs/christmas-vintage.jpg",
       "featured": true
     },
     {
       "slug": "starry-birthday",
       "name": "星河许愿灯",
-      "occasion": "生日惊喜 / 异地恋告白",
+      "occasion": "生日惊喜 / 异地告白",
       "finishLabel": "香槟玫瑰金 + 流星 + 飘心",
-      "summary": "午夜星空、星轨雕花、两盏缓缓升起的暖光孔明灯与点亮蜡烛的生日蛋糕，配流星与星芒闪烁。",
-      "tierHint": "39.9 精修同款工艺",
-      "standaloneUrl": "cards/starry-birthday.html",
+      "summary": "午夜星空、星轨雕花、两盏缓缓升起的暖光孔明灯与生日蛋糕，配流星与星芒闪烁。",
+      "defaultFont": "lxgw-wenkai",
+      "defaultFoil": "rose",
+      "defaultPaper": "#F6F1EC",
+      "defaultEffects": {
+        "shootingStars": true,
+        "hearts": true,
+        "sparkle": {
+          "count": 12
+        }
+      },
+      "defaultMessage": "生日快乐，我最在意的人。\n\n哪怕此刻隔着山海与城市，\n抬头看同一片星空的时候，\n我的祝福也正亮着灯奔向你。\n\n许个愿吧，\n愿你岁岁常欢愉，万事皆胜意。\n\n—— 一直都在的 TA",
+      "defaultSignature": "ESMORANG",
+      "standaloneUrl": "/cards/starry-birthday.html",
+      "thumbnailUrl": "/assets/thumbs/starry-birthday.jpg",
+      "featured": true
+    },
+    {
+      "slug": "spring-sakura",
+      "name": "春日樱花",
+      "occasion": "春日问候 / 告白 / 纪念",
+      "finishLabel": "水彩樱枝 + 玫瑰金细框 + 星芒",
+      "summary": "淡粉水彩纸底与轻盈落樱枝桠，搭配细密香槟玫瑰金边框与柔光星芒。",
+      "defaultFont": "ma-shan-zheng",
+      "defaultFoil": "rose",
+      "defaultPaper": "#FAF3F2",
+      "defaultEffects": {
+        "hearts": true,
+        "sparkle": {
+          "count": 12
+        }
+      },
+      "defaultMessage": "见字如晤，春风有信。\n\n把这一树刚开的樱花，\n连同温柔的日光与微风，\n一并折进信封里寄给你。\n\n愿你接下来的每一天，\n都有好消息悄然而至。\n\n—— 你的名字",
+      "defaultSignature": "ESMORANG",
+      "standaloneUrl": "/cards/spring-sakura.html",
+      "thumbnailUrl": "/assets/thumbs/spring-sakura.jpg",
+      "featured": true
+    },
+    {
+      "slug": "seaside-sunset",
+      "name": "海边落日",
+      "occasion": "纪念日 / 异地思念 / 治愈",
+      "finishLabel": "厚涂海浪 + 流金晚霞 + 星芒",
+      "summary": "杏橙晚霞与暮蓝海面相映，晃动卡片时水面碎金波纹随光线流转闪烁。",
+      "defaultFont": "noto-serif-sc",
+      "defaultFoil": "gold",
+      "defaultPaper": "#F8F3EC",
+      "defaultEffects": {
+        "fireflies": true,
+        "sparkle": {
+          "count": 12
+        }
+      },
+      "defaultMessage": "想把今晚的橘子海送给你。\n\n日落跌进迢迢星野，\n人间忽晚，山河已秋。\n无论忙碌到多晚，\n记得抬头看看温柔的天色。\n\n祝你今日愉快，万事顺遂。\n\n—— 你的名字",
+      "defaultSignature": "ESMORANG",
+      "standaloneUrl": "/cards/seaside-sunset.html",
+      "thumbnailUrl": "/assets/thumbs/seaside-sunset.jpg",
+      "featured": true
+    },
+    {
+      "slug": "minimal-letter",
+      "name": "极简信笺",
+      "occasion": "日常问候 / 感谢 / 正式邀请",
+      "finishLabel": "棉纸肌理 + 烫金线稿 + 火漆印",
+      "summary": "暖调棉纸配建筑感几何金框、植物线稿与罗盘火漆徽章，克制干净、全场景通用。",
+      "defaultFont": "noto-sans-sc",
+      "defaultFoil": "gold",
+      "defaultPaper": "#F7F3EA",
+      "defaultEffects": {
+        "sparkle": {
+          "count": 10
+        }
+      },
+      "defaultMessage": "见字如晤。\n\n一直很感谢这段时间的照顾与陪伴。\n把平时不好意思当面说的话，\n认真写在这页纸上送给你。\n\n山高水长，常联系。\n\n—— 你的名字",
+      "defaultSignature": "ESMORANG",
+      "standaloneUrl": "/cards/minimal-letter.html",
+      "thumbnailUrl": "/assets/thumbs/minimal-letter.jpg",
+      "featured": true
+    },
+    {
+      "slug": "newyear-red-gold",
+      "name": "新年红金",
+      "occasion": "春节 / 元旦 / 喜庆祝福",
+      "finishLabel": "朱砂洒金宣纸 + 宫灯烫金",
+      "summary": "朱砂红洒金宣纸底搭配三重暖光宫灯、梅枝与祥云金纹，逢年过节体面又有仪式感。",
+      "defaultFont": "zcool-huangyou",
+      "defaultFoil": "gold",
+      "defaultPaper": "#FAF1E6",
+      "defaultEffects": {
+        "sparkle": {
+          "count": 16
+        }
+      },
+      "defaultMessage": "新年快乐，岁岁安康！\n\n愿新的一年，\n灯火可亲，家人安好，\n所有奔赴都有回响，\n所念皆所愿，所行皆坦途。\n\n—— 你的名字",
+      "defaultSignature": "ESMORANG",
+      "standaloneUrl": "/cards/newyear-red-gold.html",
+      "thumbnailUrl": "/assets/thumbs/newyear-red-gold.jpg",
       "featured": true
     }
   ]
