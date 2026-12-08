@@ -4,6 +4,9 @@
     copyText: async () => {},
   };
 
+  const CARD_API_BASE = "https://card-api.esmorang.dev";
+  const LOCAL_STORAGE_KEY = "esmorang_card_experience_v1";
+
   const stageFrame = document.getElementById("studio-stage-frame");
   const stageLabel = document.getElementById("stage-current-label");
   const stageOpenLink = document.getElementById("stage-open-link");
@@ -11,6 +14,7 @@
   const btnShowAll = document.getElementById("btn-show-all-cards");
 
   // Studio & Customizer controls
+  const lockedNotice = document.getElementById("customizer-locked-notice");
   const custForm = document.getElementById("card-customizer-form");
   const stylePickerGrid = document.getElementById("style-picker-grid");
   const fontPickerGrid = document.getElementById("font-picker-grid");
@@ -33,14 +37,19 @@
   // Invite gate & link output controls
   const inviteForm = document.getElementById("invite-verify-form");
   const inviteInput = document.getElementById("invite-code-input");
+  const btnVerifyInvite = document.getElementById("btn-verify-invite");
   const inviteStatus = document.getElementById("invite-status");
   const recoveredBox = document.getElementById("recovered-link-box");
+  const recoveredMsg = document.getElementById("recovered-link-msg");
   const recoveredUrlInput = document.getElementById("recovered-link-url");
   const btnCopyRecovered = document.getElementById("btn-copy-recovered");
   const btnOpenRecovered = document.getElementById("btn-open-recovered");
   const generatedResult = document.getElementById("generated-link-result");
+  const generatedTitle = document.getElementById("generated-result-title");
+  const generatedStatus = document.getElementById("generated-result-status");
   const generatedUrlInput = document.getElementById("generated-link-url");
   const btnCopyGenerated = document.getElementById("btn-copy-generated");
+  const btnOpenGenerated = document.getElementById("btn-open-generated");
 
   const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
   const templateCache = new Map();
@@ -54,23 +63,76 @@
   let uploadedPhotoDataUrl = null;
   let uploadedPhotoName = "";
   let verifiedInviteCode = "";
+  let verifiedToken = "";
+  let pollTimer = null;
 
-  // Pluggable Invite Adapter (Scheme A or Scheme B will bind here in Phase 2)
+  function readSavedExperience() {
+    try {
+      const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj.cardUrl === "string" && obj.cardUrl.startsWith("https://card.esmorang.dev/")) {
+        return obj;
+      }
+    } catch {}
+    return null;
+  }
+
+  function saveExperience(rec) {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(rec));
+    } catch {}
+  }
+
+  function showAlreadyExperienced(cardUrl, customMsg) {
+    if (!recoveredBox || !recoveredUrlInput || !btnOpenRecovered) return;
+    if (recoveredMsg) {
+      recoveredMsg.textContent = customMsg || "你已经体验过啦！这是你上次生成的专属独立链接：";
+    }
+    recoveredUrlInput.value = cardUrl;
+    btnOpenRecovered.href = cardUrl;
+    recoveredBox.hidden = false;
+    if (custForm) custForm.hidden = true;
+    if (lockedNotice) lockedNotice.hidden = true;
+  }
+
+  function unlockCustomizer() {
+    if (lockedNotice) lockedNotice.hidden = true;
+    if (custForm) custForm.hidden = false;
+    if (recoveredBox) recoveredBox.hidden = true;
+  }
+
+  // Scheme B Invite Adapter connected to Cloudflare Worker + Durable Objects
   const INVITE_ADAPTER = {
-    mode: "pending_selection",
+    mode: "scheme_b_worker",
     async verifyCode(code) {
-      return {
-        ok: false,
-        reason: "pending_selection",
-        message: `邀请码校验服务正在等待方案确认（当前输入：${code}）。你现在可以先试玩全部 6 款款式与 5 款字体的实时 3D 预览。`,
-      };
+      const res = await fetch(`${CARD_API_BASE}/api/invite/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        return { ok: false, message: data.message || "邀请码无效或已失效，请核对后重试" };
+      }
+      return data;
     },
-    async redeemAndGenerate() {
-      return {
-        ok: false,
-        reason: "pending_selection",
-        message: "独立短码交付将在选定邀请码方案（方案 A 或方案 B）并完成配置后开启。",
-      };
+    async redeemAndGenerate(payload) {
+      const res = await fetch(`${CARD_API_BASE}/api/invite/redeem`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        return { ok: false, status: res.status, ...data };
+      }
+      return data;
+    },
+    async fetchOrderStatus(slug, token) {
+      const url = `${CARD_API_BASE}/api/order/status?slug=${encodeURIComponent(slug)}&token=${encodeURIComponent(token)}`;
+      const res = await fetch(url, { cache: "no-store" });
+      return res.json();
     },
   };
   window.ESMORANG_INVITE_ADAPTER = INVITE_ADAPTER;
@@ -184,7 +246,6 @@
     const sampleMatch = msgText.match(/[\u4e00-\u9fff]/);
     const sampleChar = sampleMatch ? sampleMatch[0] : "生";
 
-    // Replace the first non-Caveat @font-face (the embedded CJK subset) with selected preview WOFF2
     const newFace = `@font-face { font-family: '${fontMeta.family}'; font-style: normal; font-weight: 400 700; font-display: block; src: url(data:font/woff2;base64,${fontB64}) format('woff2'); }`;
     const firstFaceRe = /@font-face\s*\{\s*font-family:\s*'([^']+)'[^}]*\}/;
     const firstFaceMatch = out.match(firstFaceRe);
@@ -247,6 +308,8 @@
         card.image = uploadedPhotoDataUrl;
         card.finish = "print";
         card.foil = { colour: foilCol, on: "none", border: true };
+        delete card.live;
+        delete card.inside;
       } else {
         if (typeof card.foil === "object" && card.foil !== null) {
           card.foil.colour = foilCol;
@@ -279,7 +342,7 @@
         ui.showToast("已刷新 3D 实时预览，轻点左侧卡片翻开内页");
       }
     } catch {
-      ui.showToast("预览加载失败，请通过本地服务器或正式域名访问");
+      ui.showToast("预览加载失败，请通过正式网址访问使用");
     } finally {
       if (btnLivePreview && mySeq === renderSeq) {
         btnLivePreview.disabled = false;
@@ -308,6 +371,15 @@
     if (custFontSelect) custFontSelect.value = selectedFontId;
   }
 
+  function previewSampleCardOnStage(item) {
+    if (!stageFrame || !item) return;
+    stageFrame.removeAttribute("srcdoc");
+    stageFrame.setAttribute("src", item.standaloneUrl);
+    if (btnShowAll) btnShowAll.classList.remove("is-active");
+    if (stageOpenLink) stageOpenLink.setAttribute("href", item.standaloneUrl);
+    if (stageLabel) stageLabel.textContent = `展厅样品 · ${item.name}（点击卡片或灯笼体验互动）`;
+  }
+
   function selectStyle(slug, triggerPreview = true) {
     const item = catalogItems.find((it) => it.slug === slug);
     if (!item) return;
@@ -315,7 +387,11 @@
     applyStyleDefaults(item);
     updatePickerSelectionUI();
     if (triggerPreview) {
-      renderLiveCustomPreview(false);
+      if (custForm && !custForm.hidden) {
+        renderLiveCustomPreview(false);
+      } else {
+        previewSampleCardOnStage(item);
+      }
     }
   }
 
@@ -341,7 +417,7 @@
           <h3>${escapeHtml(item.name)}</h3>
           <p>${escapeHtml(item.summary || "")}</p>
           <div class="gallery-actions">
-            <button type="button" class="btn btn-secondary btn-sm js-pick-style" data-slug="${escapeHtml(item.slug)}">在定制台试玩</button>
+            <button type="button" class="btn btn-secondary btn-sm js-pick-style" data-slug="${escapeHtml(item.slug)}">在舞台试玩</button>
             <a class="text-link" href="${escapeHtml(item.standaloneUrl)}" target="_blank" rel="noopener noreferrer">打开样卡</a>
           </div>
         </div>
@@ -389,6 +465,32 @@
         .map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}（${escapeHtml(f.styleDesc)}）</option>`)
         .join("");
     }
+  }
+
+  function startOrderPolling(slug, pollToken, cardUrl) {
+    clearInterval(pollTimer);
+    if (!slug || !pollToken) return;
+    let attempts = 0;
+    pollTimer = setInterval(async () => {
+      attempts += 1;
+      try {
+        const st = await INVITE_ADAPTER.fetchOrderStatus(slug, pollToken);
+        if (st.ok && st.orderStatus === "ready") {
+          clearInterval(pollTimer);
+          if (generatedTitle) generatedTitle.textContent = "第 3 步：你的专属 3D 贺卡独立链接已正式上线！";
+          if (generatedStatus) generatedStatus.textContent = "构建与发布已完成，可直接复制或点开链接发给收信人。";
+          if (btnOpenGenerated) btnOpenGenerated.href = st.cardUrl || cardUrl;
+          saveExperience({ slug, cardUrl: st.cardUrl || cardUrl, ready: true });
+          ui.showToast("你的专属 3D 贺卡已发布上线！");
+        } else if (st.ok && st.orderStatus === "failed") {
+          clearInterval(pollTimer);
+          if (generatedStatus) generatedStatus.textContent = `发布遇到问题：${st.errorMsg || "请稍后重试或联系 ESMORANG"}`;
+        } else if (attempts >= 24) {
+          clearInterval(pollTimer);
+          if (generatedStatus) generatedStatus.textContent = "页面仍在后台部署收尾（通常约 30 秒），你可以先复制链接，稍等几秒打开。";
+        }
+      } catch {}
+    }, 3000);
   }
 
   // Event bindings
@@ -448,7 +550,9 @@
 
   [custFoil, effSnow, effHearts, effStars, effFireflies, effSparkle].forEach((el) => {
     if (el) {
-      el.addEventListener("change", () => renderLiveCustomPreview(false));
+      el.addEventListener("change", () => {
+        if (custForm && !custForm.hidden) renderLiveCustomPreview(false);
+      });
     }
   });
 
@@ -496,7 +600,7 @@
           ui.showToast("无法解析该图片，请换一张常见格式图片");
         };
         img.onload = () => {
-          const maxSide = 1200;
+          const maxSide = 1100;
           let w = img.width;
           let h = img.height;
           if (Math.max(w, h) > maxSide) {
@@ -511,7 +615,7 @@
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
-          uploadedPhotoDataUrl = c.toDataURL("image/jpeg", 0.88);
+          uploadedPhotoDataUrl = c.toDataURL("image/jpeg", 0.85);
           uploadedPhotoName = file.name;
           if (btnClearPhoto) btnClearPhoto.hidden = false;
           if (custPhotoHint) custPhotoHint.textContent = `已加载自选照片：${file.name}`;
@@ -549,40 +653,97 @@
         ui.showToast("请先输入体验邀请码");
         return;
       }
-      const res = await INVITE_ADAPTER.verifyCode(raw);
-      if (inviteStatus) inviteStatus.textContent = res.message || "";
-      if (res.ok) {
-        verifiedInviteCode = raw;
-        if (res.existingUrl && recoveredBox && recoveredUrlInput && btnOpenRecovered) {
-          recoveredUrlInput.value = res.existingUrl;
-          btnOpenRecovered.href = res.existingUrl;
-          recoveredBox.hidden = false;
+      if (btnVerifyInvite) {
+        btnVerifyInvite.disabled = true;
+        btnVerifyInvite.textContent = "验证中…";
+      }
+      try {
+        const res = await INVITE_ADAPTER.verifyCode(raw);
+        if (!res.ok) {
+          if (inviteStatus) inviteStatus.textContent = res.message || "邀请码无效或已失效，请核对后重试";
+          ui.showToast(res.message || "邀请码无效或已失效");
+          return;
         }
-      } else {
-        ui.showToast(res.message || "邀请码校验尚未启用");
+        if (res.alreadyRedeemed && res.cardUrl) {
+          if (inviteStatus) inviteStatus.textContent = "你已经体验过啦！每个邀请码仅限定制一次，下方可随时找回你的专属贺卡链接。";
+          saveExperience({ slug: res.slug || "", cardUrl: res.cardUrl, ready: res.orderStatus === "ready" });
+          showAlreadyExperienced(res.cardUrl, "你已经体验过啦！这是你上次生成的专属独立链接：");
+          ui.showToast("你已经体验过啦，已为你找回上次生成的链接");
+          return;
+        }
+        verifiedInviteCode = raw;
+        verifiedToken = res.verifyToken || "";
+        if (inviteStatus) inviteStatus.textContent = res.message || "邀请码验证通过！请在下方挑选款式、字体并填写祝福语。";
+        unlockCustomizer();
+        renderLiveCustomPreview(false);
+        ui.showToast("邀请码验证通过，定制台已解锁！");
+      } catch {
+        ui.showToast("校验服务暂时不可达，请稍后再试");
+      } finally {
+        if (btnVerifyInvite) {
+          btnVerifyInvite.disabled = false;
+          btnVerifyInvite.textContent = "验证邀请码";
+        }
       }
     });
   }
 
   if (btnRedeemSubmit) {
     btnRedeemSubmit.addEventListener("click", async () => {
-      const payload = {
-        inviteCode: verifiedInviteCode || (inviteInput ? inviteInput.value.trim().toUpperCase() : ""),
-        slug: selectedSlug,
-        fontId: selectedFontId,
-        message: custMessage ? custMessage.value.trim() : "",
-        signature: custSignature ? custSignature.value.trim() : "ESMORANG",
-        foil: custFoil ? custFoil.value : "gold",
-        effects: buildEffectsConfig(),
-        photoDataUrl: uploadedPhotoDataUrl,
-      };
-      const res = await INVITE_ADAPTER.redeemAndGenerate(payload);
-      if (res.ok && res.url && generatedResult && generatedUrlInput) {
-        generatedUrlInput.value = res.url;
-        generatedResult.hidden = false;
-        ui.showToast("专属独立贺卡链接已生成！");
-      } else {
-        ui.showToast(res.message || "当前暂未启用独立链接生成");
+      const existing = readSavedExperience();
+      if (existing) {
+        showAlreadyExperienced(existing.cardUrl, "你已经体验过啦！每位访客仅可免费生成一次，下方是你上次的专属链接：");
+        ui.showToast("你已经体验过啦");
+        return;
+      }
+      if (!verifiedInviteCode || !verifiedToken) {
+        ui.showToast("请先在上方验证邀请码");
+        return;
+      }
+      const msgVal = (custMessage ? custMessage.value : "").trim();
+      if (!msgVal) {
+        ui.showToast("请先写下想送出的祝福语");
+        return;
+      }
+
+      btnRedeemSubmit.disabled = true;
+      btnRedeemSubmit.textContent = "正在提交并分配独立短码…";
+      try {
+        const res = await INVITE_ADAPTER.redeemAndGenerate({
+          code: verifiedInviteCode,
+          verifyToken: verifiedToken,
+          style: selectedSlug,
+          fontId: selectedFontId,
+          message: msgVal,
+          signature: (custSignature ? custSignature.value : "").trim() || "ESMORANG",
+          foil: custFoil ? custFoil.value : "gold",
+          effects: buildEffectsConfig(),
+          photoDataUrl: uploadedPhotoDataUrl,
+        });
+        if (!res.ok) {
+          if (res.alreadyRedeemed && res.cardUrl) {
+            saveExperience({ slug: res.slug || "", cardUrl: res.cardUrl, ready: true });
+            showAlreadyExperienced(res.cardUrl, "你已经体验过啦！这是该邀请码上次生成的专属链接：");
+          }
+          ui.showToast(res.message || "提交失败，请稍后重试");
+          return;
+        }
+
+        saveExperience({ slug: res.slug, cardUrl: res.cardUrl, ready: false });
+        if (generatedResult && generatedUrlInput) {
+          generatedUrlInput.value = res.cardUrl;
+          if (btnOpenGenerated) btnOpenGenerated.href = res.cardUrl;
+          if (generatedTitle) generatedTitle.textContent = "第 3 步：专属 8 位短码链接已锁定，正在后台为你编译 3D 成品…";
+          if (generatedStatus) generatedStatus.textContent = "约 25–45 秒后会自动部署至独立交付域（可先一键复制链接保存）。";
+          generatedResult.hidden = false;
+        }
+        btnRedeemSubmit.textContent = "已提交生成（限体验一次）";
+        startOrderPolling(res.slug, res.pollToken, res.cardUrl);
+        ui.showToast("已提交生成！正在为你编译专属 3D 贺卡链接");
+      } catch {
+        btnRedeemSubmit.disabled = false;
+        btnRedeemSubmit.textContent = "提交并生成我的独立贺卡链接";
+        ui.showToast("网络请求失败，请检查网络后重试");
       }
     });
   }
@@ -600,6 +761,14 @@
   }
 
   async function init() {
+    const saved = readSavedExperience();
+    if (saved) {
+      if (inviteStatus) {
+        inviteStatus.textContent = "检测到你已在本浏览器体验过一次，如有需要也可输入原邀请码核对链接。";
+      }
+      showAlreadyExperienced(saved.cardUrl, "你已经体验过啦！这是你上次生成的专属独立链接：");
+    }
+
     try {
       const [manifestRes, fontsRes] = await Promise.all([
         fetch("/cards/manifest.json", { cache: "no-store" }),

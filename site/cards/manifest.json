@@ -51,8 +51,8 @@
       "slug": "spring-sakura",
       "name": "春日樱花",
       "occasion": "春日问候 / 告白 / 纪念",
-      "finishLabel": "水彩樱枝 + 玫瑰金细框 + 星芒",
-      "summary": "淡粉水彩纸底与轻盈落樱枝桠，搭配细密香槟玫瑰金边框与柔光星芒。",
+      "finishLabel": "花藤金拱门 + 暖灯微光 + 落樱",
+      "summary": "梅紫金线花藤拱门映衬夜樱小桥流水，轻点两盏纸灯笼会泛起暖光微芒与微风轻晃。",
       "defaultFont": "ma-shan-zheng",
       "defaultFoil": "rose",
       "defaultPaper": "#FAF3F2",
@@ -62,7 +62,7 @@
           "count": 12
         }
       },
-      "defaultMessage": "见字如晤，春风有信。\n\n把这一树刚开的樱花，\n连同温柔的日光与微风，\n一并折进信封里寄给你。\n\n愿你接下来的每一天，\n都有好消息悄然而至。\n\n—— 你的名字",
+      "defaultMessage": "见字如晤，春风有信。\n\n把这一树刚开的樱花，\n连同温柔的夜色与灯光，\n一并折进信封里寄给你。\n\n愿你接下来的每一天，\n都有好消息悄然而至。\n\n—— 你的名字",
       "defaultSignature": "ESMORANG",
       "standaloneUrl": "/cards/spring-sakura.html",
       "thumbnailUrl": "/assets/thumbs/spring-sakura.jpg",
@@ -72,8 +72,8 @@
       "slug": "seaside-sunset",
       "name": "海边落日",
       "occasion": "纪念日 / 异地思念 / 治愈",
-      "finishLabel": "厚涂海浪 + 流金晚霞 + 星芒",
-      "summary": "杏橙晚霞与暮蓝海面相映，晃动卡片时水面碎金波纹随光线流转闪烁。",
+      "finishLabel": "暮海金框 + 日落灯塔 + 碎金波纹",
+      "summary": "深蓝贝壳金框环绕橘子海落日与悬崖灯塔，轻点夕阳与塔灯可亮起暖光射线与海风微澜。",
       "defaultFont": "noto-serif-sc",
       "defaultFoil": "gold",
       "defaultPaper": "#F8F3EC",
@@ -83,44 +83,44 @@
           "count": 12
         }
       },
-      "defaultMessage": "想把今晚的橘子海送给你。\n\n日落跌进迢迢星野，\n人间忽晚，山河已秋。\n无论忙碌到多晚，\n记得抬头看看温柔的天色。\n\n祝你今日愉快，万事顺遂。\n\n—— 你的名字",
+      "defaultMessage": "想把今晚的橘子海送给你。\n\n日落跌进迢迢星野，\n海风和灯塔替我守着夜色。\n无论忙碌到多晚，\n记得抬头看看温柔的天色。\n\n祝你今日愉快，万事顺遂。\n\n—— 你的名字",
       "defaultSignature": "ESMORANG",
       "standaloneUrl": "/cards/seaside-sunset.html",
       "thumbnailUrl": "/assets/thumbs/seaside-sunset.jpg",
       "featured": true
     },
     {
-      "slug": "minimal-letter",
-      "name": "极简信笺",
-      "occasion": "日常问候 / 感谢 / 正式邀请",
-      "finishLabel": "棉纸肌理 + 烫金线稿 + 火漆印",
-      "summary": "暖调棉纸配建筑感几何金框、植物线稿与罗盘火漆徽章，克制干净、全场景通用。",
+      "slug": "forest-botanical",
+      "name": "森系绿意",
+      "occasion": "日常问候 / 感谢 / 治愈",
+      "finishLabel": "松绿金藤 + 秘境提灯 + 萤火",
+      "summary": "墨绿蕨叶金蔓拱门中悬着一盏暖光黄铜提灯，伴着满月林径与流萤闪烁，安静又治愈。",
       "defaultFont": "noto-sans-sc",
       "defaultFoil": "gold",
-      "defaultPaper": "#F7F3EA",
+      "defaultPaper": "#F6F5EC",
       "defaultEffects": {
         "sparkle": {
           "count": 10
         }
       },
-      "defaultMessage": "见字如晤。\n\n一直很感谢这段时间的照顾与陪伴。\n把平时不好意思当面说的话，\n认真写在这页纸上送给你。\n\n山高水长，常联系。\n\n—— 你的名字",
+      "defaultMessage": "见字如晤。\n\n一直很感谢这段时间的照顾与陪伴。\n愿这盏林间的暖光提灯，\n在安静的夜晚为你照亮前路。\n\n山高水长，常联系。\n\n—— 你的名字",
       "defaultSignature": "ESMORANG",
-      "standaloneUrl": "/cards/minimal-letter.html",
-      "thumbnailUrl": "/assets/thumbs/minimal-letter.jpg",
+      "standaloneUrl": "/cards/forest-botanical.html",
+      "thumbnailUrl": "/assets/thumbs/forest-botanical.jpg",
       "featured": true
     },
     {
       "slug": "newyear-red-gold",
       "name": "新年红金",
       "occasion": "春节 / 元旦 / 喜庆祝福",
-      "finishLabel": "朱砂洒金宣纸 + 宫灯烫金",
-      "summary": "朱砂红洒金宣纸底搭配三重暖光宫灯、梅枝与祥云金纹，逢年过节体面又有仪式感。",
+      "finishLabel": "朱砂回纹金框 + 宫灯烟花 + 红梅",
+      "summary": "朱砂红传统回纹金框内，红梅、暖光宫灯、金菊烟花与飞檐亭台齐明，节日气氛拉满。",
       "defaultFont": "zcool-huangyou",
       "defaultFoil": "gold",
       "defaultPaper": "#FAF1E6",
       "defaultEffects": {
         "sparkle": {
-          "count": 16
+          "count": 14
         }
       },
       "defaultMessage": "新年快乐，岁岁安康！\n\n愿新的一年，\n灯火可亲，家人安好，\n所有奔赴都有回响，\n所念皆所愿，所行皆坦途。\n\n—— 你的名字",

@@ -72,32 +72,49 @@
       "slug": "spring-sakura",
       "displayName": "春日樱花",
       "occasion": "春日问候 / 告白 / 纪念",
-      "finishLabel": "水彩樱枝 + 玫瑰金细框 + 星芒",
+      "finishLabel": "花藤金拱门 + 暖灯微光 + 落樱",
       "defaultFont": "ma-shan-zheng",
       "title": "春日樱花 · 春风有信",
-      "summary": "淡粉水彩纸底与轻盈落樱枝桠，搭配细密香槟玫瑰金边框与柔光星芒。",
+      "summary": "梅紫金线花藤拱门映衬夜樱小桥流水，轻点两盏纸灯笼会泛起暖光微芒与微风轻晃。",
       "featured": true,
       "card": {
         "image": "artworks/spring-sakura.jpg",
-        "alt": "淡粉水彩纸面上延展的樱花枝桠、飘落花瓣与细金边框插画",
+        "alt": "梅紫玫瑰金花藤拱门框住夜色下盛放樱花枝、暖光纸灯笼与流水木桥的贺卡插画",
         "name": "春日樱花 · 春风有信",
         "shape": "portrait",
         "finish": "paint",
-        "relief": 2,
+        "relief": 3,
         "foil": {
           "colour": "rose",
           "on": "colour",
-          "pick": [206, 182, 138],
-          "amount": 0.16,
-          "border": true
+          "pick": [208, 153, 113],
+          "amount": 0.22,
+          "border": false
         },
         "paper": "#FAF3F2",
-        "message": "见字如晤，春风有信。\n\n把这一树刚开的樱花，\n连同温柔的日光与微风，\n一并折进信封里寄给你。\n\n愿你接下来的每一天，\n都有好消息悄然而至。\n\n—— 你的名字",
+        "message": "见字如晤，春风有信。\n\n把这一树刚开的樱花，\n连同温柔的夜色与灯光，\n一并折进信封里寄给你。\n\n愿你接下来的每一天，\n都有好消息悄然而至。\n\n—— 你的名字",
         "messageAt": 0.48,
         "signature": ["Made with care by", "ESMORANG"],
+        "inside": {
+          "left": [
+            { "from": [565, 55, 110, 100], "largest": true, "at": [0.5, 0.44], "width": 0.16, "turn": -6 }
+          ]
+        },
         "effects": {
           "hearts": true,
           "sparkle": { "count": 12 }
+        },
+        "live": {
+          "glows": [
+            { "at": [314, 650], "r": 30, "reach": 290, "color": [1, 0.72, 0.34], "kind": "flame", "rake": 1.0, "halo": 0.55, "emit": 0.9, "wash": 0.05, "rays": 6, "raysIdle": 0.08, "rayLight": 0.55, "tap": [314, 650, 62] },
+            { "at": [638, 725], "r": 22, "reach": 220, "color": [1, 0.72, 0.34], "kind": "flame", "rake": 0.9, "halo": 0.45, "emit": 0.85, "wash": 0.03, "tap": [638, 725, 50] },
+            { "at": [565, 368], "r": 22, "reach": 180, "color": [1, 0.92, 0.70], "kind": "breathe", "rake": 0.35, "halo": 0.25, "emit": 0.6, "wash": 0.02 }
+          ],
+          "movers": {
+            "lanternL": { "pivot": [314, 560], "tip": [314, 770], "width": 48, "soft": 0.4, "sway": [2.2, 0.24], "kick": 9, "wind": 0.8 },
+            "lanternR": { "pivot": [638, 668], "tip": [638, 815], "width": 34, "soft": 0.4, "sway": [2.6, 0.28], "kick": 10, "wind": 0.85 }
+          },
+          "greet": ["lanternL", "lanternR"]
         }
       }
     },
@@ -105,14 +122,14 @@
       "slug": "seaside-sunset",
       "displayName": "海边落日",
       "occasion": "纪念日 / 异地思念 / 治愈",
-      "finishLabel": "厚涂海浪 + 流金晚霞 + 星芒",
+      "finishLabel": "暮海金框 + 日落灯塔 + 碎金波纹",
       "defaultFont": "noto-serif-sc",
       "title": "海边落日 · 暮色温柔",
-      "summary": "杏橙晚霞与暮蓝海面相映，晃动卡片时水面碎金波纹随光线流转闪烁。",
+      "summary": "深蓝贝壳金框环绕橘子海落日与悬崖灯塔，轻点夕阳与塔灯可亮起暖光射线与海风微澜。",
       "featured": true,
       "card": {
         "image": "artworks/seaside-sunset.jpg",
-        "alt": "杏橙暮色天空下泛着碎金波纹的宁静海面落日水粉插画",
+        "alt": "暮蓝贝壳金纹拱门下橘色夕阳映照海面碎金波纹与悬崖灯塔的贺卡插画",
         "name": "海边落日 · 暮色温柔",
         "shape": "portrait",
         "finish": "paint",
@@ -120,48 +137,80 @@
         "foil": {
           "colour": "gold",
           "on": "colour",
-          "pick": [246, 222, 142],
-          "amount": 0.24,
-          "border": true
+          "pick": [228, 198, 128],
+          "amount": 0.16,
+          "border": false
         },
         "paper": "#F8F3EC",
-        "message": "想把今晚的橘子海送给你。\n\n日落跌进迢迢星野，\n人间忽晚，山河已秋。\n无论忙碌到多晚，\n记得抬头看看温柔的天色。\n\n祝你今日愉快，万事顺遂。\n\n—— 你的名字",
+        "message": "想把今晚的橘子海送给你。\n\n日落跌进迢迢星野，\n海风和灯塔替我守着夜色。\n无论忙碌到多晚，\n记得抬头看看温柔的天色。\n\n祝你今日愉快，万事顺遂。\n\n—— 你的名字",
         "messageAt": 0.48,
         "signature": ["Made with care by", "ESMORANG"],
+        "inside": {
+          "left": [
+            { "from": [120, 128, 95, 95], "largest": true, "at": [0.5, 0.45], "width": 0.16, "turn": 8 }
+          ]
+        },
         "effects": {
           "fireflies": true,
           "sparkle": { "count": 12 }
+        },
+        "live": {
+          "glows": [
+            { "at": [342, 654], "r": 40, "reach": 420, "color": [1, 0.80, 0.48], "kind": "breathe", "level": 0.78, "rake": 0.9, "halo": 0.65, "emit": 0.9, "wash": 0.06, "rays": 7, "raysIdle": 0.12, "rayLight": 0.85, "flare": { "every": 8, "size": 0.95 }, "glint": { "size": 0.09, "points": 1, "rest": 0.12 }, "tap": [342, 654, 82] },
+            { "at": [662, 514], "r": 16, "reach": 300, "color": [1, 0.84, 0.46], "kind": "breathe", "rake": 1.0, "halo": 0.55, "emit": 1.0, "wash": 0.04, "rays": 6, "raysIdle": 0.2, "rayLight": 0.9, "tap": [662, 514, 55] }
+          ],
+          "movers": {
+            "flowers": { "pivot": [720, 1130], "area": [650, 960, 140, 150], "soft": 0.45, "sway": [1.6, 0.25], "kick": 6, "wind": 0.7 }
+          },
+          "greet": ["flowers"]
         }
       }
     },
     {
-      "slug": "minimal-letter",
-      "displayName": "极简信笺",
-      "occasion": "日常问候 / 感谢 / 正式邀请",
-      "finishLabel": "棉纸肌理 + 烫金线稿 + 火漆印",
+      "slug": "forest-botanical",
+      "displayName": "森系绿意",
+      "occasion": "日常问候 / 感谢 / 治愈",
+      "finishLabel": "松绿金藤 + 秘境提灯 + 萤火",
       "defaultFont": "noto-sans-sc",
-      "title": "极简信笺 · 见字如晤",
-      "summary": "暖调棉纸配建筑感几何金框、植物线稿与罗盘火漆徽章，克制干净、全场景通用。",
+      "title": "森系绿意 · 幽林微光",
+      "summary": "墨绿蕨叶金蔓拱门中悬着一盏暖光黄铜提灯，伴着满月林径与流萤闪烁，安静又治愈。",
       "featured": true,
       "card": {
-        "image": "artworks/minimal-letter.jpg",
-        "alt": "暖白棉纸上金色几何双线框、橄榄枝叶与金色火漆罗盘徽章的极简信笺封面",
-        "name": "极简信笺 · 见字如晤",
+        "image": "artworks/forest-botanical.jpg",
+        "alt": "墨绿松林与金线蕨叶花藤拱门内古树悬吊暖光黄铜提灯、满月与林间小径的贺卡插画",
+        "name": "森系绿意 · 幽林微光",
         "shape": "portrait",
-        "finish": "foil",
+        "finish": "paint",
+        "relief": 3,
         "foil": {
           "colour": "gold",
           "on": "colour",
-          "pick": [198, 162, 92],
-          "amount": 0.24,
+          "pick": [164, 158, 92],
+          "amount": 0.3,
           "border": false
         },
-        "paper": "#F7F3EA",
-        "message": "见字如晤。\n\n一直很感谢这段时间的照顾与陪伴。\n把平时不好意思当面说的话，\n认真写在这页纸上送给你。\n\n山高水长，常联系。\n\n—— 你的名字",
+        "paper": "#F6F5EC",
+        "message": "见字如晤。\n\n一直很感谢这段时间的照顾与陪伴。\n愿这盏林间的暖光提灯，\n在安静的夜晚为你照亮前路。\n\n山高水长，常联系。\n\n—— 你的名字",
         "messageAt": 0.48,
         "signature": ["Made with care by", "ESMORANG"],
+        "inside": {
+          "left": [
+            { "from": [740, 70, 120, 110], "largest": true, "at": [0.5, 0.44], "width": 0.18, "turn": -5 }
+          ]
+        },
         "effects": {
           "sparkle": { "count": 10 }
+        },
+        "live": {
+          "glows": [
+            { "at": [286, 634], "r": 36, "reach": 360, "color": [1, 0.74, 0.36], "kind": "flame", "rake": 1.15, "halo": 0.65, "emit": 1.0, "wash": 0.06, "rays": 6, "raysIdle": 0.1, "rayLight": 0.6, "tap": [286, 634, 72] },
+            { "at": [480, 274], "r": 40, "reach": 250, "color": [1, 0.92, 0.68], "kind": "breathe", "rake": 0.4, "halo": 0.35, "emit": 0.7, "wash": 0.02 }
+          ],
+          "movers": {
+            "lantern": { "pivot": [286, 480], "tip": [286, 730], "width": 72, "soft": 0.4, "sway": [1.8, 0.22], "kick": 8, "wind": 0.85 }
+          },
+          "fireflies": { "area": [180, 680, 560, 420], "count": 14, "color": [1, 0.82, 0.40], "size": 0.036 },
+          "greet": ["lantern"]
         }
       }
     },
@@ -169,30 +218,49 @@
       "slug": "newyear-red-gold",
       "displayName": "新年红金",
       "occasion": "春节 / 元旦 / 喜庆祝福",
-      "finishLabel": "朱砂洒金宣纸 + 宫灯烫金",
+      "finishLabel": "朱砂回纹金框 + 宫灯烟花 + 红梅",
       "defaultFont": "zcool-huangyou",
       "title": "新年红金 · 岁岁安康",
-      "summary": "朱砂红洒金宣纸底搭配三重暖光宫灯、梅枝与祥云金纹，逢年过节体面又有仪式感。",
+      "summary": "朱砂红传统回纹金框内，红梅、暖光宫灯、金菊烟花与飞檐亭台齐明，节日气氛拉满。",
       "featured": true,
       "card": {
         "image": "artworks/newyear-red-gold.jpg",
-        "alt": "朱砂红洒金纸底上悬垂三盏暖光红金灯笼与梅枝祥云的贺岁封面",
+        "alt": "朱砂红金线回纹拱门内绽放金色烟花、悬垂暖光红灯笼与红梅飞檐亭台的贺岁插画",
         "name": "新年红金 · 岁岁安康",
         "shape": "portrait",
-        "finish": "foil",
+        "finish": "paint",
+        "relief": 3,
         "foil": {
           "colour": "gold",
           "on": "colour",
-          "pick": [224, 182, 96],
-          "amount": 0.24,
+          "pick": [217, 167, 102],
+          "amount": 0.22,
           "border": false
         },
         "paper": "#FAF1E6",
         "message": "新年快乐，岁岁安康！\n\n愿新的一年，\n灯火可亲，家人安好，\n所有奔赴都有回响，\n所念皆所愿，所行皆坦途。\n\n—— 你的名字",
         "messageAt": 0.48,
         "signature": ["Made with care by", "ESMORANG"],
+        "inside": {
+          "left": [
+            { "from": [148, 128, 92, 65], "largest": true, "at": [0.5, 0.42], "width": 0.16 }
+          ]
+        },
         "effects": {
-          "sparkle": { "count": 16 }
+          "sparkle": { "count": 14 }
+        },
+        "live": {
+          "glows": [
+            { "at": [380, 588], "r": 36, "reach": 320, "color": [1, 0.66, 0.28], "kind": "flame", "rake": 1.0, "halo": 0.55, "emit": 0.9, "wash": 0.05, "tap": [380, 588, 68] },
+            { "at": [536, 628], "r": 34, "reach": 300, "color": [1, 0.66, 0.28], "kind": "flame", "rake": 1.0, "halo": 0.55, "emit": 0.9, "wash": 0.04, "tap": [536, 628, 64] },
+            { "at": [604, 344], "r": 28, "reach": 280, "color": [1, 0.80, 0.42], "kind": "steady", "level": 0.72, "halo": 0.45, "rays": 8, "raysIdle": 0.15, "rayLight": 0.85, "flare": { "every": 6, "size": 1.0 }, "glint": { "size": 0.09, "points": 1, "rest": 0.15 }, "tap": [604, 344, 70] },
+            { "at": [638, 1052], "r": 22, "reach": 180, "color": [1, 0.70, 0.30], "kind": "flame", "rake": 0.6, "halo": 0.35, "emit": 0.85, "wash": 0.02 }
+          ],
+          "movers": {
+            "lanternMid": { "pivot": [380, 480], "tip": [380, 742], "width": 66, "soft": 0.4, "sway": [1.8, 0.24], "kick": 8, "wind": 0.8 },
+            "lanternRight": { "pivot": [536, 540], "tip": [536, 770], "width": 62, "soft": 0.4, "sway": [2.0, 0.26], "kick": 8, "wind": 0.8 }
+          },
+          "greet": ["lanternMid", "lanternRight"]
         }
       }
     }

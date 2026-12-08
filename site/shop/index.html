@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; frame-src 'self' blob:; connect-src 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; frame-src 'self' blob:; connect-src 'self' https://card-api.esmorang.dev;" />
   <title>个人小店 · 3D 互动电子贺卡 · ESMORANG</title>
   <meta name="description" content="ESMORANG 个人小店：3D 烫金互动电子贺卡展厅与实时定制台，提供 6 款主题封面与 5 款开源可商用中文字体，现开放邀请码免费体验。" />
   <link rel="canonical" href="https://esmorang.dev/shop/" />
@@ -111,13 +111,13 @@
             </div>
           </article>
           <article class="gallery-card">
-            <img src="/assets/thumbs/minimal-letter.jpg" alt="极简信笺封面缩略图" loading="lazy" />
+            <img src="/assets/thumbs/forest-botanical.jpg" alt="森系绿意封面缩略图" loading="lazy" />
             <div class="gallery-card-body">
-              <span class="gallery-occasion">日常问候 / 感谢 / 正式邀请</span>
-              <h3>极简信笺</h3>
-              <p>暖调棉纸配建筑感几何金框与火漆徽章</p>
+              <span class="gallery-occasion">日常问候 / 感谢 / 治愈</span>
+              <h3>森系绿意</h3>
+              <p>墨绿蕨叶金蔓拱门与林间暖光黄铜提灯</p>
               <div class="gallery-actions">
-                <a class="text-link" href="/cards/minimal-letter.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
+                <a class="text-link" href="/cards/forest-botanical.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
               </div>
             </div>
           </article>
@@ -206,11 +206,16 @@
 
           <aside class="customizer-panel" aria-label="贺卡款式、字体与祝福语定制台">
             <div class="customizer-head">
-              <h3>第 2 步：挑选款式、字体与祝福语</h3>
-              <p>点选任意款式或字体，左侧 3D 贺卡立即同步切换，所见即所得。</p>
+              <h3>第 2 步：填写你的专属贺卡</h3>
+              <p>验证邀请码后解锁填写台；点选任意款式或字体，左侧 3D 贺卡实时同步切换。</p>
             </div>
 
-            <form id="card-customizer-form" class="customizer-form">
+            <div id="customizer-locked-notice" class="customizer-locked-notice">
+              <p class="locked-title">请先在上方验证邀请码以解锁免费定制</p>
+              <p class="locked-desc">验证通过后，即可在这里挑选 6 款封面、5 款字体、上传自己的照片、写下祝福语并生成属于你的独立链接。在验证前，你可以先在上方展厅自由点击任意样品到左侧 3D 舞台试玩。</p>
+            </div>
+
+            <form id="card-customizer-form" class="customizer-form" hidden>
               <div class="field">
                 <span>1. 选择封面款式（6 款）</span>
                 <div id="style-picker-grid" class="style-picker-grid" role="radiogroup" aria-label="选择贺卡封面款式"></div>
@@ -278,10 +283,12 @@
             </form>
 
             <div id="generated-link-result" class="generated-link-result" hidden>
-              <p class="result-title">第 3 步：你的专属 3D 贺卡独立链接已生成</p>
+              <p class="result-title" id="generated-result-title">第 3 步：你的专属 3D 贺卡独立链接已生成</p>
+              <p class="result-progress" id="generated-result-status"></p>
               <div class="link-copy-row">
                 <input id="generated-link-url" type="text" readonly aria-label="生成的独立贺卡链接" />
                 <button type="button" class="btn btn-primary" id="btn-copy-generated">一键复制</button>
+                <a class="btn btn-secondary" id="btn-open-generated" href="#" target="_blank" rel="noopener noreferrer">打开查看</a>
               </div>
               <p class="result-note">该链接托管于独立私密交付域并已设置禁止搜索引擎收录，发给对方即可直接点开。</p>
             </div>
