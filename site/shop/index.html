@@ -206,16 +206,16 @@
 
           <aside class="customizer-panel" aria-label="贺卡款式、字体与祝福语定制台">
             <div class="customizer-head">
-              <h3>第 2 步：填写你的专属贺卡</h3>
-              <p>验证邀请码后解锁填写台；点选任意款式或字体，左侧 3D 贺卡实时同步切换。</p>
+              <h3>第 2 步：挑选款式、字体与祝福语</h3>
+              <p>未输入邀请码也可直接试玩 6 款封面、5 款字体与实时 3D 预览；验证邀请码后即可提交生成专属独立链接。</p>
             </div>
 
             <div id="customizer-locked-notice" class="customizer-locked-notice">
-              <p class="locked-title">请先在上方验证邀请码以解锁免费定制</p>
-              <p class="locked-desc">验证通过后，即可在这里挑选 6 款封面、5 款字体、上传自己的照片、写下祝福语并生成属于你的独立链接。在验证前，你可以先在上方展厅自由点击任意样品到左侧 3D 舞台试玩。</p>
+              <p class="locked-title">当前为自由预览模式 · 验证邀请码后解锁生成独立链接</p>
+              <p class="locked-desc">你可以先在下方任意切换 6 款封面、5 款字体、填写祝福语并实时预览 3D 效果；准备好生成可分享的 8 位随机短码链接时，在上方验证邀请码即可提交。</p>
             </div>
 
-            <form id="card-customizer-form" class="customizer-form" hidden>
+            <form id="card-customizer-form" class="customizer-form">
               <div class="field">
                 <span>1. 选择封面款式（6 款）</span>
                 <div id="style-picker-grid" class="style-picker-grid" role="radiogroup" aria-label="选择贺卡封面款式"></div>
@@ -278,7 +278,7 @@
 
               <div class="customizer-actions">
                 <button type="submit" class="btn btn-secondary" id="btn-live-preview">刷新 3D 实时预览</button>
-                <button type="button" class="btn btn-primary" id="btn-redeem-submit">提交并生成我的独立贺卡链接</button>
+                <button type="button" class="btn btn-primary" id="btn-redeem-submit">验证邀请码后生成独立链接</button>
               </div>
             </form>
 
@@ -298,7 +298,7 @@
         <ul class="craft-strip" aria-label="体验与交付特点">
           <li><strong>手机免安装直开</strong>：微信、Safari、Chrome 点开链接即可 3D 晃动与翻页，单文件完整自包含。</li>
           <li><strong>按需嵌入开源字体</strong>：最终交付只将你用到的文字子集化为约 20 KB WOFF2 内嵌，国内加载快且零外部 CDN 依赖。</li>
-          <li><strong>隐私与防收录保护</strong>：照片与祝福语仅进私密交付库，独立链接使用 8 位随机短码并默认 `noindex`。</li>
+          <li><strong>隐私与防收录保护</strong>：照片与祝福语仅进私密交付库，独立链接使用 8 位随机短码并默认 noindex。</li>
         </ul>
       </div>
     </section>

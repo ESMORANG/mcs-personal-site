@@ -118,8 +118,12 @@
     verifiedInviteCode = "";
     verifiedToken = "";
     verifiedReusable = false;
-    if (custForm) custForm.hidden = true;
+    if (custForm) custForm.hidden = false;
     if (lockedNotice) lockedNotice.hidden = false;
+    if (btnRedeemSubmit) {
+      btnRedeemSubmit.disabled = false;
+      btnRedeemSubmit.textContent = "验证邀请码后生成独立链接";
+    }
   }
 
   function unlockCustomizer() {
@@ -417,11 +421,7 @@
     applyStyleDefaults(item);
     updatePickerSelectionUI();
     if (triggerPreview) {
-      if (custForm && !custForm.hidden) {
-        renderLiveCustomPreview(false);
-      } else {
-        previewSampleCardOnStage(item);
-      }
+      renderLiveCustomPreview(false);
     }
   }
 
@@ -735,7 +735,10 @@
   if (btnRedeemSubmit) {
     btnRedeemSubmit.addEventListener("click", async () => {
       if (!verifiedInviteCode || !verifiedToken) {
-        ui.showToast("请先在上方验证有效的邀请码（输入新普通码或通用码）");
+        const gateEl = document.getElementById("invite-gate");
+        if (gateEl) gateEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (inviteInput) inviteInput.focus();
+        ui.showToast("请先在第 1 步验证邀请码，即可生成专属独立链接");
         return;
       }
       const msgVal = (custMessage ? custMessage.value : "").trim();
@@ -789,12 +792,13 @@
             inviteStatus.textContent = "已用通用邀请码提交生成！你可以继续修改祝福语再制作下一张。";
           }
         } else {
-          // Single-use code is now consumed; clear session token so visitor enters another code for next card
+          // Single-use code is now consumed; return button to preview-only prompt so visitor can enter a new code
           verifiedInviteCode = "";
           verifiedToken = "";
           verifiedReusable = false;
-          btnRedeemSubmit.disabled = true;
-          btnRedeemSubmit.textContent = "当前邀请码已兑换（输入新邀请码可继续制作）";
+          if (lockedNotice) lockedNotice.hidden = false;
+          btnRedeemSubmit.disabled = false;
+          btnRedeemSubmit.textContent = "输入新邀请码再生成一张";
           if (inviteStatus) {
             inviteStatus.textContent = "当前普通邀请码已完成兑换并失效；如果你还有其他邀请码或通用码，可在上方输入继续体验。";
           }
