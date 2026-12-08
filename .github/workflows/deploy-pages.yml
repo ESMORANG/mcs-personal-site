@@ -15,7 +15,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    name: Pre-deploy Gate Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run site automated tests
+        run: node --test tests/*.test.mjs
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,7 +42,7 @@ jobs:
           path: "site"
 
   deploy:
-    needs: build
+    needs: [test, build]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -45,3 +45,9 @@ python -m http.server 8080 --directory site
 - 正式访问地址：`https://esmorang.dev/`（`www.esmorang.dev` 自动跳转至主域）
 - 部署方式：推送 `main` 分支后，由 `.github/workflows/deploy-pages.yml` 自动发布 `site/` 目录至 GitHub Pages 并强制 HTTPS。
 - 域名解析备忘（Name.com DNS）：根域名 `@` 指向 GitHub Pages 4 条官方 `A` 记录（`185.199.108.153` ~ `185.199.111.153`），`www` 使用 `CNAME` 指向 `esmorang.github.io`；已在仓库 `Settings -> Pages -> Custom domain` 绑定 `esmorang.dev` 并勾选 `Enforce HTTPS`。
+
+## 自动化测试、CI 门禁与维护规矩
+
+- **本地运行测试**：`node --test tests/*.test.mjs`
+- **提交与部署门禁**：推送/PR 自动触发 `.github/workflows/ci.yml` 与 `deploy-pages.yml`（先跑全量测试与 `https://esmorang.dev` / `/shop/` 冒烟检查，红灯自动阻断 Pages 部署）。
+- **硬规矩**：修 Bug 必附回归测试；大改动写/审分离机器或驱动，审查结论落盘主知识库 `03.项目档案/AI维护系统审查记录/`；严禁强推、`reset --hard` 与凭据入库。

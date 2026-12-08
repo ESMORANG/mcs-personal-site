@@ -1,0 +1,49 @@
+name: CI Gate
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Site Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run site automated tests
+        run: node --test tests/*.test.mjs
+
+  smoke:
+    name: Smoke Check (esmorang.dev)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check production endpoints return HTTP 200
+        run: |
+          check_url() {
+            local url="$1"
+            for attempt in 1 2 3; do
+              code=$(curl -sS -o /dev/null -w "%{http_code}" -L --max-time 15 "$url" || echo "000")
+              echo "Attempt ${attempt}: ${url} -> HTTP ${code}"
+              if [ "$code" = "200" ]; then
+                return 0
+              fi
+              sleep 3
+            done
+            echo "Smoke check failed for ${url}"
+            return 1
+          }
+          check_url "https://esmorang.dev"
+          check_url "https://esmorang.dev/shop/"
