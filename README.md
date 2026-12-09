@@ -49,5 +49,6 @@ python -m http.server 8080 --directory site
 ## 自动化测试、CI 门禁与维护规矩
 
 - **本地运行测试**：`node --test tests/*.test.mjs`
-- **提交与部署门禁**：推送/PR 自动触发 `.github/workflows/ci.yml` 与 `deploy-pages.yml`（先跑全量测试与 `https://esmorang.dev` / `/shop/` 冒烟检查，红灯自动阻断 Pages 部署）。
+- **提交前密钥防泄漏（本地 + CI 双保险）**：macOS 运行 `bash scripts/setup-git-hooks.sh`（需 `brew install gitleaks`）；Windows 运行 `pwsh scripts/setup-git-hooks.ps1 -AllRepos`。误报可通过行末 `gitleaks:allow`、`.gitleaks.toml` `[allowlist]`、`.gitleaksignore` 或单次 `SKIP_SECRET_SCAN=1` 处理（禁止 `--no-verify`）。
+- **提交与部署门禁**：推送/PR 自动触发 `.github/workflows/ci.yml` 与 `deploy-pages.yml`（先跑全量测试、`Secret Scan (Gitleaks)` 密钥扫描与 `https://esmorang.dev` / `/shop/` 冒烟检查，红灯自动阻断 Pages 部署）。
 - **硬规矩**：修 Bug 必附回归测试；大改动写/审分离机器或驱动，审查结论落盘主知识库 `03.项目档案/AI维护系统审查记录/`；严禁强推、`reset --hard` 与凭据入库。

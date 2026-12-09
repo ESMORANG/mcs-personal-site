@@ -24,3 +24,4 @@
 - **CI 门禁拦坏部署**：`.github/workflows/ci.yml` 与 `.github/workflows/deploy-pages.yml` 已接入前置测试与 `https://esmorang.dev` / `/shop/` 冒烟检查；红灯严禁合并或上线。
 - **大改动独立审查（写/审分离）**：结构重构、小店下单链路（`site/shop.js`）或构建流水线大改，写代码与审查必须分开机器或分开驱动，审查记录脱敏落盘到主知识库 `03.项目档案/AI维护系统审查记录/`。
 - 严禁把任何私密台账（如 `invites_registry.json` / `orders_registry.json`）或真实凭据放入 `site/` 或仓库。
+- **提交前密钥扫描（Mac / Windows 通用）**：新设备首次启用运行 `bash scripts/setup-git-hooks.sh`（Mac）或 `pwsh scripts/setup-git-hooks.ps1 -AllRepos`（Windows），本地 `.githooks/pre-commit` 会拦截暂存区密钥与敏感文件；严禁 `--no-verify` 跳过。误报可用行末 `gitleaks:allow`、`.gitleaks.toml` `[allowlist]`、`.gitleaksignore` 或单次 `SKIP_SECRET_SCAN=1` 处理。

@@ -47,3 +47,47 @@ jobs:
           }
           check_url "https://esmorang.dev"
           check_url "https://esmorang.dev/shop/"
+
+  secret-scan:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Gitleaks (pinned v8.30.1 with SHA256 check)
+        run: |
+          set -euo pipefail
+          VER="8.30.1"
+          TGZ="gitleaks_${VER}_linux_x64.tar.gz"
+          SUMS="gitleaks_${VER}_checksums.txt"
+          curl -fsSL -o "/tmp/${TGZ}" "https://github.com/gitleaks/gitleaks/releases/download/v${VER}/${TGZ}"
+          curl -fsSL -o "/tmp/${SUMS}" "https://github.com/gitleaks/gitleaks/releases/download/v${VER}/${SUMS}"
+          (cd /tmp && grep -E "[[:space:]]${TGZ}\$" "${SUMS}" | sha256sum -c -)
+          tar -xzf "/tmp/${TGZ}" -C "${RUNNER_TEMP}" gitleaks
+          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
+          rm -f "/tmp/${TGZ}" "/tmp/${SUMS}"
+
+      - name: Scan working tree for secrets
+        run: gitleaks dir --redact=100 --no-banner -v .
+
+      - name: Scan pushed or PR commits for secrets
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE" ] && [ -n "$PR_HEAD" ]; then
+            gitleaks git --redact=100 --no-banner -v --log-opts="${PR_BASE}..${PR_HEAD}" .
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            gitleaks git --redact=100 --no-banner -v --log-opts="${BEFORE_SHA}..${AFTER_SHA}" .
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            gitleaks git --redact=100 --no-banner -v --log-opts="HEAD~1..HEAD" .
+          else
+            gitleaks git --redact=100 --no-banner -v --log-opts="HEAD" .
+          fi

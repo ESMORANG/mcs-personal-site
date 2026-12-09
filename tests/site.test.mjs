@@ -77,3 +77,18 @@ test("公开站点目录严禁出现私密台账文件", () => {
     assert.equal(fs.existsSync(path.join(ROOT, forbidden)), false, `公开目录禁止包含私密文件: ${forbidden}`);
   }
 });
+
+test("提交前密钥防泄漏 hook 与 CI 扫描配置完整", () => {
+  for (const rel of [
+    ".gitattributes",
+    ".gitleaks.toml",
+    ".githooks/pre-commit",
+    "scripts/check-staged-secrets.sh",
+    "scripts/setup-git-hooks.sh",
+    "scripts/setup-git-hooks.ps1",
+  ]) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `缺少安全门禁文件: ${rel}`);
+  }
+  const ci = readUtf8(".github/workflows/ci.yml");
+  assert.ok(ci.includes("Secret Scan (Gitleaks)"), "ci.yml 必须包含 Secret Scan (Gitleaks) job");
+});

@@ -1,0 +1,18 @@
+# Gitleaks 密钥扫描配置（与本地 pre-commit hook 及 GitHub Actions CI 共用）
+#
+# 误报处理与豁免说明（切勿随意关闭整条规则）：
+# 1. 行内豁免：在确认无真实凭据的那一行末尾添加注释 `gitleaks:allow`
+# 2. 文件/规则豁免：在本文件 [allowlist] 的 paths / regexes 中添加精确路径或正则
+# 3. 指纹豁免：将 gitleaks 报错输出的 Fingerprint 写入仓库根目录 `.gitleaksignore`
+# 4. 单次紧急跳过：仅限已核实误报的提交，执行 `SKIP_SECRET_SCAN=1 git commit ...`（禁止使用 `--no-verify`）
+
+title = "Gitleaks Secret Scan Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Confirmed safe paths and non-secret fixtures"
+paths = [
+  '''^\.gitleaks\.toml$''',
+]
