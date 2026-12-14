@@ -1851,6 +1851,19 @@ button:focus-visible {
   color: var(--muted);
 }
 
+.kb-figure-icon {
+  padding: 12px 0;
+  background: transparent;
+  border: 0;
+  margin: 14px 0;
+}
+
+.kb-figure-icon img {
+  width: 88px;
+  height: 88px;
+  border-radius: 0;
+}
+
 .kb-table-wrap {
   margin: 18px 0;
   overflow-x: auto;

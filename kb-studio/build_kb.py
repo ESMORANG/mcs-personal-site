@@ -55,16 +55,18 @@ def render_inline(text: str) -> str:
     safe = re.sub(r"`([^`]+)`", stash_code, text)
     safe = html.escape(safe)
 
-    # Images ![alt](url) — allow only safe relative/https paths
+    # Images ![alt](url) or ![alt](url "optional caption") — allow only safe relative/https paths
     def replace_image(m: re.Match[str]) -> str:
         alt = m.group(1)
         src = m.group(2).strip()
+        title = (m.group(3) or "").strip()
         if src.startswith(("https://", "/")):
-            caption = f"<figcaption>{alt}</figcaption>" if alt else ""
-            return f'<figure class="kb-figure"><img src="{src}" alt="{alt}" loading="lazy" />{caption}</figure>'
+            caption = f"<figcaption>{title}</figcaption>" if title else ""
+            fig_class = "kb-figure kb-figure-icon" if re.search(r"-icon\.(?:png|webp|svg|jpe?g)$", src, re.I) else "kb-figure"
+            return f'<figure class="{fig_class}"><img src="{src}" alt="{alt}" loading="lazy" />{caption}</figure>'
         return alt
 
-    safe = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", replace_image, safe)
+    safe = re.sub(r'!\[([^\]]*)\]\(([^\s)]+)(?:\s+&quot;([^&]*)&quot;)?\)', replace_image, safe)
 
     # Links [label](url) — allow only safe schemes/paths
     def replace_link(m: re.Match[str]) -> str:

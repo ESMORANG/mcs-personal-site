@@ -126,15 +126,31 @@ test("贺卡配置与展厅清单 JSON 合法且产物一致", () => {
   }
 });
 
-test("知识宝库 manifest 与文章页面一致", () => {
+test("知识宝库 manifest 与文章页面一致，且文章引用的本地配图全部存在", () => {
   const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
   assert.ok(Array.isArray(manifest.posts) && manifest.posts.length > 0, "kb/manifest.json 至少包含 1 篇文章");
   assert.equal(manifest.count, manifest.posts.length, "kb manifest.count 必须与 posts 数量一致");
   for (const post of manifest.posts) {
     assert.ok(post.slug, "kb 文章缺少 slug");
-    const pagePath = path.join(ROOT, "site", "kb", `${post.slug}.html`);
-    assert.ok(fs.existsSync(pagePath), `缺少知识宝库文章页: site/kb/${post.slug}.html`);
+    const pageRel = `site/kb/${post.slug}.html`;
+    const pagePath = path.join(ROOT, pageRel);
+    assert.ok(fs.existsSync(pagePath), `缺少知识宝库文章页: ${pageRel}`);
+    const pageHtml = readUtf8(pageRel);
+    for (const m of pageHtml.matchAll(/<img\s+[^>]*src="(\/kb\/assets\/[^"]+)"/g)) {
+      const assetRel = path.join("site", m[1].replace(/^\/+/, ""));
+      const assetPath = path.join(ROOT, assetRel);
+      assert.ok(fs.existsSync(assetPath), `${pageRel} 引用的图片不存在: ${m[1]}`);
+      assert.ok(fs.statSync(assetPath).size > 0, `${pageRel} 引用的图片为空: ${m[1]}`);
+    }
   }
+
+  const ipGuideHtml = readUtf8("site/kb/static-residential-ip-guide.html");
+  assert.equal(ipGuideHtml.includes("01-ai-network-errors.svg"), false, "住宅 IP 教程不应再引用 AI 示意 SVG");
+  assert.equal(ipGuideHtml.includes("clash-verge-icon.svg"), false, "住宅 IP 教程不应再引用手绘 Clash SVG");
+  assert.ok(ipGuideHtml.includes("/kb/assets/static-residential-ip/01-chatgpt-reconnecting.png"), "住宅 IP 教程应包含 ChatGPT 重连真实截图");
+  assert.ok(ipGuideHtml.includes("/kb/assets/static-residential-ip/01-antigravity-region-blocked.png"), "住宅 IP 教程应包含 Antigravity 地区拦截真实截图");
+  assert.ok(ipGuideHtml.includes("/kb/assets/static-residential-ip/clash-verge-icon.png"), "住宅 IP 教程应包含 Clash Verge Rev 官方图标");
+  assert.equal(ipGuideHtml.includes("<figcaption>"), false, "未显式指定图注时不应自动生成冗余小字图注");
 });
 
 test("个人圣诞祝福树离线 QR 编码器生成合法矩阵与定位符", () => {
