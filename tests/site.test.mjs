@@ -676,6 +676,8 @@ test("首页标语、个人资料项目卡与全站新 Logo 保持一致", () =>
   const faviconSvg = readUtf8("site/favicon.svg");
   const logoSvg = readUtf8("site/assets/logo.svg");
   assert.ok(faviconSvg.includes('id="mark-path"') && logoSvg.includes('id="mark-path"'), "favicon.svg 与 logo.svg 应使用新版手写环形徽标");
+  const stylesCss = readUtf8("site/styles.css");
+  assert.ok(/\.brand\s*\{[\s\S]*align-items:\s*center;[\s\S]*line-height:\s*1;/.test(stylesCss), ".brand 必须使用 align-items: center 与 line-height: 1 对齐 Logo 与文字");
   for (const rel of [
     "site/index.html",
     "site/workshop/index.html",

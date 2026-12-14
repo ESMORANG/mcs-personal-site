@@ -97,13 +97,16 @@ button:focus-visible {
   align-items: center;
   gap: 10px;
   color: var(--ink);
+  line-height: 1;
 }
 
 .brand-logo {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   display: block;
   flex-shrink: 0;
+  align-self: center;
+  transform: translateY(1px);
 }
 
 .brand:hover {
@@ -115,11 +118,14 @@ button:focus-visible {
   font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: 0.02em;
+  line-height: 1;
 }
 
 .brand-meta {
   font-size: 0.875rem;
   color: var(--muted);
+  line-height: 1.2;
+  padding-top: 2px;
 }
 
 .site-nav {
