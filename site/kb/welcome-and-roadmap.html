@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; connect-src 'self';" />
+  <title>知识宝库收录说明与实践教程目录 · 知识宝库 · ESMORANG</title>
+  <meta name="description" content="这里用于长期沉淀 ESMORANG 亲手跑通的实践教程与避坑手册，按步骤记录环境、配置与验证方式，持续更新中。" />
+  <link rel="canonical" href="https://esmorang.dev/kb/welcome-and-roadmap.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://esmorang.dev/kb/welcome-and-roadmap.html" />
+  <meta property="og:title" content="知识宝库收录说明与实践教程目录 · 知识宝库 · ESMORANG" />
+  <meta property="og:description" content="这里用于长期沉淀 ESMORANG 亲手跑通的实践教程与避坑手册，按步骤记录环境、配置与验证方式，持续更新中。" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="ESMORANG 首页">
+        <span class="brand-mark">ESMORANG</span>
+        <span class="brand-meta">机器人工程 · AI 工作流 · 个人工坊</span>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/kb/" class="is-current" aria-current="page">知识宝库</a>
+        <a href="/workshop/">个人工坊</a>
+        <a href="/profile/">个人资料</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-intro">
+      <div class="container">
+        <p class="kb-breadcrumb"><a href="/kb/">← 返回知识宝库</a> / <span>实践索引</span></p>
+        <h1>知识宝库收录说明与实践教程目录</h1>
+        <p class="page-lead">这里用于长期沉淀 ESMORANG 亲手跑通的实践教程与避坑手册，按步骤记录环境、配置与验证方式，持续更新中。</p>
+        <div class="kb-meta-bar">
+          <span>发布：2026-12-14</span>
+          <span>更新：2026-12-14</span>
+          <span>状态：已发布</span>
+          <div class="kb-tag-list"><span class="kb-tag">#目录</span><span class="kb-tag">#实践教程</span><span class="kb-tag">#住宅IP</span><span class="kb-tag">#工程笔记</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section kb-article-section">
+      <div class="container kb-article-layout">
+        <article class="kb-prose">
+          <h2 id="为什么建这个-知识宝库">为什么建这个「知识宝库」</h2>
+<p>平时折腾网络环境、开发环境、机器人仿真与 AI 工作流时，很多真正卡住人的细节都散落在零碎文档和命令行历史里。</p>
+<p>「知识宝库」只收录<strong>亲手实操验证过</strong>的教程与复盘，遵循三条原则：</p>
+<ul><li><strong>步骤可复现</strong>：写清前提条件、具体命令、关键参数和每一步的预期结果，不写空泛概念。</li><li><strong>标明踩坑点</strong>：把容易报错或容易花冤枉钱的地方直接标出来，节省后来者排查时间。</li><li><strong>持续迭代更新</strong>：工具和平台规则变了就同步更新日期和步骤，不做一次性水文。</li></ul>
+<h2 id="接下来会陆续整理的实践专题">接下来会陆续整理的实践专题</h2>
+<p>目前计划按实际使用频率分批整理上线：</p>
+<ol><li><strong>网络环境与跨境开发实践</strong><ul><li>如何开通与配置住宅 IP（选型思路、合规使用、连通性与纯净度检测）</li><li>常见代理规则分流与本地终端网络排错清单</li></ul></li><li><strong>AI 工作流与自动化工具</strong><ul><li>个人多机协作与静态网站自动化发布流水线</li><li>本地密钥防泄漏（Gitleaks + Git Hooks）与 CI 门禁配置</li></ul></li><li><strong>机器人工程与嵌入式调试</strong><ul><li>WSL2 GPU 仿真环境搭建与显存压测笔记</li><li>STM32 CAN 通信与安全状态机调试要点</li></ul></li></ol>
+<h2 id="后续新增一篇教程有多简单">后续新增一篇教程有多简单</h2>
+<p>本板块已经接入纯静态 Markdown 自动化构建流水线，新增文章只需两步：</p>
+<div class="code-block-wrap"><div class="code-block-head"><span>bash</span><button type="button" class="btn-copy-code">复制代码</button></div><pre><code># 1. 在 kb-studio/posts/ 下新建一篇带 frontmatter 的 .md 文件
+# 2. 运行构建脚本自动生成文章页、总览页与索引清单
+python3 kb-studio/build_kb.py</code></pre></div>
+<p>构建完成后推送仓库，GitHub Pages 会自动通过测试门禁并发布上线。</p>
+          <nav class="kb-pager" aria-label="文章翻页">
+            
+            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+            
+          </nav>
+        </article>
+        <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#为什么建这个-知识宝库">为什么建这个「知识宝库」</a></li><li class="toc-l2"><a href="#接下来会陆续整理的实践专题">接下来会陆续整理的实践专题</a></li><li class="toc-l2"><a href="#后续新增一篇教程有多简单">后续新增一篇教程有多简单</a></li></ul></aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>ESMORANG · 机器人工程、AI 工作流与个人工坊</p>
+      <p class="footer-note">知识宝库 · 分享亲手验证过的实践教程与排错记录</p>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+  <script src="/kb/kb.js"></script>
+</body>
+</html>

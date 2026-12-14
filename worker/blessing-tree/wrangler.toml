@@ -1,0 +1,17 @@
+name = "esmorang-blessing-tree-api"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://esmorang.dev,https://www.esmorang.dev,http://localhost:8080,http://127.0.0.1:8080"
+
+[[durable_objects.bindings]]
+name = "TREE_ROOMS"
+class_name = "TreeRoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TreeRoomDO"]
+
+# 部署后可在 Cloudflare Dashboard -> Workers -> Triggers -> Custom Domains 绑定：
+# tree-api.esmorang.dev

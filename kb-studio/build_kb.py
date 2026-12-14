@@ -1,0 +1,440 @@
+#!/usr/bin/env python3
+"""
+Build script for ESMORANG 知识宝库 (/kb/).
+Zero third-party dependencies — converts kb-studio/posts/*.md into:
+  - site/kb/index.html
+  - site/kb/<slug>.html
+  - site/kb/manifest.json
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+POSTS_DIR = ROOT / "kb-studio" / "posts"
+OUT_DIR = ROOT / "site" / "kb"
+
+
+def parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
+    text = raw.lstrip("\ufeff")
+    if not text.startswith("---"):
+        return {}, text
+    lines = text.splitlines()
+    end_idx = None
+    for idx in range(1, len(lines)):
+        if lines[idx].strip() == "---":
+            end_idx = idx
+            break
+    if end_idx is None:
+        return {}, text
+    meta: dict[str, str] = {}
+    for line in lines[1:end_idx]:
+        if ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        meta[k.strip()] = v.strip().strip('"').strip("'")
+    body = "\n".join(lines[end_idx + 1 :]).strip()
+    return meta, body
+
+
+def render_inline(text: str) -> str:
+    # Extract inline code first so markdown symbols inside code stay untouched
+    code_tokens: list[str] = []
+
+    def stash_code(m: re.Match[str]) -> str:
+        code_tokens.append(f"<code>{html.escape(m.group(1))}</code>")
+        return f"\x00CODE{len(code_tokens) - 1}\x00"
+
+    safe = re.sub(r"`([^`]+)`", stash_code, text)
+    safe = html.escape(safe)
+
+    # Links [label](url) — allow only safe schemes/paths
+    def replace_link(m: re.Match[str]) -> str:
+        label = m.group(1)
+        href = m.group(2).strip()
+        if href.startswith(("https://", "http://", "/", "#")):
+            attrs = ' target="_blank" rel="noopener noreferrer"' if href.startswith(("https://", "http://")) else ""
+            return f'<a href="{href}"{attrs}>{label}</a>'
+        return label
+
+    safe = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", replace_link, safe)
+    safe = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", safe)
+    safe = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", safe)
+
+    for idx, token in enumerate(code_tokens):
+        safe = safe.replace(f"\x00CODE{idx}\x00", token)
+    return safe
+
+
+def slugify_heading(text: str, used: set[str]) -> str:
+    base = re.sub(r"[^\w\u4e00-\u9fff-]+", "-", text.strip().lower()).strip("-")
+    if not base:
+        base = "section"
+    candidate = base
+    n = 2
+    while candidate in used:
+        candidate = f"{base}-{n}"
+        n += 1
+    used.add(candidate)
+    return candidate
+
+
+def markdown_to_html(md: str) -> tuple[str, list[dict[str, object]]]:
+    lines = md.splitlines()
+    out: list[str] = []
+    toc: list[dict[str, object]] = []
+    used_ids: set[str] = set()
+    i = 0
+    n = len(lines)
+
+    while i < n:
+        line = lines[i]
+        stripped = line.strip()
+
+        if not stripped:
+            i += 1
+            continue
+
+        # Fenced code block
+        if stripped.startswith("```"):
+            lang = stripped[3:].strip()
+            code_lines: list[str] = []
+            i += 1
+            while i < n and not lines[i].strip().startswith("```"):
+                code_lines.append(lines[i])
+                i += 1
+            if i < n:
+                i += 1
+            code_escaped = html.escape("\n".join(code_lines))
+            lang_label = html.escape(lang or "text")
+            out.append(
+                f'<div class="code-block-wrap">'
+                f'<div class="code-block-head"><span>{lang_label}</span>'
+                f'<button type="button" class="btn-copy-code">复制代码</button></div>'
+                f'<pre><code>{code_escaped}</code></pre></div>'
+            )
+            continue
+
+        # Headings
+        hm = re.match(r"^(#{2,4})\s+(.+)$", stripped)
+        if hm:
+            level = len(hm.group(1))
+            raw_title = hm.group(2).strip()
+            hid = slugify_heading(raw_title, used_ids)
+            if level in (2, 3):
+                toc.append({"level": level, "id": hid, "text": raw_title})
+            out.append(f'<h{level} id="{hid}">{render_inline(raw_title)}</h{level}>')
+            i += 1
+            continue
+
+        # Horizontal rule
+        if re.match(r"^[-*_]{3,}$", stripped):
+            out.append("<hr />")
+            i += 1
+            continue
+
+        # Blockquote
+        if stripped.startswith(">"):
+            quote_lines: list[str] = []
+            while i < n and lines[i].strip().startswith(">"):
+                quote_lines.append(lines[i].strip().lstrip(">").strip())
+                i += 1
+            out.append(f"<blockquote><p>{'<br />'.join(render_inline(q) for q in quote_lines)}</p></blockquote>")
+            continue
+
+        # Unordered list
+        if re.match(r"^[-*]\s+", stripped):
+            items: list[str] = []
+            while i < n and re.match(r"^\s*[-*]\s+", lines[i]):
+                item_text = re.sub(r"^\s*[-*]\s+", "", lines[i]).strip()
+                items.append(f"<li>{render_inline(item_text)}</li>")
+                i += 1
+            out.append("<ul>" + "".join(items) + "</ul>")
+            continue
+
+        # Ordered list (supports indented bullet sub-items nicely)
+        if re.match(r"^\d+\.\s+", stripped):
+            items = []
+            while i < n and (re.match(r"^\d+\.\s+", lines[i].strip()) or re.match(r"^\s{2,}[-*]\s+", lines[i])):
+                if re.match(r"^\d+\.\s+", lines[i].strip()):
+                    item_text = re.sub(r"^\d+\.\s+", "", lines[i].strip())
+                    items.append(f"<li>{render_inline(item_text)}")
+                    i += 1
+                    sub_items: list[str] = []
+                    while i < n and re.match(r"^\s{2,}[-*]\s+", lines[i]):
+                        sub_txt = re.sub(r"^\s*[-*]\s+", "", lines[i]).strip()
+                        sub_items.append(f"<li>{render_inline(sub_txt)}</li>")
+                        i += 1
+                    if sub_items:
+                        items[-1] += "<ul>" + "".join(sub_items) + "</ul>"
+                    items[-1] += "</li>"
+                else:
+                    i += 1
+            out.append("<ol>" + "".join(items) + "</ol>")
+            continue
+
+        # Paragraph
+        para_lines: list[str] = []
+        while i < n and lines[i].strip() and not re.match(r"^(#{2,4}\s+|```|>|[-*]\s+|\d+\.\s+|[-*_]{3,}$)", lines[i].strip()):
+            para_lines.append(lines[i].strip())
+            i += 1
+        out.append(f"<p>{render_inline(' '.join(para_lines))}</p>")
+
+    return "\n".join(out), toc
+
+
+def render_shell(title: str, description: str, canonical: str, body_html: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; connect-src 'self';" />
+  <title>{html.escape(title)}</title>
+  <meta name="description" content="{html.escape(description)}" />
+  <link rel="canonical" href="{html.escape(canonical)}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="{html.escape(canonical)}" />
+  <meta property="og:title" content="{html.escape(title)}" />
+  <meta property="og:description" content="{html.escape(description)}" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="ESMORANG 首页">
+        <span class="brand-mark">ESMORANG</span>
+        <span class="brand-meta">机器人工程 · AI 工作流 · 个人工坊</span>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/kb/" class="is-current" aria-current="page">知识宝库</a>
+        <a href="/workshop/">个人工坊</a>
+        <a href="/profile/">个人资料</a>
+      </nav>
+    </div>
+  </header>
+
+  {body_html}
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>ESMORANG · 机器人工程、AI 工作流与个人工坊</p>
+      <p class="footer-note">知识宝库 · 分享亲手验证过的实践教程与排错记录</p>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+  <script src="/kb/kb.js"></script>
+</body>
+</html>
+"""
+
+
+def build() -> None:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    md_files = sorted(POSTS_DIR.glob("*.md"))
+    posts: list[dict[str, object]] = []
+
+    for md_path in md_files:
+        raw = md_path.read_text(encoding="utf-8")
+        meta, body = parse_frontmatter(raw)
+        slug = meta.get("slug") or re.sub(r"^\d+-", "", md_path.stem)
+        if not re.fullmatch(r"[a-z0-9-]+", slug):
+            raise ValueError(f"Invalid slug '{slug}' in {md_path.name}; use lowercase letters, digits, hyphens")
+        title = meta.get("title") or slug
+        category = meta.get("category") or "实践教程"
+        tags = [t.strip() for t in meta.get("tags", "").split(",") if t.strip()]
+        date = meta.get("date") or "2026-12-14"
+        updated = meta.get("updated") or date
+        summary = meta.get("summary") or ""
+        status = meta.get("status") or "已发布"
+        body_html, toc = markdown_to_html(body)
+
+        posts.append(
+            {
+                "slug": slug,
+                "title": title,
+                "category": category,
+                "tags": tags,
+                "date": date,
+                "updated": updated,
+                "summary": summary,
+                "status": status,
+                "url": f"/kb/{slug}.html",
+                "bodyHtml": body_html,
+                "toc": toc,
+            }
+        )
+
+    # Sort newest first
+    posts.sort(key=lambda p: (str(p["date"]), str(p["slug"])), reverse=True)
+
+    # Render individual post pages
+    for idx, post in enumerate(posts):
+        toc_items = post["toc"]
+        toc_html = ""
+        if toc_items:
+            links = "".join(
+                f'<li class="toc-l{it["level"]}"><a href="#{it["id"]}">{html.escape(str(it["text"]))}</a></li>'
+                for it in toc_items
+            )
+            toc_html = f'<aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul>{links}</ul></aside>'
+
+        tags_html = "".join(f'<span class="kb-tag">#{html.escape(t)}</span>' for t in post["tags"])
+        prev_link = (
+            f'<a class="btn btn-secondary btn-sm" href="{posts[idx + 1]["url"]}">← 上一篇：{html.escape(str(posts[idx + 1]["title"]))}</a>'
+            if idx + 1 < len(posts)
+            else ""
+        )
+        next_link = (
+            f'<a class="btn btn-secondary btn-sm" href="{posts[idx - 1]["url"]}">下一篇：{html.escape(str(posts[idx - 1]["title"]))} →</a>'
+            if idx - 1 >= 0
+            else ""
+        )
+
+        article_body = f"""<main>
+    <section class="page-intro">
+      <div class="container">
+        <p class="kb-breadcrumb"><a href="/kb/">← 返回知识宝库</a> / <span>{html.escape(str(post["category"]))}</span></p>
+        <h1>{html.escape(str(post["title"]))}</h1>
+        <p class="page-lead">{html.escape(str(post["summary"]))}</p>
+        <div class="kb-meta-bar">
+          <span>发布：{html.escape(str(post["date"]))}</span>
+          <span>更新：{html.escape(str(post["updated"]))}</span>
+          <span>状态：{html.escape(str(post["status"]))}</span>
+          <div class="kb-tag-list">{tags_html}</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section kb-article-section">
+      <div class="container kb-article-layout">
+        <article class="kb-prose">
+          {post["bodyHtml"]}
+          <nav class="kb-pager" aria-label="文章翻页">
+            {prev_link}
+            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+            {next_link}
+          </nav>
+        </article>
+        {toc_html}
+      </div>
+    </section>
+  </main>"""
+
+        page_html = render_shell(
+            title=f"{post['title']} · 知识宝库 · ESMORANG",
+            description=str(post["summary"] or post["title"]),
+            canonical=f"https://esmorang.dev{post['url']}",
+            body_html=article_body,
+        )
+        (OUT_DIR / f"{post['slug']}.html").write_text(page_html, encoding="utf-8")
+
+    # Build category filter buttons + cards for index page
+    categories = sorted({str(p["category"]) for p in posts})
+    cat_buttons = '<button type="button" class="tab-btn is-active" data-kb-cat="all">全部专题</button>' + "".join(
+        f'<button type="button" class="tab-btn" data-kb-cat="{html.escape(c)}">{html.escape(c)}</button>'
+        for c in categories
+    )
+
+    cards_html = []
+    for p in posts:
+        tags_str = " ".join(p["tags"])
+        tags_badges = "".join(f'<span class="kb-tag">#{html.escape(t)}</span>' for t in p["tags"])
+        search_hay = f"{p['title']} {p['summary']} {p['category']} {tags_str}".lower()
+        cards_html.append(
+            f"""<article class="kb-card" data-kb-category="{html.escape(str(p['category']))}" data-kb-search="{html.escape(search_hay)}">
+            <div class="kb-card-top">
+              <span class="kb-cat-badge">{html.escape(str(p['category']))}</span>
+              <span class="kb-date">{html.escape(str(p['date']))}</span>
+            </div>
+            <h2><a href="{p['url']}">{html.escape(str(p['title']))}</a></h2>
+            <p>{html.escape(str(p['summary']))}</p>
+            <div class="kb-card-footer">
+              <div class="kb-tag-list">{tags_badges}</div>
+              <a class="text-link" href="{p['url']}">阅读全文 →</a>
+            </div>
+          </article>"""
+        )
+
+    index_body = f"""<main>
+    <section class="page-intro">
+      <div class="container">
+        <p class="eyebrow-tag">知识宝库 · 实践教程沉淀</p>
+        <h1>ESMORANG 知识宝库</h1>
+        <p class="page-lead">
+          专门分享我自己亲手跑通的实践教程与踩坑总结——涵盖网络环境（如住宅 IP 开通与配置）、AI 自动化工作流、机器人仿真与开发工具链。
+        </p>
+      </div>
+    </section>
+
+    <section class="section kb-list-section">
+      <div class="container">
+        <div class="kb-toolbar">
+          <div class="kb-filter-bar" id="kb-filter-bar" role="group" aria-label="按分类筛选教程">
+            {cat_buttons}
+          </div>
+          <label class="kb-search-box">
+            <span class="sr-only-select">搜索教程</span>
+            <input id="kb-search-input" type="search" placeholder="搜索标题、关键词或标签（如：住宅IP）" aria-label="搜索知识宝库教程" />
+          </label>
+        </div>
+
+        <div id="kb-grid" class="kb-grid" aria-live="polite">
+          {''.join(cards_html)}
+        </div>
+        <p id="kb-empty-state" class="kb-empty-state" hidden>没有匹配到相关教程，换个关键词或切换「全部专题」试试。</p>
+
+        <div class="inline-callout" style="margin-top: 40px;">
+          <p><strong>即将更新：</strong>《如何开通与配置住宅 IP 实践教程》等实操文章正在陆续整理入库，后续写完直接发布在这里。</p>
+          <a class="btn btn-secondary" href="/workshop/">先去个人工坊逛逛</a>
+        </div>
+      </div>
+    </section>
+  </main>"""
+
+    index_html = render_shell(
+        title="知识宝库 · 实践教程与折腾记录 · ESMORANG",
+        description="ESMORANG 知识宝库：分享亲手验证过的实践教程，涵盖住宅 IP 配置、网络排错、AI 工作流与机器人工程笔记。",
+        canonical="https://esmorang.dev/kb/",
+        body_html=index_body,
+    )
+    (OUT_DIR / "index.html").write_text(index_html, encoding="utf-8")
+
+    # Manifest JSON
+    manifest = {
+        "count": len(posts),
+        "categories": categories,
+        "posts": [
+            {
+                "slug": p["slug"],
+                "title": p["title"],
+                "category": p["category"],
+                "tags": p["tags"],
+                "date": p["date"],
+                "updated": p["updated"],
+                "summary": p["summary"],
+                "status": p["status"],
+                "url": p["url"],
+            }
+            for p in posts
+        ],
+    }
+    (OUT_DIR / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Built {len(posts)} Knowledge Vault post(s) -> {OUT_DIR}")
+
+
+if __name__ == "__main__":
+    build()

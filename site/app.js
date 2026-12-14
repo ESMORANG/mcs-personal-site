@@ -4,10 +4,12 @@
   if (path === "/" || path === "/index.html") {
     const hash = (window.location.hash || "").toLowerCase();
     const redirectMap = {
-      "#card-studio": "/shop/#card-studio",
-      "#pricing": "/shop/",
+      "#card-studio": "/workshop/#card-studio",
+      "#pricing": "/workshop/",
+      "#workshop": "/workshop/",
+      "#christmas-tree": "/workshop/christmas-tree/",
+      "#kb": "/kb/",
       "#work": "/profile/",
-      "#contact": "/social/",
     };
     if (redirectMap[hash]) {
       window.location.replace(redirectMap[hash]);
