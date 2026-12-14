@@ -686,7 +686,9 @@ test("首页标语、个人资料项目卡与全站新 Logo 保持一致", () =>
     "site/profile/index.html",
     "site/404.html",
   ]) {
-    assert.ok(readUtf8(rel).includes('src="/assets/logo.svg"'), `${rel} 顶栏应展示新版网站 Logo`);
+    const html = readUtf8(rel);
+    assert.ok(html.includes('src="/assets/logo.svg"'), `${rel} 顶栏应展示新版网站 Logo`);
+    assert.equal(html.includes('class="brand-meta"'), false, `${rel} 顶栏不应再展示 brand-meta 副标题`);
   }
 });
 

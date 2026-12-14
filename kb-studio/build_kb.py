@@ -285,7 +285,6 @@ def render_shell(title: str, description: str, canonical: str, body_html: str) -
       <a class="brand" href="/" aria-label="ESMORANG 首页">
         <img class="brand-logo" src="/assets/logo.svg" alt="" width="30" height="30" />
         <span class="brand-mark">ESMORANG</span>
-        <span class="brand-meta">机器人工程 · AI 工作流 · 个人工坊</span>
       </a>
       <nav class="site-nav" aria-label="主导航">
         <a href="/">首页</a>
