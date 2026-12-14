@@ -84,6 +84,7 @@ test("社交账号模块已彻底移除且全站导航顺序统一为 首页/知
   for (const rel of pages) {
     const html = readUtf8(rel);
     assert.equal(html.includes("/social/"), false, `${rel} 不应再包含 /social/ 链接`);
+    assert.equal(html.includes("interactive-greeting-card-skill"), false, `${rel} 页脚不应再包含 interactive-greeting-card-skill 版权说明`);
     const navMatch = html.match(/<nav class="site-nav"[\s\S]*?<\/nav>/);
     assert.ok(navMatch, `${rel} 缺少主导航`);
     const nav = navMatch[0];
