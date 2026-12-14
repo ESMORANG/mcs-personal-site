@@ -16,13 +16,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261214c" />
+  <link rel="stylesheet" href="/styles.css?v=20261214d" />
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="/" aria-label="ESMORANG 首页">
-        <img class="brand-logo" src="/assets/logo.svg" alt="" width="26" height="26" />
+        <img class="brand-logo" src="/assets/logo.svg" alt="" width="32" height="32" />
         <span class="brand-mark">ESMORANG</span>
       </a>
       <nav class="site-nav" aria-label="主导航">
@@ -54,63 +54,200 @@
       </div>
     </section>
 
-    <!-- 01. 置顶醒目位：AI 工具充值个人店铺 -->
+    <!-- 01. 置顶醒目位：AI 工具充值个人店铺（仿店铺叠层卡 UI · 贴合全站浅色主题） -->
     <section id="ai-recharge-shop" class="section ai-shop-section" aria-labelledby="ai-shop-heading">
       <div class="container">
-        <article class="ai-shop-spotlight">
-          <div class="ai-shop-copy">
-            <div class="ai-shop-badges">
-              <span class="ai-shop-badge">置顶推荐 · AI 工具充值</span>
-              <span class="ai-shop-domain">linlinai.com/r/E08B8B</span>
-            </div>
+        <div class="section-head ai-shop-head">
+          <div>
+            <p class="section-kicker">01 · ESMORANG 的 AI 工坊</p>
             <h2 id="ai-shop-heading">AI 工具充值个人店铺</h2>
-            <p class="ai-shop-desc">
-              提供常用主流 AI 工具的会员订阅与充值服务，点击直达专属店铺页自助挑选套餐、付款与查单；具体在售品类、实时价格与质保说明均以店铺页面实时展示为准。
+            <p class="section-desc">
+              提供 ChatGPT、Gemini 会员订阅与 Codex 点数充值，点击卡片直达对应商品页自助下单与查单；实时价格与在售规则以店铺页为准。
             </p>
-            <dl class="ai-shop-specs">
-              <div>
-                <dt>主流 AI 工具</dt>
-                <dd>覆盖 ChatGPT、Claude、Gemini、Cursor 等常见订阅与充值</dd>
-              </div>
-              <div>
-                <dt>自助下单查单</dt>
-                <dd>按页自助选品下单，支持订单进度查询与原单售后反馈</dd>
-              </div>
-              <div>
-                <dt>外站直达稳定</dt>
-                <dd>新标签打开专属店铺页，登录与支付环境独立不中断</dd>
-              </div>
-            </dl>
           </div>
+          <div class="ai-shop-head-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              id="btn-copy-ai-shop"
+              data-copy-text="https://linlinai.com/r/E08B8B"
+              data-copy-msg="已复制 AI 工具充值店铺链接"
+            >
+              复制店铺链接
+            </button>
+            <a
+              class="btn btn-primary"
+              href="https://linlinai.com/r/E08B8B"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              进入完整店铺 ↗
+            </a>
+          </div>
+        </div>
 
-          <div class="ai-shop-action-panel">
-            <div class="ai-shop-status">
-              <span class="ai-shop-dot" aria-hidden="true"></span>
-              <span>专属店铺入口已开放</span>
+        <!-- 主力商品：2 列扇形叠层套餐卡（悬停展开 2×2） -->
+        <div class="ai-store-featured-grid">
+          <article class="ai-product-card">
+            <div class="ai-product-head">
+              <div>
+                <h3>ChatGPT</h3>
+                <p class="ai-product-sub">自有账号充值 · Plus / Pro</p>
+              </div>
+              <span class="ai-product-tag">自有号直充</span>
             </div>
-            <p class="ai-shop-action-hint">点击下方按钮直接前往充值店铺，或复制链接在微信 / 浏览器中打开与转发。</p>
-            <div class="ai-shop-cta-stack">
+
+            <div class="ai-deck-stage" aria-label="ChatGPT 可选月付档位：Plus、Pro 5×、Pro 20×、Pro 50×">
+              <div class="ai-deck">
+                <div class="ai-tier-card tier-lavender is-slot-1">
+                  <span class="tier-brand">ChatGPT</span>
+                  <strong class="tier-name">Pro 20×</strong>
+                  <span class="tier-meta">高配月付</span>
+                </div>
+                <div class="ai-tier-card tier-sky is-slot-2">
+                  <span class="tier-brand">ChatGPT</span>
+                  <strong class="tier-name">Pro 5×</strong>
+                  <span class="tier-meta">进阶月付</span>
+                </div>
+                <div class="ai-tier-card tier-mint is-slot-3">
+                  <span class="tier-brand">ChatGPT</span>
+                  <strong class="tier-name">Plus</strong>
+                  <span class="tier-meta">经典月付</span>
+                </div>
+                <div class="ai-tier-card tier-sand is-slot-4">
+                  <span class="tier-brand">ChatGPT</span>
+                  <strong class="tier-name">Pro 50×</strong>
+                  <span class="tier-meta">旗舰月付</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="ai-product-foot">
+              <div class="ai-product-price">
+                <strong>多档月付可选</strong>
+                <span>实时报价见店铺</span>
+              </div>
               <a
-                class="btn btn-gilt ai-shop-primary-btn"
-                href="https://linlinai.com/r/E08B8B"
+                class="btn btn-primary btn-pill"
+                href="https://linlinai.com/r/E08B8B/product/chatgpt"
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label="前往店铺选择 ChatGPT 套餐"
               >
-                前往 AI 工具充值店铺 ↗
+                选择套餐 ↗
               </a>
-              <button
-                type="button"
-                class="btn btn-dark-ghost"
-                id="btn-copy-ai-shop"
-                data-copy-text="https://linlinai.com/r/E08B8B"
-                data-copy-msg="已复制 AI 工具充值店铺链接"
-              >
-                复制店铺链接
-              </button>
             </div>
-            <p class="ai-shop-footnote">将打开第三方独立店铺页面，具体服务条款以页面实时公示为准。</p>
-          </div>
-        </article>
+          </article>
+
+          <article class="ai-product-card">
+            <div class="ai-product-head">
+              <div>
+                <h3>Gemini</h3>
+                <p class="ai-product-sub">月付套餐 · Plus / Pro / Ultra 5× / Ultra 20×</p>
+              </div>
+              <span class="ai-product-tag">人工开通</span>
+            </div>
+
+            <div class="ai-deck-stage" aria-label="Gemini 可选月付档位：Plus、Pro、Ultra 5×、Ultra 20×">
+              <div class="ai-deck">
+                <div class="ai-tier-card tier-mint is-slot-1">
+                  <span class="tier-brand">Gemini</span>
+                  <strong class="tier-name">Plus</strong>
+                  <span class="tier-meta">基础月付</span>
+                </div>
+                <div class="ai-tier-card tier-sand is-slot-2">
+                  <span class="tier-brand">Gemini</span>
+                  <strong class="tier-name">Ultra 20×</strong>
+                  <span class="tier-meta">旗舰月付</span>
+                </div>
+                <div class="ai-tier-card tier-lavender is-slot-3">
+                  <span class="tier-brand">Gemini</span>
+                  <strong class="tier-name">Ultra 5×</strong>
+                  <span class="tier-meta">进阶月付</span>
+                </div>
+                <div class="ai-tier-card tier-sky is-slot-4">
+                  <span class="tier-brand">Gemini</span>
+                  <strong class="tier-name">Pro</strong>
+                  <span class="tier-meta">热门月付</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="ai-product-foot">
+              <div class="ai-product-price">
+                <strong>4 档月付可选</strong>
+                <span>实时报价见店铺</span>
+              </div>
+              <a
+                class="btn btn-primary btn-pill"
+                href="https://linlinai.com/r/E08B8B/product/gemini-monthly"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="前往店铺选择 Gemini 月付套餐"
+              >
+                选择套餐 ↗
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <!-- 次级在售商品：2 列轻量横卡 -->
+        <div class="ai-store-secondary-grid">
+          <article class="ai-mini-card">
+            <div class="ai-mini-visual ai-mini-visual-gemini" aria-hidden="true">
+              <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
+                <ellipse cx="24" cy="24" rx="19" ry="11" transform="rotate(-24 24 24)" stroke="rgba(30,77,140,0.22)" stroke-width="1.2" />
+                <path d="M24 10.5C24.8 18.2 29.8 23.2 37.5 24C29.8 24.8 24.8 29.8 24 37.5C23.2 29.8 18.2 24.8 10.5 24C18.2 23.2 23.2 18.2 24 10.5Z" fill="#1E4D8C" />
+              </svg>
+            </div>
+            <div class="ai-mini-body">
+              <div class="ai-mini-head">
+                <h3>Gemini 3 个月代开</h3>
+                <span class="ai-product-tag">自动发货</span>
+              </div>
+              <p>Gemini 4 系列 · 自有 Google 账号开通，开通须知与说明见商品页。</p>
+              <div class="ai-mini-foot">
+                <span class="ai-mini-note">3 个月体验 · 实时报价见店铺</span>
+                <a
+                  class="text-link"
+                  href="https://linlinai.com/r/E08B8B/product/gemini"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  查看商品 ↗
+                </a>
+              </div>
+            </div>
+          </article>
+
+          <article class="ai-mini-card">
+            <div class="ai-mini-visual ai-mini-visual-codex" aria-hidden="true">
+              <span class="codex-glyph">&gt;_</span>
+            </div>
+            <div class="ai-mini-body">
+              <div class="ai-mini-head">
+                <h3>Codex 点数</h3>
+                <span class="ai-product-tag">账号直充</span>
+              </div>
+              <p>账号点数充值，支持 250 点 / 500 点 / 1000 点等多档选择。</p>
+              <div class="ai-mini-foot">
+                <span class="ai-mini-note">多档点数 · 实时报价见店铺</span>
+                <a
+                  class="text-link"
+                  href="https://linlinai.com/r/E08B8B/product/codex-credits"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  选择套餐 ↗
+                </a>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <p class="ai-store-note">
+          付款、交付与售后均可在店铺「我的订单」中自助继续 · 店铺专属地址：<code>linlinai.com/r/E08B8B</code>（实时价格与规则以店铺页面公示为准）。
+        </p>
       </div>
     </section>
 
