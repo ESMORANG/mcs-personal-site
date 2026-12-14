@@ -4,7 +4,16 @@
     copyText: async () => {},
   };
 
-  const TREE_API_BASE = (window.ESMORANG_TREE_API_BASE || "https://tree-api.esmorang.dev").replace(/\/+$/, "");
+  const STANDALONE_CFG = window.ESMORANG_TREE_STANDALONE || null;
+  const TREE_API_BASE = (
+    (STANDALONE_CFG && STANDALONE_CFG.apiBase) ||
+    window.ESMORANG_TREE_API_BASE ||
+    "https://tree-api.esmorang.dev"
+  ).replace(/\/+$/, "");
+  const DELIVERY_SITE_BASE = (
+    (STANDALONE_CFG && STANDALONE_CFG.deliveryBase) ||
+    "https://tree.esmorang.dev"
+  ).replace(/\/+$/, "");
   const STORAGE_LOCAL_TREES = "esmorang_blessing_trees_v1";
   const STORAGE_SAVED_PASSCODES = "esmorang_blessing_passcodes_v1";
   const STORAGE_RECENT_TREES = "esmorang_blessing_recent_v1";
@@ -368,6 +377,7 @@
           code: tree.code,
           ownerName: tree.ownerName,
           ownerAvatar: tree.ownerAvatar,
+          ownerAvatarDataUrl: tree.ownerAvatarDataUrl || "",
           title: tree.title,
           theme: tree.theme,
           unlockAt: tree.unlockAt,
@@ -416,6 +426,7 @@
         code,
         ownerName: payload.ownerName,
         ownerAvatar: payload.ownerAvatar || payload.ownerName.slice(0, 1).toUpperCase(),
+        ownerAvatarDataUrl: payload.ownerAvatarDataUrl || "",
         title: payload.title || "来给我的圣诞树挂个祝福吧",
         theme: payload.theme || "twilight-lake",
         unlockAt: payload.unlockAt,
@@ -521,6 +532,9 @@
       if (typeof patch.unlockAt === "string" && patch.unlockAt) tree.unlockAt = patch.unlockAt;
       if (typeof patch.accepting === "boolean") tree.accepting = patch.accepting;
       if (typeof patch.allowAnonymous === "boolean") tree.allowAnonymous = patch.allowAnonymous;
+      if (Object.prototype.hasOwnProperty.call(patch, "ownerAvatarDataUrl")) {
+        tree.ownerAvatarDataUrl = patch.ownerAvatarDataUrl || "";
+      }
       saveLocalDb(db);
       return { ok: true };
     },
@@ -580,12 +594,18 @@
 
   const elCreateForm = document.getElementById("create-tree-form");
   const btnSubmitCreate = document.getElementById("btn-submit-create");
+  const elCreateAvatarFile = document.getElementById("create-avatar-file");
+  const elCreateAvatarPreview = document.getElementById("create-avatar-preview");
+  const elCreateAvatarHint = document.getElementById("create-avatar-hint");
+  const btnClearCreateAvatar = document.getElementById("btn-clear-create-avatar");
   const elCreateUnlockPreset = document.getElementById("create-unlock-preset");
   const elCreateCustomWrap = document.getElementById("create-custom-time-wrap");
   const elCreateCustomInput = document.getElementById("create-unlock-custom");
   const elCreateResultBox = document.getElementById("create-result-box");
   const elCreatedCode = document.getElementById("created-code");
   const elCreatedPasscode = document.getElementById("created-passcode");
+  const elCreatedUrlInput = document.getElementById("created-url-input");
+  const btnOpenCreatedStandalone = document.getElementById("btn-open-created-standalone");
 
   const elPosterCanvas = document.getElementById("poster-canvas");
   const elManageAuthPanel = document.getElementById("manage-auth-panel");
@@ -593,9 +613,12 @@
   const elManageAuthForm = document.getElementById("manage-auth-form");
   const elManagePasscodeInput = document.getElementById("manage-passcode-input");
   const elManageSettingsForm = document.getElementById("manage-settings-form");
+  const elManageAvatarFile = document.getElementById("manage-avatar-file");
+  const elManageAvatarPreview = document.getElementById("manage-avatar-preview");
+  const btnClearManageAvatar = document.getElementById("btn-clear-manage-avatar");
 
   // State
-  let currentCode = "ESMO26";
+  let currentCode = (STANDALONE_CFG && STANDALONE_CFG.code) || "ESMO26";
   let currentTree = null;
   let currentUnlocked = false;
   let currentIsOwner = false;
@@ -608,7 +631,69 @@
   let verifiedInviteToken = "";
   let verifiedInviteReusable = false;
   let recoveredTreeInfo = null;
+  let createAvatarDataUrl = "";
+  let manageAvatarDataUrl = null; // null = untouched, "" = cleared, "data:..." = new avatar
   let countdownTimer = null;
+
+  const MAX_AVATAR_FILE_BYTES = 10 * 1024 * 1024;
+
+  function compressAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !/^image\/(jpeg|png|webp)$/.test(file.type)) {
+        reject(new Error("仅支持 JPG、PNG 或 WebP 图片"));
+        return;
+      }
+      if (file.size > MAX_AVATAR_FILE_BYTES) {
+        reject(new Error("头像图片需在 10MB 以内"));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("图片读取失败，请重试"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("无法解析该图片，请换一张 JPG/PNG"));
+        img.onload = () => {
+          const size = 160;
+          const side = Math.min(img.width, img.height);
+          const sx = Math.floor((img.width - side) / 2);
+          const sy = Math.floor((img.height - side) / 2);
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, size, size);
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          resolve(canvas.toDataURL("image/jpeg", 0.84));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderAvatarInto(el, dataUrl, fallbackText) {
+    if (!el) return;
+    if (dataUrl && /^data:image\/(jpeg|png|webp);base64,/.test(dataUrl)) {
+      el.innerHTML = `<img class="owner-avatar-img" src="${escapeHtml(dataUrl)}" alt="头像" />`;
+    } else {
+      const ch = Array.from(String(fallbackText || "🎄").trim())[0] || "🎄";
+      el.textContent = ch;
+    }
+  }
+
+  function loadImageAsync(src) {
+    return new Promise((resolve) => {
+      if (!src) {
+        resolve(null);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
 
   function openModal(id) {
     const el = document.getElementById(id);
@@ -621,6 +706,9 @@
   }
 
   function getShareUrl(code) {
+    if (STANDALONE_CFG || backendMode === "remote") {
+      return `${DELIVERY_SITE_BASE}/${encodeURIComponent(code)}`;
+    }
     const origin = window.location.origin && window.location.origin !== "null"
       ? window.location.origin
       : "https://esmorang.dev";
@@ -628,6 +716,7 @@
   }
 
   function updateUrlParam(code) {
+    if (STANDALONE_CFG) return;
     try {
       const u = new URL(window.location.href);
       u.searchParams.set("tree", code);
@@ -711,7 +800,10 @@
   function renderTreeStage() {
     if (!currentTree) return;
     if (elStageCard) elStageCard.dataset.theme = currentTree.theme || "twilight-lake";
-    if (elOwnerAvatar) elOwnerAvatar.textContent = currentTree.ownerAvatar || currentTree.ownerName.slice(0, 1);
+    if (document.body.classList.contains("standalone-tree-body")) {
+      document.body.dataset.theme = currentTree.theme || "twilight-lake";
+    }
+    renderAvatarInto(elOwnerAvatar, currentTree.ownerAvatarDataUrl, currentTree.ownerAvatar || currentTree.ownerName);
     if (elOwnerName) elOwnerName.textContent = currentTree.ownerName;
     if (elStageTitle) elStageTitle.innerHTML = formatTitleMarkup(currentTree.title);
     if (elShareHeading) elShareHeading.textContent = `给 ${currentTree.ownerName} 挂个祝福`;
@@ -906,8 +998,11 @@
     ctx.closePath();
   }
 
-  function renderSharePoster() {
+  async function renderSharePoster() {
     if (!elPosterCanvas || !currentTree) return;
+    const avatarImg = currentTree.ownerAvatarDataUrl
+      ? await loadImageAsync(currentTree.ownerAvatarDataUrl)
+      : null;
     const ctx = elPosterCanvas.getContext("2d");
     const W = 1080;
     const H = 1920;
@@ -1008,14 +1103,32 @@
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Avatar circle
+    // Avatar circle (supports uploaded photo with circular clip or single-char fallback)
+    const avX = (W - pillW) / 2 + 40;
+    const avY = 155;
+    const avR = 26;
+    ctx.save();
     ctx.beginPath();
-    ctx.arc((W - pillW) / 2 + 40, 155, 25, 0, Math.PI * 2);
-    ctx.fillStyle = "#F7E09E";
-    ctx.fill();
-    ctx.fillStyle = "#2A2216";
-    ctx.font = "700 30px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText(currentTree.ownerAvatar || ownerName.slice(0, 1), (W - pillW) / 2 + 40, 157);
+    ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+    ctx.closePath();
+    if (avatarImg) {
+      ctx.clip();
+      ctx.drawImage(avatarImg, avX - avR, avY - avR, avR * 2, avR * 2);
+    } else {
+      ctx.fillStyle = "#F7E09E";
+      ctx.fill();
+      ctx.fillStyle = "#2A2216";
+      ctx.font = "700 30px 'Plus Jakarta Sans', sans-serif";
+      const avChar = Array.from(String(currentTree.ownerAvatar || ownerName))[0] || "🎄";
+      ctx.fillText(avChar, avX, avY + 2);
+    }
+    ctx.restore();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "600 36px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
     ctx.fillText(ownerName, W / 2 + 18, 156);
@@ -1177,7 +1290,8 @@
     ctx.fillText("留言先保密，到点才能拆开", cardX + 296, cardY + 170);
     ctx.fillStyle = "#9A7230";
     ctx.font = "600 28px 'JetBrains Mono', monospace";
-    ctx.fillText(`树号：${currentTree.code}  ·  esmorang.dev`, cardX + 296, cardY + 230);
+    const hostLabel = backendMode === "remote" || STANDALONE_CFG ? "tree.esmorang.dev" : "esmorang.dev";
+    ctx.fillText(`树号：${currentTree.code}  ·  ${hostLabel}`, cardX + 296, cardY + 230);
 
     // Cute envelope mascot perched on top-right of card
     ctx.save();
@@ -1236,6 +1350,14 @@
       if (unlockInput) unlockInput.value = toDatetimeLocalValue(currentTree.unlockAt);
       if (accInput) accInput.checked = Boolean(currentTree.accepting);
       if (anonInput) anonInput.checked = Boolean(currentTree.allowAnonymous);
+      manageAvatarDataUrl = null;
+      if (elManageAvatarFile) elManageAvatarFile.value = "";
+      renderAvatarInto(
+        elManageAvatarPreview,
+        currentTree.ownerAvatarDataUrl,
+        currentTree.ownerAvatar || currentTree.ownerName
+      );
+      if (btnClearManageAvatar) btnClearManageAvatar.hidden = !currentTree.ownerAvatarDataUrl;
     }
   }
 
@@ -1462,6 +1584,58 @@
     });
   }
 
+  if (elCreateAvatarFile) {
+    elCreateAvatarFile.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        createAvatarDataUrl = await compressAvatarFile(file);
+        renderAvatarInto(elCreateAvatarPreview, createAvatarDataUrl, "🎄");
+        if (btnClearCreateAvatar) btnClearCreateAvatar.hidden = false;
+        if (elCreateAvatarHint) elCreateAvatarHint.textContent = `已加载头像：${file.name}`;
+      } catch (err) {
+        createAvatarDataUrl = "";
+        elCreateAvatarFile.value = "";
+        ui.showToast(err.message || "头像处理失败");
+      }
+    });
+  }
+
+  if (btnClearCreateAvatar) {
+    btnClearCreateAvatar.addEventListener("click", () => {
+      createAvatarDataUrl = "";
+      if (elCreateAvatarFile) elCreateAvatarFile.value = "";
+      btnClearCreateAvatar.hidden = true;
+      if (elCreateAvatarHint) elCreateAvatarHint.textContent = "不上传则使用昵称首字或上方文字标识";
+      const fallback = (document.getElementById("create-owner-avatar")?.value || document.getElementById("create-owner-name")?.value || "🎄");
+      renderAvatarInto(elCreateAvatarPreview, "", fallback);
+    });
+  }
+
+  if (elManageAvatarFile) {
+    elManageAvatarFile.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        manageAvatarDataUrl = await compressAvatarFile(file);
+        renderAvatarInto(elManageAvatarPreview, manageAvatarDataUrl, currentTree?.ownerAvatar || "🎄");
+        if (btnClearManageAvatar) btnClearManageAvatar.hidden = false;
+      } catch (err) {
+        elManageAvatarFile.value = "";
+        ui.showToast(err.message || "头像处理失败");
+      }
+    });
+  }
+
+  if (btnClearManageAvatar) {
+    btnClearManageAvatar.addEventListener("click", () => {
+      manageAvatarDataUrl = "";
+      if (elManageAvatarFile) elManageAvatarFile.value = "";
+      btnClearManageAvatar.hidden = true;
+      renderAvatarInto(elManageAvatarPreview, "", currentTree?.ownerAvatar || currentTree?.ownerName || "🎄");
+    });
+  }
+
   if (elCreateForm) {
     elCreateForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1472,7 +1646,8 @@
       }
       const ownerName = (document.getElementById("create-owner-name")?.value || "").trim();
       if (!ownerName) return;
-      const ownerAvatar = (document.getElementById("create-owner-avatar")?.value || "").trim() || ownerName.slice(0, 1).toUpperCase();
+      const rawAvatar = (document.getElementById("create-owner-avatar")?.value || "").trim();
+      const ownerAvatar = (Array.from(rawAvatar)[0] || Array.from(ownerName)[0] || "🎄").toUpperCase();
       const title = (document.getElementById("create-title")?.value || "").trim() || "来给我的圣诞树挂个祝福吧";
       const theme = document.getElementById("create-theme")?.value || "twilight-lake";
       const allowAnonymous = Boolean(document.getElementById("create-allow-anon")?.checked);
@@ -1490,7 +1665,7 @@
 
       if (btnSubmitCreate) {
         btnSubmitCreate.disabled = true;
-        btnSubmitCreate.textContent = "正在核销认证码并创建圣诞树…";
+        btnSubmitCreate.textContent = "正在核销认证码并创建专属网页…";
       }
       try {
         const res = await TREE_API_ADAPTER.createTree({
@@ -1498,6 +1673,7 @@
           verifyToken: verifiedInviteToken,
           ownerName,
           ownerAvatar,
+          ownerAvatarDataUrl: createAvatarDataUrl,
           title,
           theme,
           unlockAt,
@@ -1505,7 +1681,7 @@
         });
         if (!res.ok) {
           if (res.alreadyRedeemed && res.treeCode) {
-            showRecoveredTree(res.treeCode, res.treeUrl, "该一次性认证码已被兑换，这是对应的圣诞树链接：");
+            showRecoveredTree(res.treeCode, res.treeUrl, "该一次性认证码已被兑换，这是对应的专属圣诞树链接：");
             verifiedInviteCode = "";
             verifiedInviteToken = "";
             verifiedInviteReusable = false;
@@ -1515,9 +1691,12 @@
           return;
         }
         savePasscode(res.code, res.ownerToken);
-        lastCreatedInfo = { code: res.code, ownerToken: res.ownerToken, treeUrl: res.treeUrl || getShareUrl(res.code) };
+        const deliveredUrl = res.treeUrl || getShareUrl(res.code);
+        lastCreatedInfo = { code: res.code, ownerToken: res.ownerToken, treeUrl: deliveredUrl };
         if (elCreatedCode) elCreatedCode.textContent = res.code;
         if (elCreatedPasscode) elCreatedPasscode.textContent = res.ownerToken;
+        if (elCreatedUrlInput) elCreatedUrlInput.value = deliveredUrl;
+        if (btnOpenCreatedStandalone) btnOpenCreatedStandalone.href = deliveredUrl;
         if (elCreateResultBox) elCreateResultBox.hidden = false;
 
         if (!res.reusable) {
@@ -1529,7 +1708,7 @@
           }
         }
         updateCreateGateUI();
-        ui.showToast("你的专属圣诞祝福树已交付！");
+        ui.showToast("你的专属独立圣诞树网页已秒级交付！");
       } catch {
         ui.showToast("网络请求失败，请稍后重试");
       } finally {
@@ -1543,8 +1722,9 @@
   if (btnCopyCreated) {
     btnCopyCreated.addEventListener("click", () => {
       if (!lastCreatedInfo) return;
-      const txt = `我的圣诞祝福树\n树号：${lastCreatedInfo.code}\n树主管理口令：${lastCreatedInfo.ownerToken}\n链接：${getShareUrl(lastCreatedInfo.code)}`;
-      ui.copyText(txt, "已复制树号、管理口令与链接");
+      const url = lastCreatedInfo.treeUrl || getShareUrl(lastCreatedInfo.code);
+      const txt = `我的专属圣诞祝福树网页\n独立链接：${url}\n专属树号：${lastCreatedInfo.code}\n树主管理口令：${lastCreatedInfo.ownerToken}`;
+      ui.copyText(txt, "已复制专属网页链接、树号与管理口令");
     });
   }
 
@@ -1559,8 +1739,8 @@
 
   const btnOpenPoster = document.getElementById("btn-open-poster");
   if (btnOpenPoster) {
-    btnOpenPoster.addEventListener("click", () => {
-      renderSharePoster();
+    btnOpenPoster.addEventListener("click", async () => {
+      await renderSharePoster();
       openModal("modal-poster");
     });
   }
@@ -1627,6 +1807,7 @@
       const allowAnonymous = Boolean(document.getElementById("manage-allow-anon")?.checked);
       const patch = { title, accepting, allowAnonymous };
       if (unlockRaw) patch.unlockAt = new Date(unlockRaw).toISOString();
+      if (manageAvatarDataUrl !== null) patch.ownerAvatarDataUrl = manageAvatarDataUrl;
       const res = await TREE_API_ADAPTER.updateTree(currentCode, patch, token);
       if (!res.ok) {
         ui.showToast(res.message || "保存设置失败");
@@ -1743,10 +1924,10 @@
     }
 
     const params = new URLSearchParams(window.location.search);
-    const requested = (params.get("tree") || "").trim().toUpperCase();
+    const requested = (STANDALONE_CFG && STANDALONE_CFG.code) || (params.get("tree") || "").trim().toUpperCase();
     const initialCode = requested || "ESMO26";
     const loaded = await loadTree(initialCode);
-    if (!loaded && initialCode !== "ESMO26") {
+    if (!loaded && !STANDALONE_CFG && initialCode !== "ESMO26") {
       await loadTree("ESMO26");
     }
 

@@ -11,6 +11,8 @@
  * - Blessing messages are stripped server-side before `unlockAt` so DevTools cannot peek early.
  */
 
+import { renderNotFoundPage, renderStandaloneTreePage } from "./delivery-page.js";
+
 const VALID_THEMES = new Set(["twilight-lake", "pine-hearth", "starry-night", "crimson-eve"]);
 const VALID_ORNAMENTS = new Set([
   "envelope", "gift", "bell", "snowflake", "gingerbread", "stocking",
@@ -19,6 +21,19 @@ const VALID_ORNAMENTS = new Set([
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_ORNAMENTS_PER_TREE = 120;
 const VERIFY_TOKEN_TTL_MS = 15 * 60 * 1000;
+const MAX_AVATAR_DATA_URL_LEN = 65000;
+
+export function sanitizeAvatarDataUrl(raw) {
+  if (raw === null || raw === undefined || raw === "") return "";
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.length > MAX_AVATAR_DATA_URL_LEN) return null;
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
 
 function randomChars(length) {
   const buf = new Uint8Array(length);
@@ -375,6 +390,7 @@ export class TreeRoomDO {
         code: tree.code,
         ownerName: tree.ownerName,
         ownerAvatar: tree.ownerAvatar,
+        ownerAvatarDataUrl: tree.ownerAvatarDataUrl || "",
         title: tree.title,
         theme: tree.theme,
         unlockAt: tree.unlockAt,
@@ -402,8 +418,12 @@ export class TreeRoomDO {
       const ownerName = body.ownerName.trim().slice(0, 18);
       if (!ownerName) return jsonResponse({ ok: false, message: "昵称不能为空" }, 400);
 
-      const ownerAvatar = (typeof body.ownerAvatar === "string" ? body.ownerAvatar.trim() : "")
-        .slice(0, 4) || ownerName.slice(0, 1).toUpperCase();
+      const avatarChars = Array.from(typeof body.ownerAvatar === "string" ? body.ownerAvatar.trim() : "");
+      const ownerAvatar = (avatarChars[0] || Array.from(ownerName)[0] || "🎄").toUpperCase();
+      const ownerAvatarDataUrl = sanitizeAvatarDataUrl(body.ownerAvatarDataUrl);
+      if (ownerAvatarDataUrl === null) {
+        return jsonResponse({ ok: false, message: "头像图片格式或体积无效（仅支持 JPG/PNG/WebP 且压缩后 48KB 内）" }, 400);
+      }
       const title = (typeof body.title === "string" ? body.title.trim() : "").slice(0, 28) || "来给我的圣诞树挂个祝福吧";
       const theme = VALID_THEMES.has(body.theme) ? body.theme : "twilight-lake";
       const unlockDate = new Date(body.unlockAt || "");
@@ -418,6 +438,7 @@ export class TreeRoomDO {
         code: body.code,
         ownerName,
         ownerAvatar,
+        ownerAvatarDataUrl,
         title,
         theme,
         unlockAt: unlockDate.toISOString(),
@@ -464,6 +485,13 @@ export class TreeRoomDO {
       if (typeof patch.accepting === "boolean") tree.accepting = patch.accepting;
       if (typeof patch.allowAnonymous === "boolean") tree.allowAnonymous = patch.allowAnonymous;
       if (typeof patch.theme === "string" && VALID_THEMES.has(patch.theme)) tree.theme = patch.theme;
+      if (Object.prototype.hasOwnProperty.call(patch, "ownerAvatarDataUrl")) {
+        const cleanAvatar = sanitizeAvatarDataUrl(patch.ownerAvatarDataUrl);
+        if (cleanAvatar === null) {
+          return jsonResponse({ ok: false, message: "头像图片格式或体积无效" }, 400);
+        }
+        tree.ownerAvatarDataUrl = cleanAvatar;
+      }
 
       await this.state.storage.put("tree", tree);
       return jsonResponse(this.sanitizeTreeForClient(tree, true));
@@ -681,11 +709,11 @@ export default {
         return jsonResponse(reserveData, reserveRes.status, cors);
       }
 
-      const siteBase = String(env.PUBLIC_SITE_BASE || "https://esmorang.dev").replace(/\/+$/, "");
+      const deliveryBase = String(env.DELIVERY_SITE_BASE || "https://tree.esmorang.dev").replace(/\/+$/, "");
       let createdRes = null;
       let createdData = null;
       for (let attempt = 0; attempt < 5; attempt++) {
-        const code = randomChars(6);
+        const code = randomChars(8);
         const stub = env.TREE_ROOMS.get(env.TREE_ROOMS.idFromName(code));
         const res = await stub.fetch("https://tree.internal/internal/create", {
           method: "POST",
@@ -710,7 +738,7 @@ export default {
         return jsonResponse(createdData || { ok: false, message: "分配树号冲突，请重试" }, createdRes?.status || 503, cors);
       }
 
-      const treeUrl = `${siteBase}/workshop/christmas-tree/?tree=${encodeURIComponent(createdData.code)}`;
+      const treeUrl = `${deliveryBase}/${encodeURIComponent(createdData.code)}`;
       if (!reserveData.reusable) {
         await inviteStub.fetch("https://invite.internal/internal/commit", {
           method: "POST",
@@ -764,6 +792,35 @@ export default {
       });
       const data = await res.json();
       return jsonResponse(data, res.status, cors);
+    }
+
+    // Dedicated standalone personal tree delivery pages: https://tree.esmorang.dev/<CODE>
+    const publicBase = String(env.PUBLIC_SITE_BASE || "https://esmorang.dev").replace(/\/+$/, "");
+    const deliveryBase = String(env.DELIVERY_SITE_BASE || "https://tree.esmorang.dev").replace(/\/+$/, "");
+    if (method === "GET" && (url.pathname === "/" || url.pathname === "")) {
+      return Response.redirect(`${publicBase}/workshop/christmas-tree/`, 302);
+    }
+
+    const standaloneMatch = url.pathname.match(/^\/([A-Za-z0-9]{4,12})\/?$/);
+    if (method === "GET" && standaloneMatch) {
+      const code = standaloneMatch[1].toUpperCase();
+      const stub = env.TREE_ROOMS.get(env.TREE_ROOMS.idFromName(code));
+      const res = await stub.fetch("https://tree.internal/internal/get");
+      const data = await res.json();
+      const htmlHeaders = {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Content-Security-Policy": `default-src 'self' ${publicBase}; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob: ${publicBase}; style-src 'self' 'unsafe-inline' ${publicBase} https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline' ${publicBase}; connect-src 'self' https://tree-api.esmorang.dev ${deliveryBase};`,
+      };
+      if (!res.ok || !data.ok || !data.tree) {
+        return new Response(renderNotFoundPage(publicBase), { status: 404, headers: htmlHeaders });
+      }
+      return new Response(
+        renderStandaloneTreePage({ tree: data.tree, publicBase, deliveryBase }),
+        { status: 200, headers: htmlHeaders }
+      );
     }
 
     return jsonResponse({ ok: false, message: "Not Found" }, 404);

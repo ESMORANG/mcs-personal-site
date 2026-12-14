@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; connect-src 'self' https://tree-api.esmorang.dev;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; connect-src 'self' https://tree-api.esmorang.dev https://tree.esmorang.dev;" />
   <title>个人圣诞祝福树 · 个人工坊 · ESMORANG</title>
   <meta name="description" content="ESMORANG 个人工坊：个人圣诞祝福树留言墙。种一棵专属圣诞树，分享链接或二维码海报让好友挂祝福，留言先保密，到平安夜 20:00 一起拆开。" />
   <link rel="canonical" href="https://esmorang.dev/workshop/christmas-tree/" />
@@ -382,9 +382,22 @@
             <input id="create-owner-name" type="text" maxlength="18" required placeholder="例如：ESMORANG / zhen" />
           </label>
           <label class="field">
-            <span>头像标识（1字或Emoji）</span>
-            <input id="create-owner-avatar" type="text" maxlength="4" placeholder="例如：E 或 🎄" />
+            <span>文字头像兜底（不传图时显示 1 字或 Emoji）</span>
+            <input id="create-owner-avatar" type="text" maxlength="2" placeholder="例如：E 或 🎄" />
           </label>
+        </div>
+        <div class="field">
+          <span>上传头像图片（推荐，支持 JPG / PNG / WebP，自动裁切圆形并同步到海报）</span>
+          <div class="avatar-upload-widget">
+            <div id="create-avatar-preview" class="avatar-upload-preview">🎄</div>
+            <div class="avatar-upload-controls">
+              <input id="create-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" />
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <small id="create-avatar-hint">不上传则使用昵称首字或上方文字标识</small>
+                <button type="button" class="btn-inline-clear" id="btn-clear-create-avatar" hidden>清除图片</button>
+              </div>
+            </div>
+          </div>
         </div>
         <label class="field">
           <span>邀请标题</span>
@@ -423,11 +436,15 @@
         </div>
       </form>
       <div id="create-result-box" class="created-secret-box" hidden style="margin-top: 14px;">
-        <p style="margin: 0 0 6px;"><strong>第 3 步：你的专属圣诞祝福树已交付！请妥善保存：</strong></p>
-        <p style="margin: 0 0 8px;">树号：<code id="created-code"></code> · 管理口令：<code id="created-passcode"></code></p>
+        <p style="margin: 0 0 6px;"><strong>第 3 步：你的专属独立圣诞树网页已交付！请妥善保存：</strong></p>
+        <p style="margin: 0 0 6px;">专属树号：<code id="created-code"></code> · 树主管理口令：<code id="created-passcode"></code></p>
+        <div class="link-copy-row" style="margin-bottom: 10px;">
+          <input id="created-url-input" type="text" readonly aria-label="专属独立圣诞树链接" />
+        </div>
         <div class="modal-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-created-secret">复制交付信息与链接</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-enter-created-tree">进入我的圣诞树</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-created-secret">复制交付链接与口令</button>
+          <a class="btn btn-primary btn-sm" id="btn-open-created-standalone" href="#" target="_blank" rel="noopener noreferrer">打开专属独立网页</a>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-enter-created-tree">在工坊内查看</button>
         </div>
       </div>
     </div>
@@ -475,6 +492,16 @@
       <div id="manage-controls-panel" hidden>
         <p class="panel-desc" style="color: #1A6B41; font-weight: 600;">已验证树主身份！现在点击任意已拆开挂件可回复或删除。</p>
         <form id="manage-settings-form" class="modal-form">
+          <div class="field">
+            <span>更换树主头像图片（可选）</span>
+            <div class="avatar-upload-widget">
+              <div id="manage-avatar-preview" class="avatar-upload-preview">🎄</div>
+              <div class="avatar-upload-controls">
+                <input id="manage-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" />
+                <button type="button" class="btn-inline-clear" id="btn-clear-manage-avatar" hidden>移除头像图片</button>
+              </div>
+            </div>
+          </div>
           <label class="field">
             <span>树标题</span>
             <input id="manage-title-input" type="text" maxlength="28" required />

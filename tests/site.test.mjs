@@ -40,6 +40,7 @@ test("核心网页与静态配置文件存在且非空", () => {
     "site/cards/manifest.json",
     "kb-studio/build_kb.py",
     "worker/blessing-tree/src/index.js",
+    "worker/blessing-tree/src/delivery-page.js",
     "worker/blessing-tree/wrangler.toml",
     "worker/blessing-tree/scripts/manage-invites.mjs",
   ];
@@ -58,6 +59,7 @@ test("前端 JS、Worker 与 Python 构建脚本语法校验通过", () => {
     "site/workshop/christmas-tree/qr-lite.js",
     "site/workshop/christmas-tree/tree-wall.js",
     "worker/blessing-tree/src/index.js",
+    "worker/blessing-tree/src/delivery-page.js",
     "worker/blessing-tree/scripts/manage-invites.mjs",
   ]) {
     execFileSync(process.execPath, ["--check", path.join(ROOT, jsRel)], { stdio: "pipe" });
@@ -154,11 +156,13 @@ test("个人圣诞祝福树离线 QR 编码器生成合法矩阵与定位符", (
   assert.equal(res.modules[res.size - 8][8], 1, "QR 固定暗模块应为黑");
 });
 
-test("圣诞祝福树解锁时间按 Asia/Shanghai 展示且雪地翻页胶囊具备高对比底色", () => {
+test("圣诞祝福树解锁时间按 Asia/Shanghai 展示、雪地翻页胶囊有底色且全局 [hidden] 不被 flex 穿透", () => {
   const wallJs = readUtf8("site/workshop/christmas-tree/tree-wall.js");
   assert.ok(wallJs.includes('timeZone: "Asia/Shanghai"'), "formatUnlockLabel 应按北京时间 Asia/Shanghai 格式化");
   const wallCss = readUtf8("site/workshop/christmas-tree/tree-wall.css");
   assert.ok(/\.pager-label\s*\{[\s\S]*background:\s*rgba\(/.test(wallCss), ".pager-label 应有深色半透明底以保证在雪地上可读");
+  const siteCss = readUtf8("site/styles.css");
+  assert.ok(/\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/.test(siteCss), "styles.css 必须包含 [hidden] { display: none !important; } 防止 flex 覆盖隐藏状态");
 });
 
 test("圣诞祝福树 Cloudflare Worker 服务端定时封存与树主权限校验", async () => {
@@ -398,6 +402,25 @@ test("圣诞祝福树验证码门禁：通用码可复购、一次性码原子�
   assert.equal(reVerify.alreadyRedeemed, true);
   assert.equal(reVerify.treeCode, created1.code);
   assert.equal(reVerify.treeUrl, created1.treeUrl);
+  assert.equal(created1.code.length, 8, "新交付圣诞树短码应为 8 位随机字符");
+  assert.ok(created1.treeUrl.startsWith("https://tree.esmorang.dev/"), "交付链接应指向独立域 https://tree.esmorang.dev/");
+
+  // 5. Avatar validation rejects SVG XSS and accepts JPEG/PNG/WebP data URLs
+  const { sanitizeAvatarDataUrl } = mod;
+  assert.equal(sanitizeAvatarDataUrl("data:image/svg+xml;base64,PHN2Zz4="), null, "必须拒绝 SVG 头像防止 XSS");
+  assert.equal(sanitizeAvatarDataUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg=="), "data:image/jpeg;base64,/9j/4AAQSkZJRg==");
+
+  // 6. Standalone delivery HTML renders immersive page without main-site navbar and with noindex
+  const pageRes = await worker.fetch(new Request(`https://tree.esmorang.dev/${created1.code}`), env);
+  assert.equal(pageRes.status, 200);
+  assert.equal(pageRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+  const pageHtml = await pageRes.text();
+  assert.ok(pageHtml.includes("来给 Alice 的圣诞树挂个祝福吧"), "独立页应包含树主专属标题");
+  assert.ok(pageHtml.includes('content="noindex, nofollow"'), "独立页应包含 noindex meta");
+  assert.equal(pageHtml.includes('class="site-nav"'), false, "独立交付页不应包含主站顶部导航栏");
+
+  const nfRes = await worker.fetch(new Request("https://tree.esmorang.dev/NOPE9999"), env);
+  assert.equal(nfRes.status, 404);
 });
 
 test("公开站点目录严禁出现私密台账文件", () => {

@@ -165,8 +165,8 @@
 }
 
 .owner-avatar {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: #F6DFA0;
   color: #2A2316;
@@ -175,6 +175,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.owner-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .owner-name {
@@ -848,6 +857,154 @@
   font-family: var(--font-mono);
   font-size: 0.86rem;
   text-transform: uppercase;
+}
+
+/* Avatar Image Upload Widget */
+.avatar-upload-widget {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
+.avatar-upload-preview {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #F6DFA0;
+  color: #2A2316;
+  font-weight: 700;
+  font-size: 1.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(15, 22, 52, 0.12);
+}
+
+.avatar-upload-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.avatar-upload-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.avatar-upload-controls input[type="file"] {
+  font-size: 0.8rem;
+  max-width: 100%;
+}
+
+/* Standalone Dedicated Personal Tree Page (https://tree.esmorang.dev/<CODE>) */
+.standalone-tree-body {
+  min-height: 100vh;
+  margin: 0;
+  background: #0F1533;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 14px 28px;
+}
+
+.standalone-tree-body[data-theme="pine-hearth"] {
+  background: #0A1719;
+}
+
+.standalone-tree-body[data-theme="starry-night"] {
+  background: #070B1F;
+}
+
+.standalone-tree-body[data-theme="crimson-eve"] {
+  background: #200911;
+}
+
+.standalone-shell {
+  width: min(100%, 460px);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.standalone-stage-card {
+  width: 100%;
+  min-height: min(86vh, 760px);
+}
+
+.standalone-owner-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 8;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 22, 52, 0.56);
+  color: rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.standalone-owner-btn:hover {
+  background: rgba(15, 22, 52, 0.82);
+}
+
+.standalone-cta-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.standalone-footer-cta {
+  margin: 0;
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.standalone-footer-cta a {
+  color: rgba(255, 253, 247, 0.72);
+  text-decoration: none;
+}
+
+.standalone-footer-cta a:hover {
+  color: #FCE29F;
+  text-decoration: underline;
+}
+
+@media (max-width: 520px) {
+  .standalone-tree-body {
+    padding: 0 0 18px;
+    align-items: stretch;
+  }
+
+  .standalone-shell {
+    width: 100%;
+    max-width: none;
+  }
+
+  .standalone-stage-card {
+    border-radius: 0 0 20px 20px;
+    border-top: 0;
+    border-left: 0;
+    border-right: 0;
+    min-height: 92vh;
+  }
 }
 
 @media (max-width: 960px) {
