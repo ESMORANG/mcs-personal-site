@@ -31,6 +31,8 @@ test("核心网页与静态配置文件存在且非空", () => {
     "site/tree.html",
     "site/tree.js",
     "site/404.html",
+    "site/favicon.svg",
+    "site/assets/logo.svg",
     "site/robots.txt",
     "site/sitemap.xml",
     "site/cards/showcase.html",
@@ -657,6 +659,33 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
     ],
     { cwd: ROOT, stdio: "pipe" }
   );
+});
+
+test("首页标语、个人资料项目卡与全站新 Logo 保持一致", () => {
+  const indexHtml = readUtf8("site/index.html");
+  assert.ok(indexHtml.includes("在校工科大学生，正在做有温度的 AI 工具与互动作品～"), "首页主标题应已更新");
+  assert.ok(indexHtml.includes("（互动数字作品，AI工具充值）"), "首页导语括号内容应已更新");
+  assert.equal(indexHtml.includes("工程建模"), false, "首页个人资料简介不应再提及已删除的工程建模项目");
+
+  const profileHtml = readUtf8("site/profile/index.html");
+  assert.equal(profileHtml.includes("工程建模与数据分析项目"), false, "个人资料页应已删除工程建模与数据分析项目卡");
+  assert.equal((profileHtml.match(/<article class="project-card">/g) || []).length, 6, "个人资料页应包含 6 张项目卡");
+  assert.ok(profileHtml.includes("个人互动数字工坊"), "个人资料页应同步个人互动数字工坊项目卡");
+  assert.ok(profileHtml.includes("个人圣诞祝福树") && profileHtml.includes("3D 互动电子贺卡") && profileHtml.includes("3D 星海照片圣诞树"), "个人互动数字工坊项目卡应涵盖全部三款互动数字作品");
+
+  const faviconSvg = readUtf8("site/favicon.svg");
+  const logoSvg = readUtf8("site/assets/logo.svg");
+  assert.ok(faviconSvg.includes('id="mark-path"') && logoSvg.includes('id="mark-path"'), "favicon.svg 与 logo.svg 应使用新版手写环形徽标");
+  for (const rel of [
+    "site/index.html",
+    "site/workshop/index.html",
+    "site/workshop/christmas-tree/index.html",
+    "site/kb/index.html",
+    "site/profile/index.html",
+    "site/404.html",
+  ]) {
+    assert.ok(readUtf8(rel).includes('src="/assets/logo.svg"'), `${rel} 顶栏应展示新版网站 Logo`);
+  }
 });
 
 test("公开站点目录严禁出现私密台账文件与残留个人订单 HTML", () => {

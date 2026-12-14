@@ -6,12 +6,12 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self'; frame-src 'self' blob:; connect-src 'self';" />
   <title>个人资料 · ESMORANG</title>
-  <meta name="description" content="ESMORANG 的真实工程项目档案：双足强化学习仿真、双臂柔性装配、嵌入式运动控制、机器人战队电控、工程建模、AI 知识库工作流与 3D 互动贺卡工坊。" />
+  <meta name="description" content="ESMORANG 的真实工程项目档案：双足强化学习仿真、双臂柔性装配、嵌入式运动控制、机器人战队电控、AI 知识库工作流与个人互动数字工坊。" />
   <link rel="canonical" href="https://esmorang.dev/profile/" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://esmorang.dev/profile/" />
   <meta property="og:title" content="个人资料 · ESMORANG" />
-  <meta property="og:description" content="记录 ESMORANG 做过的 7 项机器人、嵌入式、AI 工作流与 3D 互动工程实践。" />
+  <meta property="og:description" content="记录 ESMORANG 做过的 6 项机器人、嵌入式、AI 工作流与互动数字工坊实践。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,6 +22,7 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="/" aria-label="ESMORANG 首页">
+        <img class="brand-logo" src="/assets/logo.svg" alt="" width="30" height="30" />
         <span class="brand-mark">ESMORANG</span>
         <span class="brand-meta">机器人工程 · AI 工作流 · 个人工坊</span>
       </a>
@@ -122,24 +123,6 @@
 
           <article class="project-card">
             <div class="project-head">
-              <span class="project-period">2026</span>
-              <span class="project-domain">工程建模 / 数据分析</span>
-            </div>
-            <h2>工程建模与数据分析项目</h2>
-            <dl class="project-facts">
-              <div>
-                <dt>做了什么</dt>
-                <dd>针对实际工程与系统问题进行数学抽象、数据清洗、模型建立与求解分析。</dd>
-              </div>
-              <div>
-                <dt>技术栈与当前进展</dt>
-                <dd>具体题目背景、核心算法与量化验证结果待补充。</dd>
-              </div>
-            </dl>
-          </article>
-
-          <article class="project-card">
-            <div class="project-head">
               <span class="project-period">2026 · 持续迭代</span>
               <span class="project-domain">AI 工作流 / 效率工具</span>
             </div>
@@ -159,17 +142,17 @@
           <article class="project-card">
             <div class="project-head">
               <span class="project-period">2026 · 持续迭代</span>
-              <span class="project-domain">WebGL 3D / 自动化交付</span>
+              <span class="project-domain">互动数字作品 / 全栈自动化交付</span>
             </div>
-            <h2>3D 互动贺卡工坊</h2>
+            <h2>个人互动数字工坊</h2>
             <dl class="project-facts">
               <div>
                 <dt>做了什么</dt>
-                <dd>开发面向普通用户的 3D 互动电子贺卡展厅、实时定制台与单文件自动化编译交付流水线，解决传统电子贺卡缺乏立体光影质感与多端打开依赖的问题。</dd>
+                <dd>面向节日送礼与朋友互动场景，打造并持续更新三款数字作品：「个人圣诞祝福树」定时拆箱留言墙（留言先保密、到点一起拆开、一键生成 9:16 分享海报）、「3D 互动电子贺卡」展厅与实时定制台，以及纯前端「3D 星海照片圣诞树」粒子互动实验。</dd>
               </div>
               <div>
                 <dt>技术栈与当前进展</dt>
-                <dd>基于 WebGL 渲染引擎、Python 与 fontTools 实现多款式金属烫金反光、粒子特效及 5 款开源中文字体按需 WOFF2 子集内嵌，并通过独立私密域名与 8 位随机短码目录完成单文件交付。</dd>
+                <dd>基于 WebGL / Three.js、离线 Canvas 二维码海报合成、Python + fontTools（5 款开源中文字体按需 WOFF2 子集内嵌）以及 Cloudflare Workers + SQLite Durable Objects（认证码原子核销、服务端定时封存、防爆破限流与严格 CSP），已上线 tree.esmorang.dev 与 card.esmorang.dev 8 位随机短码 noindex 独立交付链路。</dd>
               </div>
             </dl>
           </article>
