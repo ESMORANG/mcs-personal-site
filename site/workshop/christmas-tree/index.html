@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; connect-src 'self' https://tree-api.esmorang.dev https://tree.esmorang.dev;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self'; connect-src 'self' https://tree-api.esmorang.dev https://tree.esmorang.dev;" />
   <title>个人圣诞祝福树 · 个人工坊 · ESMORANG</title>
   <meta name="description" content="ESMORANG 个人工坊：个人圣诞祝福树留言墙。种一棵专属圣诞树，分享链接或二维码海报让好友挂祝福，留言先保密，到平安夜 20:00 一起拆开。" />
   <link rel="canonical" href="https://esmorang.dev/workshop/christmas-tree/" />
@@ -15,8 +15,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/workshop/christmas-tree/tree-wall.css" />
 </head>
@@ -65,55 +64,72 @@
           <!-- 雪夜湖畔山峦背景 SVG -->
           <svg class="stage-backdrop-svg" viewBox="0 0 460 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
             <defs>
-              <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#FFF9DC" stop-opacity="0.95" />
-                <stop offset="100%" stop-color="#FFF9DC" stop-opacity="0" />
+              <radialGradient id="skyHalo" cx="50%" cy="22%" r="54%">
+                <stop offset="0%" stop-color="#FFF5D6" stop-opacity="0.22" />
+                <stop offset="55%" stop-color="#C8B6FF" stop-opacity="0.08" />
+                <stop offset="100%" stop-color="#131B45" stop-opacity="0" />
               </radialGradient>
               <linearGradient id="lakeReflection" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#E7A78F" stop-opacity="0.52" />
-                <stop offset="50%" stop-color="#7B6FA4" stop-opacity="0.45" />
-                <stop offset="100%" stop-color="#222C58" stop-opacity="0.88" />
+                <stop offset="45%" stop-color="#7B6FA4" stop-opacity="0.46" />
+                <stop offset="100%" stop-color="#1C2650" stop-opacity="0.92" />
+              </linearGradient>
+              <linearGradient id="snowNear" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#F3F7FE" />
+                <stop offset="100%" stop-color="#DCE6F7" />
               </linearGradient>
             </defs>
+            <rect x="0" y="0" width="460" height="440" fill="url(#skyHalo)" />
             <!-- 星光点缀 -->
-            <circle cx="62" cy="74" r="2" fill="#FFF8DB" opacity="0.85" />
-            <circle cx="118" cy="48" r="1.5" fill="#FFF8DB" opacity="0.6" />
-            <circle cx="385" cy="96" r="2.2" fill="#FFF8DB" opacity="0.9" />
-            <circle cx="412" cy="146" r="1.4" fill="#FFF8DB" opacity="0.65" />
-            <circle cx="44" cy="196" r="1.6" fill="#FFF8DB" opacity="0.7" />
+            <circle cx="58" cy="72" r="2" fill="#FFF8DB" opacity="0.88" />
+            <circle cx="116" cy="46" r="1.4" fill="#FFF8DB" opacity="0.62" />
+            <circle cx="182" cy="84" r="1.2" fill="#FFF8DB" opacity="0.52" />
+            <circle cx="322" cy="56" r="1.5" fill="#FFF8DB" opacity="0.72" />
+            <circle cx="386" cy="94" r="2.2" fill="#FFF8DB" opacity="0.92" />
+            <circle cx="414" cy="148" r="1.4" fill="#FFF8DB" opacity="0.65" />
+            <circle cx="44" cy="194" r="1.6" fill="#FFF8DB" opacity="0.74" />
+            <circle cx="88" cy="146" r="1.1" fill="#E2EEFF" opacity="0.58" />
             <!-- 十字大星芒 -->
-            <path d="M398 128 L402 140 L414 144 L402 148 L398 160 L394 148 L382 144 L394 140 Z" fill="#FFF9E0" opacity="0.82" />
+            <path d="M398 124 L402 138 L416 142 L402 146 L398 160 L394 146 L380 142 L394 138 Z" fill="#FFF9E0" opacity="0.88" />
+            <path d="M74 114 L76 121 L83 123 L76 125 L74 132 L72 125 L65 123 L72 121 Z" fill="#FFF6D6" opacity="0.68" />
             <!-- 远空麋鹿雪橇剪影 -->
-            <g transform="translate(26 248) scale(0.75)" fill="#241C48" opacity="0.68">
+            <g transform="translate(26 244) scale(0.75)" fill="#241C48" opacity="0.65">
               <path d="M0 10 Q14 18 28 12 L34 6 L24 6 L20 0 L12 4 Z" />
               <line x1="28" y1="10" x2="82" y2="4" stroke="#241C48" stroke-width="1.2" />
               <circle cx="46" cy="7" r="3" /><circle cx="62" cy="5" r="3" /><circle cx="78" cy="3" r="3" />
             </g>
-            <!-- 远山剪影 -->
-            <path d="M0 404 L52 332 L108 380 L158 316 L220 378 L286 314 L348 372 L408 326 L460 390 L460 440 L0 440 Z" fill="#46386F" opacity="0.72" />
-            <path d="M52 332 L68 352 L54 348 L42 356 Z M158 316 L176 340 L160 335 L146 342 Z M286 314 L305 339 L288 334 L272 341 Z M408 326 L422 346 L406 342 L394 348 Z" fill="#E8E4F8" opacity="0.78" />
+            <!-- 远景柔和山脉 -->
+            <path d="M0 412 L78 346 L142 384 L214 334 L290 382 L362 338 L460 398 L460 440 L0 440 Z" fill="#5D4D88" opacity="0.46" />
+            <!-- 近景积雪山脊 -->
+            <path d="M0 406 L52 332 L108 380 L158 316 L220 378 L286 314 L348 372 L408 326 L460 390 L460 440 L0 440 Z" fill="#3F3268" opacity="0.78" />
+            <path d="M52 332 L68 352 L54 348 L42 356 Z M158 316 L176 340 L160 335 L146 342 Z M286 314 L305 339 L288 334 L272 341 Z M408 326 L422 346 L406 342 L394 348 Z" fill="#EDF0FF" opacity="0.82" />
             <!-- 远岸松林与暖灯木屋 -->
-            <rect x="0" y="424" width="460" height="22" fill="#292652" opacity="0.88" />
-            <g fill="#2A2346">
+            <path d="M0 425 L10 416 L18 425 L26 414 L34 425 L88 425 L96 415 L104 425 L112 417 L120 425 L368 425 L376 414 L384 425 L392 416 L400 425 L438 425 L446 415 L460 425 L460 446 L0 446 Z" fill="#25224B" opacity="0.92" />
+            <g fill="#231D40">
               <polygon points="18,426 36,410 54,426" /><rect x="22" y="426" width="28" height="16" />
               <polygon points="62,428 76,416 90,428" /><rect x="65" y="428" width="22" height="14" />
               <polygon points="396,426 414,410 432,426" /><rect x="400" y="426" width="28" height="16" />
             </g>
-            <g fill="#FFE196">
+            <g fill="#FFE49C">
               <rect x="31" y="431" width="10" height="7" rx="1" />
               <rect x="72" y="432" width="8" height="6" rx="1" />
               <rect x="409" y="431" width="10" height="7" rx="1" />
             </g>
-            <!-- 湖面与木屋倒影 -->
+            <!-- 湖面与星光木屋倒影 -->
             <rect x="0" y="442" width="460" height="190" fill="url(#lakeReflection)" />
-            <g fill="#FFD584" opacity="0.34">
-              <ellipse cx="36" cy="462" rx="8" ry="18" />
-              <ellipse cx="76" cy="460" rx="6" ry="14" />
-              <ellipse cx="414" cy="462" rx="8" ry="18" />
+            <g fill="#FFD584" opacity="0.38">
+              <ellipse cx="36" cy="466" rx="9" ry="20" />
+              <ellipse cx="76" cy="462" rx="6" ry="15" />
+              <ellipse cx="414" cy="466" rx="9" ry="20" />
             </g>
-            <!-- 前景雪坡 -->
-            <path d="M0 612 Q125 574 235 596 T460 584 L460 760 L0 760 Z" fill="#DFE7F6" />
-            <path d="M0 628 Q160 598 310 618 T460 610 L460 760 L0 760 Z" fill="#EEF3FC" />
+            <g stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.2" stroke-linecap="round">
+              <line x1="22" y1="494" x2="62" y2="494" />
+              <line x1="382" y1="504" x2="432" y2="504" />
+              <line x1="110" y1="530" x2="165" y2="530" />
+            </g>
+            <!-- 前景双层雪坡 -->
+            <path d="M0 606 Q125 570 235 592 T460 580 L460 760 L0 760 Z" fill="#CFDDF3" />
+            <path d="M0 626 Q160 594 310 616 T460 606 L460 760 L0 760 Z" fill="url(#snowNear)" />
           </svg>
 
           <!-- 飘雪层 -->
@@ -140,59 +156,80 @@
             <svg class="tree-illustration-svg" viewBox="0 0 420 460" aria-hidden="true">
               <defs>
                 <radialGradient id="topperGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
-                  <stop offset="55%" stop-color="#C8E6FF" stop-opacity="0.35" />
+                  <stop offset="0%" stop-color="#FFFDF0" stop-opacity="0.98" />
+                  <stop offset="45%" stop-color="#FFE6A3" stop-opacity="0.46" />
                   <stop offset="100%" stop-color="#C8E6FF" stop-opacity="0" />
                 </radialGradient>
                 <linearGradient id="treeBody" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#4A91B4" />
-                  <stop offset="55%" stop-color="#2D6A8A" />
-                  <stop offset="100%" stop-color="#1E4D68" />
+                  <stop offset="0%" stop-color="#58A4C4" />
+                  <stop offset="50%" stop-color="#2E6F8E" />
+                  <stop offset="100%" stop-color="#19445E" />
+                </linearGradient>
+                <linearGradient id="treeShade" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#0E2C42" stop-opacity="0.35" />
+                  <stop offset="50%" stop-color="#0E2C42" stop-opacity="0" />
+                  <stop offset="100%" stop-color="#0E2C42" stop-opacity="0.28" />
                 </linearGradient>
               </defs>
+              <!-- 树下雪地投影 -->
+              <ellipse cx="210" cy="428" rx="134" ry="18" fill="#1E355A" opacity="0.24" />
               <!-- 树顶雪花光晕 -->
-              <circle cx="210" cy="40" r="46" fill="url(#topperGlow)" />
-              <!-- 树顶雪花 -->
-              <g transform="translate(210 40)" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round">
-                <line x1="0" y1="-22" x2="0" y2="22" />
-                <line x1="-19" y1="-11" x2="19" y2="11" />
-                <line x1="-19" y1="11" x2="19" y2="-11" />
-                <circle cx="0" cy="0" r="6" fill="#E8F6FF" stroke="#FFFFFF" stroke-width="2" />
+              <circle cx="210" cy="40" r="52" fill="url(#topperGlow)" />
+              <!-- 树顶结晶星芒 -->
+              <g transform="translate(210 40)" stroke="#FFFDF5" stroke-width="3" stroke-linecap="round">
+                <line x1="0" y1="-24" x2="0" y2="24" />
+                <line x1="-20" y1="-12" x2="20" y2="12" />
+                <line x1="-20" y1="12" x2="20" y2="-12" />
+                <circle cx="0" cy="0" r="6.5" fill="#FFF7D6" stroke="#FFFFFF" stroke-width="2" />
               </g>
               <!-- 树干 -->
-              <rect x="192" y="388" width="36" height="44" rx="4" fill="#6F4C38" />
-              <!-- 五层积雪圣诞树 -->
-              <path d="M210 56 L264 134 Q210 148 156 134 Z" fill="url(#treeBody)" />
-              <path d="M210 108 L292 204 Q210 220 128 204 Z" fill="url(#treeBody)" />
-              <path d="M210 174 L322 280 Q210 298 98 280 Z" fill="url(#treeBody)" />
-              <path d="M210 242 L354 352 Q210 372 66 352 Z" fill="url(#treeBody)" />
-              <path d="M210 306 L378 402 Q210 422 42 402 Z" fill="url(#treeBody)" />
+              <rect x="192" y="388" width="36" height="44" rx="5" fill="#684532" />
+              <rect x="208" y="388" width="20" height="44" rx="4" fill="#4E3122" opacity="0.45" />
+              <!-- 五层积雪圣诞树（从底到顶叠层，带枝底阴影增强立体感） -->
+              <path d="M210 304 L382 404 Q210 426 38 404 Z" fill="url(#treeBody)" />
+              <path d="M210 304 L382 404 Q210 426 38 404 Z" fill="url(#treeShade)" />
+              <path d="M210 246 L356 356 Q210 376 64 356 Z" fill="#102C42" opacity="0.26" />
+              <path d="M210 240 L356 350 Q210 370 64 350 Z" fill="url(#treeBody)" />
+              <path d="M210 180 L324 286 Q210 304 96 286 Z" fill="#102C42" opacity="0.24" />
+              <path d="M210 174 L324 280 Q210 298 96 280 Z" fill="url(#treeBody)" />
+              <path d="M210 114 L294 210 Q210 226 126 210 Z" fill="#102C42" opacity="0.22" />
+              <path d="M210 108 L294 204 Q210 220 126 204 Z" fill="url(#treeBody)" />
+              <path d="M210 62 L266 140 Q210 154 154 140 Z" fill="#102C42" opacity="0.2" />
+              <path d="M210 56 L266 134 Q210 148 154 134 Z" fill="url(#treeBody)" />
               <!-- 枝边积雪高光 -->
-              <path d="M210 56 L252 118 Q242 122 234 114 L210 74 L186 114 Q178 122 168 118 Z" fill="#EAF4FF" opacity="0.72" />
-              <path d="M150 146 Q135 170 126 196 Q142 198 154 184 Z M270 146 Q285 170 294 196 Q278 198 266 184 Z" fill="#EAF4FF" opacity="0.65" />
-              <path d="M118 222 Q104 252 96 276 Q116 278 128 262 Z M302 222 Q316 252 324 276 Q304 278 292 262 Z" fill="#EAF4FF" opacity="0.62" />
-              <path d="M84 300 Q68 332 62 350 Q84 352 96 336 Z M336 300 Q352 332 358 350 Q336 352 324 336 Z" fill="#EAF4FF" opacity="0.58" />
-              <!-- 暖光灯串弧线 -->
-              <g fill="none" stroke="#BCE9FF" stroke-width="1.6" stroke-dasharray="2 10" stroke-linecap="round" opacity="0.88">
-                <path d="M168 128 Q210 146 254 128" />
-                <path d="M138 194 Q210 218 282 194" />
-                <path d="M108 268 Q210 296 312 268" />
-                <path d="M80 342 Q210 374 342 342" />
+              <path d="M210 56 L252 118 Q242 122 234 114 L210 74 L186 114 Q178 122 168 118 Z" fill="#F0F7FF" opacity="0.78" />
+              <path d="M150 146 Q135 170 126 196 Q142 198 154 184 Z M270 146 Q285 170 294 196 Q278 198 266 184 Z" fill="#F0F7FF" opacity="0.7" />
+              <path d="M118 222 Q104 252 96 276 Q116 278 128 262 Z M302 222 Q316 252 324 276 Q304 278 292 262 Z" fill="#F0F7FF" opacity="0.66" />
+              <path d="M84 300 Q68 332 62 350 Q84 352 96 336 Z M336 300 Q352 332 358 350 Q336 352 324 336 Z" fill="#F0F7FF" opacity="0.62" />
+              <path d="M58 370 Q44 392 38 404 Q60 408 74 392 Z M362 370 Q376 392 382 404 Q360 408 346 392 Z" fill="#F0F7FF" opacity="0.56" />
+              <!-- 暖金与冰蓝双色灯串 -->
+              <g fill="none" stroke="#BCE9FF" stroke-width="1.5" stroke-dasharray="2 10" stroke-linecap="round" opacity="0.88">
+                <path d="M166 128 Q210 148 254 128" />
+                <path d="M136 194 Q210 220 284 194" />
+                <path d="M106 268 Q210 298 314 268" />
+                <path d="M78 342 Q210 376 342 342" />
+              </g>
+              <g fill="#FFE699" opacity="0.92">
+                <circle cx="182" cy="134" r="2.6" /><circle cx="236" cy="136" r="2.6" />
+                <circle cx="158" cy="204" r="2.8" /><circle cx="210" cy="212" r="3" /><circle cx="264" cy="204" r="2.8" />
+                <circle cx="132" cy="278" r="2.8" /><circle cx="186" cy="288" r="3" /><circle cx="242" cy="288" r="2.8" /><circle cx="290" cy="278" r="2.8" />
+                <circle cx="108" cy="354" r="3" /><circle cx="166" cy="364" r="2.8" /><circle cx="256" cy="364" r="3" /><circle cx="314" cy="354" r="2.8" />
               </g>
               <!-- 树下礼盒 -->
-              <g transform="translate(122 390)">
-                <rect x="0" y="10" width="38" height="32" rx="4" fill="#D14334" />
-                <rect x="16" y="10" width="6" height="32" fill="#F9D976" />
-                <rect x="0" y="22" width="38" height="6" fill="#F9D976" />
+              <g transform="translate(116 390)">
+                <rect x="0" y="10" width="40" height="32" rx="4" fill="#D14334" />
+                <rect x="17" y="10" width="6" height="32" fill="#F9D976" />
+                <rect x="0" y="22" width="40" height="6" fill="#F9D976" />
               </g>
-              <g transform="translate(166 400)">
+              <g transform="translate(164 400)">
                 <rect x="0" y="6" width="32" height="26" rx="4" fill="#2E74B5" />
                 <rect x="13" y="6" width="6" height="26" fill="#FFFFFF" />
                 <rect x="0" y="16" width="32" height="5" fill="#FFFFFF" />
               </g>
-              <g transform="translate(242 396)">
-                <rect x="0" y="8" width="34" height="28" rx="4" fill="#E39D3B" />
-                <rect x="14" y="8" width="6" height="28" fill="#B82C25" />
+              <g transform="translate(244 395)">
+                <rect x="0" y="8" width="36" height="29" rx="4" fill="#E39D3B" />
+                <rect x="15" y="8" width="6" height="29" fill="#B82C25" />
+                <rect x="0" y="19" width="36" height="5" fill="#B82C25" />
               </g>
             </svg>
 

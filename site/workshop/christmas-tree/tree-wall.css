@@ -989,21 +989,54 @@
 
 @media (max-width: 520px) {
   .standalone-tree-body {
-    padding: 0 0 18px;
+    padding: 0 0 max(18px, env(safe-area-inset-bottom));
     align-items: stretch;
   }
 
   .standalone-shell {
     width: 100%;
     max-width: none;
+    gap: 12px;
   }
 
   .standalone-stage-card {
-    border-radius: 0 0 20px 20px;
+    border-radius: 0 0 22px 22px;
     border-top: 0;
     border-left: 0;
     border-right: 0;
-    min-height: 92vh;
+    min-height: calc(100dvh - 46px);
+  }
+
+  .standalone-stage-card .stage-header {
+    padding-top: max(46px, calc(env(safe-area-inset-top) + 34px));
+  }
+
+  .standalone-owner-btn {
+    top: max(12px, env(safe-area-inset-top));
+    right: 12px;
+  }
+
+  .stage-title {
+    font-size: 1.5rem;
+  }
+
+  .stage-share-card {
+    padding: 12px 13px;
+    gap: 10px;
+  }
+
+  .stage-share-copy strong {
+    font-size: 0.94rem;
+  }
+
+  .standalone-cta-group .btn-sm {
+    padding: 7px 10px;
+    font-size: 0.8rem;
+  }
+
+  .slot-sender-tag {
+    max-width: 66px;
+    font-size: 0.66rem;
   }
 }
 

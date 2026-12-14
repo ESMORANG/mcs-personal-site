@@ -3,21 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self';" />
   <meta name="robots" content="noindex" />
   <meta http-equiv="refresh" content="0; url=/workshop/" />
   <link rel="canonical" href="https://esmorang.dev/workshop/" />
   <title>正在跳转到个人工坊 · ESMORANG</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css" />
-  <script>
-    (function () {
-      var target = "/workshop/" + (window.location.search || "") + (window.location.hash || "");
-      window.location.replace(target);
-    })();
-  </script>
+  <script src="/app.js"></script>
 </head>
 <body>
-  <main class="container" style="padding: 80px 0;">
+  <main class="container shop-redirect-main">
     <h1>个人小店已升级更名为「个人工坊」</h1>
     <p>正在自动跳转到新地址，如果未自动跳转，请点击下方按钮：</p>
     <p><a class="btn btn-primary" href="/workshop/">前往个人工坊</a></p>

@@ -1,6 +1,11 @@
 (() => {
-  // 1. Legacy single-page anchor redirects so old shared URLs never dead-end
+  // 1. Legacy URL & single-page anchor redirects so old shared URLs never dead-end
   const path = window.location.pathname;
+  if (path === "/shop" || path === "/shop/" || path === "/shop/index.html") {
+    const target = "/workshop/" + (window.location.search || "") + (window.location.hash || "");
+    window.location.replace(target);
+    return;
+  }
   if (path === "/" || path === "/index.html") {
     const hash = (window.location.hash || "").toLowerCase();
     const redirectMap = {

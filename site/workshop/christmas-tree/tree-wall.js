@@ -4,7 +4,21 @@
     copyText: async () => {},
   };
 
-  const STANDALONE_CFG = window.ESMORANG_TREE_STANDALONE || null;
+  function readStandaloneConfig() {
+    if (window.ESMORANG_TREE_STANDALONE && typeof window.ESMORANG_TREE_STANDALONE === "object") {
+      return window.ESMORANG_TREE_STANDALONE;
+    }
+    const el = document.getElementById("tree-standalone-config");
+    if (!el || !el.textContent) return null;
+    try {
+      const parsed = JSON.parse(el.textContent);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  const STANDALONE_CFG = readStandaloneConfig();
   const TREE_API_BASE = (
     (STANDALONE_CFG && STANDALONE_CFG.apiBase) ||
     window.ESMORANG_TREE_API_BASE ||
@@ -18,21 +32,23 @@
   const STORAGE_SAVED_PASSCODES = "esmorang_blessing_passcodes_v1";
   const STORAGE_RECENT_TREES = "esmorang_blessing_recent_v1";
   const SLOTS_PER_PAGE = 12;
+  const VALID_TREE_CODE_RE = /^[A-Z0-9]{4,12}$/;
+  const SAFE_AVATAR_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
-  // 12 ornament coordinates (percentage inside .tree-canvas-wrap)
+  // 12 ornament coordinates (percentage inside .tree-canvas-wrap): balanced 1-2-3-3-3 layout
   const SLOT_COORDS = [
-    { x: 50, y: 24 },
-    { x: 41, y: 36 },
-    { x: 59, y: 37 },
-    { x: 34, y: 50 },
-    { x: 50, y: 49 },
-    { x: 66, y: 51 },
-    { x: 28, y: 65 },
-    { x: 43, y: 64 },
-    { x: 58, y: 65 },
-    { x: 72, y: 66 },
-    { x: 35, y: 80 },
-    { x: 65, y: 80 },
+    { x: 50, y: 25 },
+    { x: 40, y: 38 },
+    { x: 60, y: 38 },
+    { x: 32, y: 52 },
+    { x: 50, y: 51 },
+    { x: 68, y: 52 },
+    { x: 25, y: 66 },
+    { x: 50, y: 67 },
+    { x: 75, y: 66 },
+    { x: 24, y: 80 },
+    { x: 50, y: 81 },
+    { x: 76, y: 80 },
   ];
 
   const ORNAMENTS = [
@@ -189,15 +205,24 @@
   // Passcode storage per tree code (saved locally for the creator)
   function getSavedPasscodes() {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_SAVED_PASSCODES) || "{}") || {};
+      const raw = JSON.parse(localStorage.getItem(STORAGE_SAVED_PASSCODES) || "{}");
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+      const clean = {};
+      Object.entries(raw).forEach(([k, v]) => {
+        if (VALID_TREE_CODE_RE.test(k) && typeof v === "string" && v.length <= 64) {
+          clean[k] = v;
+        }
+      });
+      return clean;
     } catch {
       return {};
     }
   }
 
   function savePasscode(code, passcode) {
+    if (!VALID_TREE_CODE_RE.test(String(code || ""))) return;
     const map = getSavedPasscodes();
-    if (passcode) map[code] = passcode;
+    if (passcode) map[code] = String(passcode).slice(0, 64);
     else delete map[code];
     try {
       localStorage.setItem(STORAGE_SAVED_PASSCODES, JSON.stringify(map));
@@ -207,7 +232,15 @@
   function getRecentTrees() {
     try {
       const list = JSON.parse(localStorage.getItem(STORAGE_RECENT_TREES) || "[]");
-      return Array.isArray(list) ? list : [];
+      if (!Array.isArray(list)) return [];
+      return list.filter(
+        (t) =>
+          t &&
+          typeof t === "object" &&
+          typeof t.code === "string" &&
+          VALID_TREE_CODE_RE.test(t.code) &&
+          typeof t.ownerName === "string"
+      );
     } catch {
       return [];
     }
@@ -636,6 +669,28 @@
   let countdownTimer = null;
 
   const MAX_AVATAR_FILE_BYTES = 10 * 1024 * 1024;
+  const MAX_AVATAR_DATA_URL_LEN = 65000;
+
+  function isSafeAvatarDataUrl(val) {
+    return typeof val === "string" && val.length <= MAX_AVATAR_DATA_URL_LEN && SAFE_AVATAR_DATA_URL_RE.test(val);
+  }
+
+  function isSafeTreeUrl(raw) {
+    if (typeof raw !== "string" || !raw.trim()) return false;
+    try {
+      const u = new URL(raw, window.location.origin);
+      const allowedHosts = new Set(["tree.esmorang.dev", "esmorang.dev", "www.esmorang.dev"]);
+      if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
+        allowedHosts.add(window.location.hostname);
+      }
+      if (u.protocol !== "https:" && !(u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1"))) {
+        return false;
+      }
+      return allowedHosts.has(u.hostname);
+    } catch {
+      return false;
+    }
+  }
 
   function compressAvatarFile(file) {
     return new Promise((resolve, reject) => {
@@ -653,6 +708,10 @@
         const img = new Image();
         img.onerror = () => reject(new Error("无法解析该图片，请换一张 JPG/PNG"));
         img.onload = () => {
+          if (!img.naturalWidth || !img.naturalHeight || img.naturalWidth > 12000 || img.naturalHeight > 12000) {
+            reject(new Error("图片尺寸异常，请更换常规尺寸照片"));
+            return;
+          }
           const size = 160;
           const side = Math.min(img.width, img.height);
           const sx = Math.floor((img.width - side) / 2);
@@ -664,7 +723,12 @@
           ctx.fillStyle = "#FFFFFF";
           ctx.fillRect(0, 0, size, size);
           ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-          resolve(canvas.toDataURL("image/jpeg", 0.84));
+          const out = canvas.toDataURL("image/jpeg", 0.84);
+          if (!isSafeAvatarDataUrl(out)) {
+            reject(new Error("头像压缩后超出限制，请换一张照片"));
+            return;
+          }
+          resolve(out);
         };
         img.src = reader.result;
       };
@@ -674,8 +738,13 @@
 
   function renderAvatarInto(el, dataUrl, fallbackText) {
     if (!el) return;
-    if (dataUrl && /^data:image\/(jpeg|png|webp);base64,/.test(dataUrl)) {
-      el.innerHTML = `<img class="owner-avatar-img" src="${escapeHtml(dataUrl)}" alt="头像" />`;
+    el.textContent = "";
+    if (isSafeAvatarDataUrl(dataUrl)) {
+      const img = document.createElement("img");
+      img.className = "owner-avatar-img";
+      img.src = dataUrl;
+      img.alt = "头像";
+      el.appendChild(img);
     } else {
       const ch = Array.from(String(fallbackText || "🎄").trim())[0] || "🎄";
       el.textContent = ch;
@@ -773,7 +842,7 @@
 
     if (unlockedNow !== currentUnlocked && backendMode === "local") {
       // Automatically reload local tree once countdown reaches 0
-      loadTree(currentCode);
+      loadTree(currentCode, { preservePage: true });
       return;
     }
 
@@ -820,6 +889,7 @@
     const totalPages = Math.max(1, Math.floor(Math.max(maxSlot, 0) / SLOTS_PER_PAGE) + 1);
     const showNextBlankPage = currentTree.ornaments.length >= totalPages * SLOTS_PER_PAGE;
     const pageCount = showNextBlankPage ? totalPages + 1 : totalPages;
+    if (currentPage < 0) currentPage = 0;
     if (currentPage >= pageCount) currentPage = pageCount - 1;
 
     if (elPager) {
@@ -1000,7 +1070,7 @@
 
   async function renderSharePoster() {
     if (!elPosterCanvas || !currentTree) return;
-    const avatarImg = currentTree.ownerAvatarDataUrl
+    const avatarImg = isSafeAvatarDataUrl(currentTree.ownerAvatarDataUrl)
       ? await loadImageAsync(currentTree.ownerAvatarDataUrl)
       : null;
     const ctx = elPosterCanvas.getContext("2d");
@@ -1012,16 +1082,16 @@
     const themeStops = {
       "twilight-lake": [
         [0, "#131B45"], [0.25, "#2A2463"], [0.46, "#6D3D7B"],
-        [0.6, "#CF7082"], [0.69, "#E8A28E"], [0.8, "#6E6BA3"], [1, "#2A3264"],
+        [0.6, "#CF7082"], [0.69, "#E8A28E"], [0.8, "#6E6BA3"], [1, "#222B59"],
       ],
       "pine-hearth": [
-        [0, "#0D1E20"], [0.35, "#153437"], [0.65, "#24514A"], [1, "#182A27"],
+        [0, "#0D1E20"], [0.35, "#153437"], [0.65, "#24514A"], [1, "#142422"],
       ],
       "starry-night": [
-        [0, "#090E26"], [0.38, "#122050"], [0.7, "#1F3573"], [1, "#0F1736"],
+        [0, "#090E26"], [0.38, "#122050"], [0.7, "#1F3573"], [1, "#0C1430"],
       ],
       "crimson-eve": [
-        [0, "#2B0D17"], [0.35, "#541827"], [0.66, "#802633"], [1, "#290C15"],
+        [0, "#2B0D17"], [0.35, "#541827"], [0.66, "#802633"], [1, "#230912"],
       ],
     };
     const stops = themeStops[currentTree.theme] || themeStops["twilight-lake"];
@@ -1030,30 +1100,62 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // 2. Stars & Sparkles
-    ctx.fillStyle = "rgba(255, 249, 224, 0.85)";
+    // Soft upper twilight glow halo
+    const skyHalo = ctx.createRadialGradient(W / 2, 340, 20, W / 2, 340, 580);
+    skyHalo.addColorStop(0, "rgba(255, 244, 212, 0.22)");
+    skyHalo.addColorStop(0.55, "rgba(198, 184, 255, 0.08)");
+    skyHalo.addColorStop(1, "rgba(19, 27, 69, 0)");
+    ctx.fillStyle = skyHalo;
+    ctx.fillRect(0, 0, W, 1080);
+
+    // 2. Stars, Sparkles & Ambient Falling Snow
+    ctx.fillStyle = "rgba(255, 249, 224, 0.88)";
     const starPts = [
       [140, 180, 4], [260, 120, 3], [880, 210, 5], [950, 340, 3],
       [110, 460, 3.5], [760, 140, 3], [910, 490, 4], [190, 320, 2.5],
+      [420, 110, 2.5], [640, 170, 3], [980, 165, 2.5], [84, 285, 3],
     ];
     starPts.forEach(([sx, sy, sr]) => {
       ctx.beginPath();
       ctx.arc(sx, sy, sr, 0, Math.PI * 2);
       ctx.fill();
     });
-    // 4-point big sparkle
-    ctx.save();
-    ctx.translate(925, 315);
-    ctx.fillStyle = "rgba(255, 250, 225, 0.9)";
-    ctx.beginPath();
-    ctx.moveTo(0, -34); ctx.lineTo(8, -8); ctx.lineTo(34, 0); ctx.lineTo(8, 8);
-    ctx.lineTo(0, 34); ctx.lineTo(-8, 8); ctx.lineTo(-34, 0); ctx.lineTo(-8, -8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    // 4-point big sparkles
+    const drawSparkle = (px, py, size, alpha) => {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = `rgba(255, 250, 225, ${alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(0, -size); ctx.lineTo(size * 0.24, -size * 0.24); ctx.lineTo(size, 0); ctx.lineTo(size * 0.24, size * 0.24);
+      ctx.lineTo(0, size); ctx.lineTo(-size * 0.24, size * 0.24); ctx.lineTo(-size, 0); ctx.lineTo(-size * 0.24, -size * 0.24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    drawSparkle(925, 315, 34, 0.92);
+    drawSparkle(165, 278, 18, 0.72);
 
-    // 3. Distant Mountains & Lake Horizon
-    ctx.fillStyle = "rgba(67, 53, 112, 0.72)";
+    // Subtle snow depth particles
+    for (let i = 0; i < 36; i++) {
+      const fx = (i * 173 + 60) % W;
+      const fy = (i * 227 + 90) % 1460;
+      const fr = 2.5 + (i % 4) * 1.4;
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.25 + (i % 5) * 0.1).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Two-Layer Mountains, Pines & Lake Reflections
+    ctx.fillStyle = "rgba(96, 80, 146, 0.44)";
+    ctx.beginPath();
+    ctx.moveTo(0, 1040);
+    ctx.lineTo(185, 875); ctx.lineTo(340, 975); ctx.lineTo(505, 848);
+    ctx.lineTo(685, 972); ctx.lineTo(855, 856); ctx.lineTo(1080, 995);
+    ctx.lineTo(1080, 1120); ctx.lineTo(0, 1120); ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(63, 50, 104, 0.78)";
     ctx.beginPath();
     ctx.moveTo(0, 1020);
     ctx.lineTo(130, 845); ctx.lineTo(260, 960); ctx.lineTo(395, 815);
@@ -1062,31 +1164,65 @@
     ctx.lineTo(0, 1120); ctx.closePath();
     ctx.fill();
 
-    // Horizon trees + warm cabins
-    ctx.fillStyle = "#26234D";
+    // Snow caps on peaks
+    ctx.fillStyle = "rgba(237, 242, 255, 0.8)";
+    [[130, 845], [395, 815], [690, 810], [980, 835]].forEach(([px, py]) => {
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + 40, py + 48);
+      ctx.lineTo(px + 6, py + 38);
+      ctx.lineTo(px - 26, py + 52);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Horizon treeline + warm cabins
+    ctx.fillStyle = "#24214A";
     ctx.fillRect(0, 1075, W, 50);
     const cabins = [90, 185, 920];
     cabins.forEach((cx) => {
-      ctx.fillStyle = "#272145";
+      ctx.fillStyle = "#221C3E";
       ctx.beginPath();
       ctx.moveTo(cx - 38, 1082); ctx.lineTo(cx, 1044); ctx.lineTo(cx + 38, 1082);
       ctx.closePath(); ctx.fill();
       ctx.fillRect(cx - 30, 1082, 60, 34);
-      ctx.fillStyle = "#FFE196";
+      ctx.fillStyle = "#FFE49C";
       ctx.fillRect(cx - 10, 1092, 20, 16);
       // Lake reflection
-      ctx.fillStyle = "rgba(255, 215, 132, 0.35)";
+      ctx.fillStyle = "rgba(255, 218, 136, 0.36)";
       ctx.beginPath();
-      ctx.ellipse(cx, 1165, 18, 42, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, 1172, 20, 46, 0, 0, Math.PI * 2);
       ctx.fill();
     });
 
-    // Foreground snowy slope
-    ctx.fillStyle = "#E4ECFA";
+    // Water shimmer strokes
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    [[54, 1245, 146], [890, 1265, 1010], [250, 1320, 385]].forEach(([x1, y1, x2]) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y1);
+      ctx.stroke();
+    });
+
+    // Two-layer foreground snowy slope
+    ctx.fillStyle = "#CFDDF3";
     ctx.beginPath();
-    ctx.moveTo(0, 1520);
-    ctx.quadraticCurveTo(320, 1445, 560, 1485);
-    ctx.quadraticCurveTo(840, 1525, 1080, 1465);
+    ctx.moveTo(0, 1492);
+    ctx.quadraticCurveTo(300, 1418, 555, 1462);
+    ctx.quadraticCurveTo(835, 1502, 1080, 1440);
+    ctx.lineTo(1080, H); ctx.lineTo(0, H); ctx.closePath();
+    ctx.fill();
+
+    const snowGrad = ctx.createLinearGradient(0, 1460, 0, H);
+    snowGrad.addColorStop(0, "#F3F7FE");
+    snowGrad.addColorStop(1, "#DCE6F7");
+    ctx.fillStyle = snowGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, 1530);
+    ctx.quadraticCurveTo(340, 1462, 620, 1502);
+    ctx.quadraticCurveTo(870, 1538, 1080, 1482);
     ctx.lineTo(1080, H); ctx.lineTo(0, H); ctx.closePath();
     ctx.fill();
 
@@ -1094,18 +1230,19 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const ownerName = currentTree.ownerName;
-    ctx.font = "600 38px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
-    const pillW = Math.max(220, ctx.measureText(ownerName).width + 130);
-    drawRoundRect(ctx, (W - pillW) / 2, 118, pillW, 74, 37);
-    ctx.fillStyle = "rgba(18, 25, 62, 0.62)";
+    ctx.font = "600 36px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
+    const measuredOwnerW = Math.min(ctx.measureText(ownerName).width, 620);
+    const pillW = Math.max(220, measuredOwnerW + 132);
+    drawRoundRect(ctx, (W - pillW) / 2, 114, pillW, 76, 38);
+    ctx.fillStyle = "rgba(16, 22, 56, 0.64)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.26)";
     ctx.lineWidth = 2;
     ctx.stroke();
 
     // Avatar circle (supports uploaded photo with circular clip or single-char fallback)
     const avX = (W - pillW) / 2 + 40;
-    const avY = 155;
+    const avY = 152;
     const avR = 26;
     ctx.save();
     ctx.beginPath();
@@ -1123,57 +1260,82 @@
       ctx.fillText(avChar, avX, avY + 2);
     }
     ctx.restore();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.58)";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(avX, avY, avR, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "600 36px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
-    ctx.fillText(ownerName, W / 2 + 18, 156);
+    ctx.fillText(ownerName, W / 2 + 20, 153, pillW - 110);
 
-    // Big two-line title
+    // Big two-line title with soft shadow & width clamping
     const titleStr = currentTree.title || "来给我的圣诞树挂个祝福吧";
     const splitIdx = titleStr.indexOf("挂个祝福") > 0 ? titleStr.indexOf("挂个祝福") : Math.ceil(titleStr.length / 2);
     const line1 = titleStr.slice(0, splitIdx);
     const line2 = titleStr.slice(splitIdx);
+    ctx.save();
+    ctx.shadowColor = "rgba(10, 14, 40, 0.5)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 5;
     ctx.fillStyle = "#FFFDF7";
     ctx.font = "700 66px 'Noto Serif SC', Georgia, serif";
-    ctx.fillText(line1, W / 2, 275);
+    ctx.fillText(line1, W / 2, 272, 940);
     ctx.fillStyle = "#FCE29F";
-    ctx.font = "700 94px 'Noto Serif SC', Georgia, serif";
-    ctx.fillText(line2, W / 2, 375);
+    ctx.font = "700 92px 'Noto Serif SC', Georgia, serif";
+    ctx.fillText(line2, W / 2, 372, 940);
+    ctx.restore();
 
     // Lock time pill
     const lockText = `🔒  ${formatUnlockLabel(currentTree.unlockAt)}`;
     ctx.font = "500 34px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
-    const lockW = ctx.measureText(lockText).width + 92;
+    const lockW = Math.min(920, ctx.measureText(lockText).width + 92);
     drawRoundRect(ctx, (W - lockW) / 2, 444, lockW, 64, 32);
-    ctx.fillStyle = "rgba(22, 28, 66, 0.58)";
+    ctx.fillStyle = "rgba(20, 26, 62, 0.62)";
     ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.fillStyle = "#F5F2FF";
-    ctx.fillText(lockText, W / 2, 476);
+    ctx.fillText(lockText, W / 2, 476, lockW - 44);
 
-    // 5. Spruce Christmas Tree
+    // 5. Spruce Christmas Tree with ground shadow, layered foliage & warm fairy lights
     const cx = W / 2;
-    // Trunk
-    ctx.fillStyle = "#6F4C38";
-    ctx.fillRect(cx - 42, 1380, 84, 110);
+    // Soft snow shadow under tree
+    ctx.fillStyle = "rgba(28, 52, 90, 0.2)";
+    ctx.beginPath();
+    ctx.ellipse(cx, 1485, 340, 38, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // 5 Tiers
+    // Trunk
+    ctx.fillStyle = "#684532";
+    ctx.fillRect(cx - 42, 1380, 84, 110);
+    ctx.fillStyle = "rgba(48, 28, 18, 0.45)";
+    ctx.fillRect(cx, 1380, 42, 110);
+
+    // 5 Tiers (bottom to top for crisp layering + under-tier shadows)
     const tiers = [
-      [625, 795, 135],
-      [735, 955, 205],
-      [885, 1125, 280],
-      [1040, 1290, 350],
-      [1190, 1420, 415],
+      [1190, 1424, 422],
+      [1040, 1292, 354],
+      [885, 1126, 282],
+      [735, 956, 208],
+      [625, 796, 138],
     ];
-    const treeGrad = ctx.createLinearGradient(0, 625, 0, 1420);
-    treeGrad.addColorStop(0, "#4B94B8");
-    treeGrad.addColorStop(0.55, "#2D6B8B");
-    treeGrad.addColorStop(1, "#1D4C66");
-    tiers.forEach(([topY, botY, halfW]) => {
+    const treeGrad = ctx.createLinearGradient(0, 625, 0, 1424);
+    treeGrad.addColorStop(0, "#5AA5C6");
+    treeGrad.addColorStop(0.52, "#2E6F8E");
+    treeGrad.addColorStop(1, "#18435D");
+    tiers.forEach(([topY, botY, halfW], idx) => {
+      if (idx > 0) {
+        ctx.fillStyle = "rgba(14, 38, 58, 0.28)";
+        ctx.beginPath();
+        ctx.moveTo(cx, topY + 14);
+        ctx.lineTo(cx + halfW, botY + 14);
+        ctx.quadraticCurveTo(cx, botY + 60, cx - halfW, botY + 14);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.fillStyle = treeGrad;
       ctx.beginPath();
       ctx.moveTo(cx, topY);
@@ -1181,22 +1343,47 @@
       ctx.quadraticCurveTo(cx, botY + 46, cx - halfW, botY);
       ctx.closePath();
       ctx.fill();
-      // Snow edge highlight
-      ctx.strokeStyle = "rgba(235, 246, 255, 0.72)";
+      // Frosted snow edge highlight
+      ctx.strokeStyle = "rgba(240, 248, 255, 0.76)";
       ctx.lineWidth = 10;
+      ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(cx - halfW * 0.85, botY - 22);
       ctx.quadraticCurveTo(cx, botY + 26, cx + halfW * 0.85, botY - 22);
       ctx.stroke();
     });
 
-    // Snowflake topper
-    const glow = ctx.createRadialGradient(cx, 585, 8, cx, 585, 105);
-    glow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    // Warm fairy light bulbs draped across tiers
+    const bulbRows = [
+      [[cx - 95, 792], [cx, 814], [cx + 95, 792]],
+      [[cx - 150, 952], [cx - 50, 976], [cx + 50, 976], [cx + 150, 952]],
+      [[cx - 210, 1120], [cx - 80, 1148], [cx + 80, 1148], [cx + 210, 1120]],
+      [[cx - 275, 1286], [cx - 110, 1318], [cx + 110, 1318], [cx + 275, 1286]],
+    ];
+    bulbRows.forEach((row) => {
+      row.forEach(([bx, by]) => {
+        const bGlow = ctx.createRadialGradient(bx, by, 2, bx, by, 18);
+        bGlow.addColorStop(0, "rgba(255, 242, 180, 0.96)");
+        bGlow.addColorStop(1, "rgba(255, 224, 130, 0)");
+        ctx.fillStyle = bGlow;
+        ctx.beginPath();
+        ctx.arc(bx, by, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#FFF5C2";
+        ctx.beginPath();
+        ctx.arc(bx, by, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    });
+
+    // Crystalline snowflake topper with warm halo
+    const glow = ctx.createRadialGradient(cx, 585, 8, cx, 585, 118);
+    glow.addColorStop(0, "rgba(255, 253, 240, 0.98)");
+    glow.addColorStop(0.45, "rgba(255, 232, 168, 0.48)");
     glow.addColorStop(1, "rgba(200, 232, 255, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(cx, 585, 105, 0, Math.PI * 2);
+    ctx.arc(cx, 585, 118, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "#FFFFFF";
     ctx.lineWidth = 9;
@@ -1204,19 +1391,26 @@
     for (let a = 0; a < 3; a++) {
       const ang = (a * Math.PI) / 3;
       ctx.beginPath();
-      ctx.moveTo(cx - Math.sin(ang) * 52, 585 - Math.cos(ang) * 52);
-      ctx.lineTo(cx + Math.sin(ang) * 52, 585 + Math.cos(ang) * 52);
+      ctx.moveTo(cx - Math.sin(ang) * 54, 585 - Math.cos(ang) * 54);
+      ctx.lineTo(cx + Math.sin(ang) * 54, 585 + Math.cos(ang) * 54);
       ctx.stroke();
     }
+    ctx.fillStyle = "#FFF7D6";
+    ctx.beginPath();
+    ctx.arc(cx, 585, 14, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Fairy lights + Hung ornaments on page 1
+    // Hung ornaments on page 1 (or current page)
     const treeTop = 620;
     const treeH = 820;
     const treeW = 900;
     const treeLeft = (W - treeW) / 2;
+    const pageStart = currentPage * SLOTS_PER_PAGE;
     const pageOrns = new Map();
     currentTree.ornaments.forEach((o) => {
-      if (o.slot >= 0 && o.slot < SLOTS_PER_PAGE) pageOrns.set(o.slot, o);
+      if (o.slot >= pageStart && o.slot < pageStart + SLOTS_PER_PAGE) {
+        pageOrns.set(o.slot - pageStart, o);
+      }
     });
 
     SLOT_COORDS.forEach((pt, idx) => {
@@ -1225,24 +1419,57 @@
       const orn = pageOrns.get(idx);
       if (orn) {
         const meta = getOrnamentById(orn.ornamentType);
+        // Subtle glow halo behind ornament
+        const oGlow = ctx.createRadialGradient(ox, oy, 8, ox, oy, 52);
+        oGlow.addColorStop(0, "rgba(255, 245, 210, 0.38)");
+        oGlow.addColorStop(1, "rgba(255, 245, 210, 0)");
+        ctx.fillStyle = oGlow;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 52, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glossy ornament medallion
         ctx.beginPath();
         ctx.arc(ox, oy, 36, 0, Math.PI * 2);
         ctx.fillStyle = meta.color;
         ctx.fill();
         ctx.strokeStyle = "#FFF9E5";
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 4.5;
         ctx.stroke();
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "600 22px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
-        ctx.fillText(orn.senderName.slice(0, 4), ox, oy + 54);
+
+        // Specular highlight dot
+        ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+        ctx.beginPath();
+        ctx.ellipse(ox - 11, oy - 12, 10, 6, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Center star emblem
+        ctx.fillStyle = "#FFFDF7";
+        ctx.font = "700 28px sans-serif";
+        ctx.fillText("✦", ox, oy + 2);
+
+        // Sender pill for legibility
+        const label = Array.from(orn.senderName).slice(0, 5).join("");
+        ctx.font = "600 21px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
+        const tagW = Math.min(132, Math.max(76, ctx.measureText(label).width + 26));
+        drawRoundRect(ctx, ox - tagW / 2, oy + 42, tagW, 32, 16);
+        ctx.fillStyle = "rgba(16, 22, 48, 0.78)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#FFFDF7";
+        ctx.fillText(label, ox, oy + 58, tagW - 14);
       } else if (idx === 0 || idx === 3 || idx === 5) {
-        // Dashed '+' invitation ring like screenshot
+        // Dashed '+' invitation ring
         ctx.save();
         ctx.setLineDash([8, 8]);
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(ox, oy, 30, 0, Math.PI * 2);
+        ctx.arc(ox, oy, 32, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
         ctx.restore();
         ctx.fillStyle = "#FFFFFF";
@@ -1252,23 +1479,31 @@
     });
 
     // Gift boxes at base
-    ctx.fillStyle = "#D14334";
-    ctx.fillRect(310, 1410, 96, 82);
-    ctx.fillStyle = "#F9D976";
-    ctx.fillRect(350, 1410, 16, 82);
-    ctx.fillStyle = "#2E74B5";
-    ctx.fillRect(422, 1430, 82, 64);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(456, 1430, 14, 64);
+    const drawGift = (gx, gy, gw, gh, boxCol, ribCol) => {
+      drawRoundRect(ctx, gx, gy, gw, gh, 10);
+      ctx.fillStyle = boxCol;
+      ctx.fill();
+      ctx.fillStyle = ribCol;
+      ctx.fillRect(gx + gw * 0.42, gy, gw * 0.16, gh);
+      ctx.fillRect(gx, gy + gh * 0.4, gw, gh * 0.16);
+    };
+    drawGift(306, 1408, 96, 80, "#D14334", "#F9D976");
+    drawGift(418, 1428, 82, 62, "#2E74B5", "#FFFFFF");
+    drawGift(642, 1418, 88, 70, "#E39D3B", "#B82C25");
 
-    // 6. Bottom Cream Rounded Share Card (mirrors screenshot!)
+    // 6. Bottom Cream Rounded Share Card
     const cardX = 56;
     const cardY = 1560;
     const cardW = W - 112;
     const cardH = 290;
+    ctx.save();
+    ctx.shadowColor = "rgba(12, 16, 40, 0.34)";
+    ctx.shadowBlur = 34;
+    ctx.shadowOffsetY = 14;
     drawRoundRect(ctx, cardX, cardY, cardW, cardH, 42);
     ctx.fillStyle = "#FBF6E8";
     ctx.fill();
+    ctx.restore();
 
     // Real Offline QR Code on the left
     const shareUrl = getShareUrl(currentTree.code);
@@ -1280,18 +1515,19 @@
       });
     }
 
-    // Text on the right of QR
+    // Text on the right of QR (clamped to prevent overflow for long owner names)
+    const maxTextW = cardW - 340;
     ctx.textAlign = "left";
     ctx.fillStyle = "#2B2418";
-    ctx.font = "700 48px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
-    ctx.fillText(`给 ${ownerName} 挂个祝福`, cardX + 296, cardY + 104);
+    ctx.font = "700 46px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
+    ctx.fillText(`给 ${ownerName} 挂个祝福`, cardX + 296, cardY + 102, maxTextW);
     ctx.fillStyle = "#7D6E52";
-    ctx.font = "500 34px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
-    ctx.fillText("留言先保密，到点才能拆开", cardX + 296, cardY + 170);
+    ctx.font = "500 33px 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif";
+    ctx.fillText("留言先保密，到点才能拆开", cardX + 296, cardY + 168, maxTextW);
     ctx.fillStyle = "#9A7230";
-    ctx.font = "600 28px 'JetBrains Mono', monospace";
+    ctx.font = "600 27px 'JetBrains Mono', monospace";
     const hostLabel = backendMode === "remote" || STANDALONE_CFG ? "tree.esmorang.dev" : "esmorang.dev";
-    ctx.fillText(`树号：${currentTree.code}  ·  ${hostLabel}`, cardX + 296, cardY + 230);
+    ctx.fillText(`树号：${currentTree.code}  ·  ${hostLabel}`, cardX + 296, cardY + 230, maxTextW);
 
     // Cute envelope mascot perched on top-right of card
     ctx.save();
@@ -1316,7 +1552,7 @@
     ctx.restore();
   }
 
-  async function loadTree(code) {
+  async function loadTree(code, options = {}) {
     const clean = String(code || "ESMO26").trim().toUpperCase();
     const passcodes = getSavedPasscodes();
     const ownerToken = passcodes[clean] || "";
@@ -1325,11 +1561,16 @@
       ui.showToast(res.message || "加载圣诞树失败");
       return false;
     }
+    const sameTree = Boolean(currentTree && currentTree.code === res.tree.code);
     currentCode = res.tree.code;
     currentTree = res.tree;
     currentUnlocked = Boolean(res.unlocked);
     currentIsOwner = Boolean(res.isOwner);
-    currentPage = 0;
+    if (Number.isInteger(options.targetPage) && options.targetPage >= 0) {
+      currentPage = options.targetPage;
+    } else if (!options.preservePage || !sameTree) {
+      currentPage = 0;
+    }
     recordRecentTree(currentTree);
     updateUrlParam(currentCode);
     renderTreeStage();
@@ -1446,8 +1687,9 @@
       const senderName = anonymous ? "神秘圣诞老人" : ((elHangSender ? elHangSender.value : "").trim() || "热心好友");
       const privateToOwner = Boolean(elHangPrivate && elHangPrivate.checked);
 
+      const submittedSlot = pendingSlotIndex;
       const res = await TREE_API_ADAPTER.addOrnament(currentCode, {
-        slot: pendingSlotIndex,
+        slot: submittedSlot,
         ornamentType: selectedOrnamentType,
         senderName,
         anonymous,
@@ -1458,11 +1700,20 @@
         ui.showToast(res.message || "挂上祝福失败，请重试");
         return;
       }
+      const placedSlot = Number.isInteger(res.slot)
+        ? res.slot
+        : res.ornament && Number.isInteger(res.ornament.slot)
+          ? res.ornament.slot
+          : submittedSlot;
+      const targetPage = Number.isInteger(placedSlot) && placedSlot >= 0
+        ? Math.floor(placedSlot / SLOTS_PER_PAGE)
+        : currentPage;
+      pendingSlotIndex = null;
       elHangForm.reset();
       if (elHangCharCount) elHangCharCount.textContent = "0";
       if (elHangSender) elHangSender.disabled = false;
       closeModal("modal-hang");
-      await loadTree(currentCode);
+      await loadTree(currentCode, { targetPage });
       ui.showToast("祝福已封存并挂上圣诞树！");
     });
   }
@@ -1488,7 +1739,8 @@
   }
 
   function showRecoveredTree(treeCode, treeUrl, msg) {
-    recoveredTreeInfo = { code: treeCode, url: treeUrl || getShareUrl(treeCode) };
+    const safeUrl = isSafeTreeUrl(treeUrl) ? treeUrl : getShareUrl(treeCode);
+    recoveredTreeInfo = { code: treeCode, url: safeUrl };
     if (elTreeRecoveredMsg) elTreeRecoveredMsg.textContent = msg || "该一次性认证码已兑换过，已为你找回上次创建的圣诞树：";
     if (elTreeRecoveredCode) elTreeRecoveredCode.textContent = treeCode;
     if (elTreeRecoveredBox) elTreeRecoveredBox.hidden = false;
@@ -1691,7 +1943,7 @@
           return;
         }
         savePasscode(res.code, res.ownerToken);
-        const deliveredUrl = res.treeUrl || getShareUrl(res.code);
+        const deliveredUrl = isSafeTreeUrl(res.treeUrl) ? res.treeUrl : getShareUrl(res.code);
         lastCreatedInfo = { code: res.code, ownerToken: res.ownerToken, treeUrl: deliveredUrl };
         if (elCreatedCode) elCreatedCode.textContent = res.code;
         if (elCreatedPasscode) elCreatedPasscode.textContent = res.ownerToken;
@@ -1787,7 +2039,7 @@
       const pass = (elManagePasscodeInput ? elManagePasscodeInput.value : "").trim();
       if (!pass) return;
       savePasscode(currentCode, pass);
-      await loadTree(currentCode);
+      await loadTree(currentCode, { preservePage: true });
       if (currentIsOwner) {
         ui.showToast("树主身份验证成功！");
       } else {
@@ -1814,7 +2066,7 @@
         return;
       }
       closeModal("modal-manage");
-      await loadTree(currentCode);
+      await loadTree(currentCode, { preservePage: true });
       ui.showToast("圣诞树设置已更新");
     });
   }
@@ -1824,7 +2076,7 @@
     btnLogoutOwner.addEventListener("click", async () => {
       savePasscode(currentCode, "");
       closeModal("modal-manage");
-      await loadTree(currentCode);
+      await loadTree(currentCode, { preservePage: true });
       ui.showToast("已退出树主管理态");
     });
   }
@@ -1840,7 +2092,7 @@
         ui.showToast(res.message || "保存回复失败");
         return;
       }
-      await loadTree(currentCode);
+      await loadTree(currentCode, { preservePage: true });
       openViewModal(viewingOrnamentId);
       ui.showToast("树主回复已保存");
     });
@@ -1856,7 +2108,7 @@
         return;
       }
       closeModal("modal-view");
-      await loadTree(currentCode);
+      await loadTree(currentCode, { preservePage: true });
       ui.showToast("已移除该挂件");
     });
   }
@@ -1899,7 +2151,7 @@
     btnToggleSimUnlock.addEventListener("click", async () => {
       simulateUnlocked = !simulateUnlocked;
       btnToggleSimUnlock.textContent = simulateUnlocked ? "恢复保密封存状态" : "模拟到点拆开效果";
-      await loadTree(currentCode);
+      await loadTree(currentCode, { preservePage: true });
       ui.showToast(simulateUnlocked ? "已切换为模拟拆开状态，点击挂件即可读信" : "已恢复保密封存状态");
     });
   }

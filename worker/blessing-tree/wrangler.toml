@@ -8,7 +8,7 @@ routes = [
 ]
 
 [vars]
-ALLOWED_ORIGINS = "https://esmorang.dev,https://www.esmorang.dev,https://tree.esmorang.dev,http://localhost:8080,http://127.0.0.1:8080"
+ALLOWED_ORIGINS = "https://esmorang.dev,https://www.esmorang.dev,https://tree.esmorang.dev"
 PUBLIC_SITE_BASE = "https://esmorang.dev"
 DELIVERY_SITE_BASE = "https://tree.esmorang.dev"
 

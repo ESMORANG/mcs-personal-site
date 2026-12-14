@@ -29,6 +29,7 @@ test("核心网页与静态配置文件存在且非空", () => {
     "site/kb/manifest.json",
     "site/profile/index.html",
     "site/tree.html",
+    "site/tree.js",
     "site/404.html",
     "site/robots.txt",
     "site/sitemap.xml",
@@ -55,6 +56,7 @@ test("前端 JS、Worker 与 Python 构建脚本语法校验通过", () => {
   for (const jsRel of [
     "site/app.js",
     "site/shop.js",
+    "site/tree.js",
     "site/kb/kb.js",
     "site/workshop/christmas-tree/qr-lite.js",
     "site/workshop/christmas-tree/tree-wall.js",
@@ -422,25 +424,242 @@ test("圣诞祝福树验证码门禁：通用码可复购、一次性码原子�
   assert.equal(created1.code.length, 8, "新交付圣诞树短码应为 8 位随机字符");
   assert.ok(created1.treeUrl.startsWith("https://tree.esmorang.dev/"), "交付链接应指向独立域 https://tree.esmorang.dev/");
 
-  // 5. Avatar validation rejects SVG XSS and accepts JPEG/PNG/WebP data URLs
-  const { sanitizeAvatarDataUrl } = mod;
+  // 5. Avatar validation rejects SVG XSS / forged magic bytes and accepts real JPEG/PNG headers
+  const { sanitizeAvatarDataUrl, sanitizeText } = mod;
   assert.equal(sanitizeAvatarDataUrl("data:image/svg+xml;base64,PHN2Zz4="), null, "必须拒绝 SVG 头像防止 XSS");
+  assert.equal(sanitizeAvatarDataUrl("data:image/jpeg;base64,aGVsbG8gd29ybGQ="), null, "必须拒绝伪造 MIME 的非 JPEG 魔数内容");
   assert.equal(sanitizeAvatarDataUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg=="), "data:image/jpeg;base64,/9j/4AAQSkZJRg==");
+  assert.equal(sanitizeAvatarDataUrl("data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="), "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==");
+  assert.equal(sanitizeText("Hi\u202e\x00World", 30), "HiWorld", "必须剥离控制字符与双向文本覆写字符");
 
-  // 6. Standalone delivery HTML renders immersive page without main-site navbar and with noindex
+  // 6. Standalone delivery HTML renders immersive page without main-site navbar, with noindex & strict CSP (no unsafe-inline script)
   const pageRes = await worker.fetch(new Request(`https://tree.esmorang.dev/${created1.code}`), env);
   assert.equal(pageRes.status, 200);
   assert.equal(pageRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+  assert.equal(pageRes.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(pageRes.headers.get("X-Frame-Options"), "DENY");
+  const deliveryCsp = pageRes.headers.get("Content-Security-Policy") || "";
+  assert.ok(deliveryCsp.includes("frame-ancestors 'none'"), "独立交付页 CSP 应包含 frame-ancestors 'none'");
+  const deliveryScriptSrc = (deliveryCsp.match(/script-src[^;]+/) || [""])[0];
+  assert.equal(deliveryScriptSrc.includes("'unsafe-inline'"), false, "独立交付页 script-src 不应包含 'unsafe-inline'");
   const pageHtml = await pageRes.text();
   assert.ok(pageHtml.includes("来给 Alice 的圣诞树挂个祝福吧"), "独立页应包含树主专属标题");
   assert.ok(pageHtml.includes('content="noindex, nofollow"'), "独立页应包含 noindex meta");
+  assert.ok(pageHtml.includes('id="tree-standalone-config" type="application/json"'), "独立页应通过 JSON script 注入配置而非内联执行脚本");
   assert.equal(pageHtml.includes('class="site-nav"'), false, "独立交付页不应包含主站顶部导航栏");
+
+  // 7. HEAD support on health, root redirect, and standalone delivery page
+  const headHealth = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/health", { method: "HEAD" }), env);
+  assert.equal(headHealth.status, 200);
+  assert.equal(await headHealth.text(), "");
+  assert.equal(headHealth.headers.get("X-Content-Type-Options"), "nosniff");
+
+  const headPage = await worker.fetch(new Request(`https://tree.esmorang.dev/${created1.code}`, { method: "HEAD" }), env);
+  assert.equal(headPage.status, 200);
+  assert.equal(await headPage.text(), "");
 
   const nfRes = await worker.fetch(new Request("https://tree.esmorang.dev/NOPE9999"), env);
   assert.equal(nfRes.status, 404);
 });
 
-test("公开站点目录严禁出现私密台账文件", () => {
+test("Worker 安全防护：防爆破限流、请求体大小上限、严格 CORS 与非法时间拦截", async () => {
+  const mod = await import("../worker/blessing-tree/src/index.js");
+  const { InviteRegistryDO, TreeRoomDO } = mod;
+  const worker = mod.default;
+
+  const makeStorage = () => {
+    const map = new Map();
+    return {
+      async get(k) { return map.get(k); },
+      async put(k, v) { map.set(k, structuredClone(v)); },
+    };
+  };
+  const wrapStub = (doInstance) => ({
+    fetch: (input, init) =>
+      doInstance.fetch(
+        input instanceof Request
+          ? input
+          : new Request(input, init && init.body ? { ...init, duplex: "half" } : init)
+      ),
+  });
+
+  const env = {
+    ALLOWED_ORIGINS: "https://esmorang.dev,https://tree.esmorang.dev",
+    PUBLIC_SITE_BASE: "https://esmorang.dev",
+    DELIVERY_SITE_BASE: "https://tree.esmorang.dev",
+    INVITE_HMAC_SECRET: "unit-test-hmac-secret-0123456789",
+    ADMIN_SECRET: "unit-test-admin-secret-0123456789",
+  };
+  const inviteDO = new InviteRegistryDO({ storage: makeStorage() }, env);
+  const rooms = new Map();
+  env.INVITE_REGISTRY = { idFromName: () => "global", get: () => wrapStub(inviteDO) };
+  env.TREE_ROOMS = {
+    idFromName: (name) => name,
+    get: (name) => {
+      if (!rooms.has(name)) rooms.set(name, new TreeRoomDO({ storage: makeStorage() }, env));
+      return wrapStub(rooms.get(name));
+    },
+  };
+
+  // 1. Strict CORS: untrusted origin gets 403 on OPTIONS and no ACAO on GET; trusted origin gets echoed
+  const badPreflight = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/health", {
+    method: "OPTIONS",
+    headers: { Origin: "https://evil.example" },
+  }), env);
+  assert.equal(badPreflight.status, 403, "非白名单 Origin 预检请求应返回 403");
+  assert.equal(badPreflight.headers.get("Access-Control-Allow-Origin"), null);
+
+  const badOriginGet = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/health", {
+    headers: { Origin: "https://evil.example" },
+  }), env);
+  assert.equal(badOriginGet.headers.get("Access-Control-Allow-Origin"), null, "非白名单 Origin 不得下发 ACAO 头");
+
+  const okOriginGet = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/health", {
+    headers: { Origin: "https://esmorang.dev" },
+  }), env);
+  assert.equal(okOriginGet.headers.get("Access-Control-Allow-Origin"), "https://esmorang.dev");
+
+  // 2. Payload size limit (413)
+  const hugeVerify = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/invite/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "10.0.0.2" },
+    body: JSON.stringify({ code: "A".repeat(6000) }),
+  }), env);
+  assert.equal(hugeVerify.status, 413, "超出体积上限的 verify 请求必须返回 413");
+
+  // 3. Brute-force rate limit on /api/invite/verify (13th attempt from same IP -> 429)
+  let hit429 = false;
+  for (let i = 0; i < 14; i++) {
+    const res = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/invite/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.77" },
+      body: JSON.stringify({ code: `GUESS-${i}` }),
+    }), env);
+    if (res.status === 429) {
+      hit429 = true;
+      break;
+    }
+  }
+  assert.equal(hit429, true, "同一 IP 连续爆破 /api/invite/verify 必须触发 429 限流");
+
+  // 4. Owner passcode brute-force rate limit & unreasonable unlockAt rejection in TreeRoomDO
+  const room = new TreeRoomDO({ storage: makeStorage() }, env);
+  const badDateRes = await room.fetch(new Request("https://tree.internal/internal/create", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "DATE99", ownerName: "Tester", unlockAt: "9999-12-24T20:00:00Z" }),
+  }));
+  assert.equal(badDateRes.status, 400, "超出合理年份区间的 unlockAt 必须被拒绝");
+
+  const okCreate = await room.fetch(new Request("https://tree.internal/internal/create", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "RATE01", ownerName: "Tester", unlockAt: "2026-12-24T20:00:00+08:00" }),
+  }));
+  assert.equal(okCreate.status, 201);
+
+  let ownerHit429 = false;
+  for (let i = 0; i < 10; i++) {
+    const r = await room.fetch(new Request("https://tree.internal/internal/update", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "X-Owner-Token": `WRONG-${i}`, "CF-Connecting-IP": "203.0.113.9" },
+      body: JSON.stringify({ title: "hijack" }),
+    }));
+    if (r.status === 429) {
+      ownerHit429 = true;
+      break;
+    }
+  }
+  assert.equal(ownerHit429, true, "同一 IP 连续猜错树主口令必须触发 429 限流");
+});
+
+test("阶段 2 UI 回归：3D 贺卡居中构图、祝福树提交保持页码与知识宝库灯箱", () => {
+  // 1. 3D card vertical lift centering & sticky workshop stage
+  const styles = readUtf8("site/styles.css");
+  assert.ok(/\.stage-shell\s*\{[\s\S]*position:\s*sticky;/.test(styles), ".stage-shell 应采用 sticky 布局避免底部大段留白");
+  assert.ok(/\.kb-lightbox\s*\{/.test(styles), "styles.css 应包含知识宝库图片灯箱样式");
+  const buildCardsPy = readUtf8("card-studio/build_cards.py");
+  assert.ok(buildCardsPy.includes('html.replace("lift:.05,", "lift:.025,", 1)'), "build_cards.py 应固化 lift:.025 居中构图");
+  for (const cardFile of ["christmas-vintage.html", "showcase.html"]) {
+    const cardHtml = readUtf8(`site/cards/${cardFile}`);
+    assert.ok(cardHtml.includes("lift:.025,"), `site/cards/${cardFile} 应包含 lift:.025 居中参数`);
+  }
+
+  // 2. Blessing tree pagination preserves placed slot page instead of resetting to page 0
+  const wallJs = readUtf8("site/workshop/christmas-tree/tree-wall.js");
+  assert.ok(wallJs.includes("async function loadTree(code, options = {})"), "loadTree 应支持 targetPage/preservePage 参数");
+  assert.ok(wallJs.includes("Math.floor(placedSlot / SLOTS_PER_PAGE)"), "提交新祝福后应计算新挂件所在页码");
+  assert.ok(wallJs.includes("await loadTree(currentCode, { targetPage })"), "提交新祝福后应停留在新挂件所在页");
+
+  // 3. KB article lightbox markup & JS
+  const guideHtml = readUtf8("site/kb/static-residential-ip-guide.html");
+  assert.ok(guideHtml.includes('class="kb-zoomable"'), "知识宝库文章截图应启用 kb-zoomable 点击放大");
+  const kbJs = readUtf8("site/kb/kb.js");
+  assert.ok(kbJs.includes('overlay.id = "kb-lightbox"'), "kb.js 应实现图片灯箱交互");
+});
+
+test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL 校验与 build_kb 协议边界", () => {
+  const htmlPages = [
+    "site/index.html",
+    "site/workshop/index.html",
+    "site/workshop/christmas-tree/index.html",
+    "site/kb/index.html",
+    "site/kb/static-residential-ip-guide.html",
+    "site/profile/index.html",
+    "site/shop/index.html",
+    "site/404.html",
+    "site/tree.html",
+  ];
+  for (const rel of htmlPages) {
+    const html = readUtf8(rel);
+    assert.ok(html.includes('http-equiv="Content-Security-Policy"'), `${rel} 必须配置 CSP`);
+    assert.ok(html.includes('name="referrer"'), `${rel} 必须配置 Referrer-Policy`);
+    const cspMatch = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/);
+    assert.ok(cspMatch, `${rel} CSP 格式应可解析`);
+    const csp = cspMatch[1];
+    assert.ok(csp.includes("form-action 'self'"), `${rel} CSP 应限制 form-action 'self'`);
+    const scriptSrc = (csp.match(/script-src[^;]+/) || [""])[0];
+    assert.equal(scriptSrc.includes("'unsafe-inline'"), false, `${rel} script-src 不应包含 'unsafe-inline'`);
+    assert.equal(/\sonload\s*=/.test(html), false, `${rel} 不应包含内联 onload 事件处理器`);
+    for (const m of html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) {
+      assert.ok(/rel="[^"]*noopener[^"]*noreferrer[^"]*"/.test(m[0]), `${rel} target=_blank 链接缺少 rel="noopener noreferrer": ${m[0]}`);
+    }
+  }
+
+  // shop.js security helpers
+  const shopJs = readUtf8("site/shop.js");
+  assert.ok(shopJs.includes("function isSafeCardUrl(") && shopJs.includes('u.hostname !== "card.esmorang.dev"'), "shop.js 必须严格校验 cardUrl 域名与协议");
+  assert.ok(shopJs.includes("function isSafeFontMeta("), "shop.js 必须校验字体元数据防止 CSS 注入");
+  assert.equal(shopJs.includes(', 1);'), false, "shop.js 不应使用无效的 replace 第 3 参数");
+
+  // tree-wall.js security helpers
+  const wallJs = readUtf8("site/workshop/christmas-tree/tree-wall.js");
+  assert.ok(wallJs.includes("function isSafeTreeUrl("), "tree-wall.js 必须校验独立交付树链接域名与协议");
+  assert.ok(wallJs.includes("SAFE_AVATAR_DATA_URL_RE = /^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/"), "tree-wall.js 头像 data URL 正则必须锚定结尾");
+
+  // kb-studio/build_kb.py Markdown URL security boundaries
+  const pyBin = process.platform === "win32" ? "python" : "python3";
+  execFileSync(
+    pyBin,
+    [
+      "-c",
+      [
+        "import sys; sys.path.insert(0, 'kb-studio'); import build_kb as bk",
+        "assert not bk.is_safe_url('//evil.com/a.png')",
+        "assert not bk.is_safe_url('//evil.com/path', allow_http=True, allow_hash=True)",
+        "assert not bk.is_safe_url('javascript:alert(1)', allow_http=True, allow_hash=True)",
+        "assert bk.is_safe_url('/kb/assets/x.png')",
+        "assert bk.is_safe_url('https://esmorang.dev', allow_http=True)",
+        "assert '<img' not in bk.render_inline('![x](//evil.com/p.png)')",
+        "assert '<a ' not in bk.render_inline('[x](//evil.com)')",
+        "assert '<a ' not in bk.render_inline('[x](javascript:alert(1))')",
+      ].join("; "),
+    ],
+    { cwd: ROOT, stdio: "pipe" }
+  );
+});
+
+test("公开站点目录严禁出现私密台账文件与残留个人订单 HTML", () => {
   for (const forbidden of [
     "site/invites_registry.json",
     "site/orders_registry.json",
@@ -448,6 +667,11 @@ test("公开站点目录严禁出现私密台账文件", () => {
     "tree_invites_registry.json",
   ]) {
     assert.equal(fs.existsSync(path.join(ROOT, forbidden)), false, `公开目录禁止包含私密文件: ${forbidden}`);
+  }
+  const ordersDir = path.join(ROOT, "site/cards/orders");
+  if (fs.existsSync(ordersDir)) {
+    const leakedOrders = fs.readdirSync(ordersDir).filter((name) => name.endsWith(".html"));
+    assert.deepEqual(leakedOrders, [], `site/cards/orders/ 严禁残留个人订单 HTML: ${leakedOrders.join(", ")}`);
   }
 });
 

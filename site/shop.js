@@ -68,6 +68,36 @@
   let verifiedReusable = false;
   let pollTimer = null;
 
+  function isSafeCardUrl(url) {
+    if (typeof url !== "string") return false;
+    const trimmed = url.trim();
+    if (!trimmed || trimmed.length > 240) return false;
+    try {
+      const u = new URL(trimmed);
+      if (u.protocol !== "https:") return false;
+      if (u.hostname !== "card.esmorang.dev") return false;
+      if (u.username || u.password || u.port) return false;
+      if (u.pathname.includes("..") || !/^\/[a-zA-Z0-9._/-]+$/.test(u.pathname)) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function isSafeFontMeta(f) {
+    if (!f || typeof f !== "object") return false;
+    if (typeof f.id !== "string" || !/^[a-z0-9-]+$/.test(f.id)) return false;
+    if (typeof f.family !== "string" || !/^[A-Za-z0-9 _-]+$/.test(f.family)) return false;
+    if (typeof f.fallback !== "string" || /[;{}<>\\]|url\s*\(/i.test(f.fallback)) return false;
+    return true;
+  }
+
+  function sanitizeHistoryRecord(rec) {
+    if (!rec || typeof rec !== "object" || !isSafeCardUrl(rec.cardUrl)) return null;
+    const slug = typeof rec.slug === "string" && /^[a-zA-Z0-9_-]{1,32}$/.test(rec.slug) ? rec.slug : "";
+    return { slug, cardUrl: rec.cardUrl.trim(), ready: Boolean(rec.ready) };
+  }
+
   function readHistory() {
     const items = [];
     try {
@@ -76,19 +106,18 @@
         const parsed = JSON.parse(rawV2);
         if (Array.isArray(parsed)) {
           parsed.forEach((it) => {
-            if (it && typeof it.cardUrl === "string" && it.cardUrl.startsWith("https://card.esmorang.dev/")) {
-              items.push(it);
+            const clean = sanitizeHistoryRecord(it);
+            if (clean && !items.some((x) => x.cardUrl === clean.cardUrl)) {
+              items.push(clean);
             }
           });
         }
       }
       const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
       if (rawV1) {
-        const obj = JSON.parse(rawV1);
-        if (obj && typeof obj.cardUrl === "string" && obj.cardUrl.startsWith("https://card.esmorang.dev/")) {
-          if (!items.some((x) => x.cardUrl === obj.cardUrl)) {
-            items.push(obj);
-          }
+        const clean = sanitizeHistoryRecord(JSON.parse(rawV1));
+        if (clean && !items.some((x) => x.cardUrl === clean.cardUrl)) {
+          items.push(clean);
         }
       }
     } catch {}
@@ -96,9 +125,11 @@
   }
 
   function saveHistoryItem(rec) {
+    const clean = sanitizeHistoryRecord(rec);
+    if (!clean) return;
     try {
-      const list = readHistory().filter((it) => it.cardUrl !== rec.cardUrl);
-      list.unshift(rec);
+      const list = readHistory().filter((it) => it.cardUrl !== clean.cardUrl);
+      list.unshift(clean);
       localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list.slice(0, 20)));
       localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {}
@@ -106,6 +137,7 @@
 
   function showRecoveredBanner(cardUrl, customMsg) {
     if (!recoveredBox || !recoveredUrlInput || !btnOpenRecovered) return;
+    if (!isSafeCardUrl(cardUrl)) return;
     if (recoveredMsg) {
       recoveredMsg.textContent = customMsg || "这是你上次生成的专属独立链接（输入其他普通码或通用码可继续制作新贺卡）：";
     }
@@ -235,7 +267,7 @@
     const existing = document.getElementById("dynamic-font-samples");
     if (existing) existing.remove();
     const rules = fonts
-      .filter((f) => isSafeRelativePath(f.sampleUrl, "/assets/fonts/samples/", "woff2"))
+      .filter((f) => isSafeFontMeta(f) && isSafeRelativePath(f.sampleUrl, "/assets/fonts/samples/", "woff2"))
       .map(
         (f) =>
           `@font-face { font-family: 'Sample_${f.id}'; font-style: normal; font-weight: 400; font-display: swap; src: url('${f.sampleUrl}') format('woff2'); }`
@@ -275,18 +307,20 @@
   }
 
   function patchTemplateFont(html, fontMeta, fontB64, msgText) {
-    if (!fontMeta || !fontB64) return html;
+    if (!isSafeFontMeta(fontMeta) || typeof fontB64 !== "string" || !/^[A-Za-z0-9+/=]+$/.test(fontB64)) {
+      return html;
+    }
     let out = html;
-    const sampleMatch = msgText.match(/[\u4e00-\u9fff]/);
+    const sampleMatch = String(msgText || "").match(/[\u4e00-\u9fff]/);
     const sampleChar = sampleMatch ? sampleMatch[0] : "生";
 
     const newFace = `@font-face { font-family: '${fontMeta.family}'; font-style: normal; font-weight: 400 700; font-display: block; src: url(data:font/woff2;base64,${fontB64}) format('woff2'); }`;
     const firstFaceRe = /@font-face\s*\{\s*font-family:\s*'([^']+)'[^}]*\}/;
     const firstFaceMatch = out.match(firstFaceRe);
     if (firstFaceMatch && firstFaceMatch[1] !== "Caveat") {
-      out = out.replace(firstFaceRe, newFace);
+      out = out.replace(firstFaceRe, () => newFace);
     } else {
-      out = out.replace("@font-face {", newFace + "\n@font-face {", 1);
+      out = out.replace("@font-face {", () => `${newFace}\n@font-face {`);
     }
 
     const fontStack = `'${fontMeta.family}', ${fontMeta.fallback}`;
@@ -507,12 +541,16 @@
         const st = await INVITE_ADAPTER.fetchOrderStatus(slug, pollToken);
         if (st.ok && st.orderStatus === "ready") {
           clearInterval(pollTimer);
-          const readyUrl = st.cardUrl || cardUrl;
+          const candidateUrl = st.cardUrl || cardUrl;
+          const readyUrl = isSafeCardUrl(candidateUrl) ? candidateUrl : (isSafeCardUrl(cardUrl) ? cardUrl : "");
           if (generatedTitle) generatedTitle.textContent = "第 3 步：你的专属 3D 贺卡独立链接已正式上线！";
           if (generatedStatus) generatedStatus.textContent = "构建与发布已完成，可直接复制或点开链接发给收信人。";
-          if (btnOpenGenerated) btnOpenGenerated.href = readyUrl;
-          saveHistoryItem({ slug, cardUrl: readyUrl, ready: true });
-          showRecoveredBanner(readyUrl, "最近生成的专属链接（输入新邀请码或通用码可继续制作）：");
+          if (readyUrl) {
+            if (btnOpenGenerated) btnOpenGenerated.href = readyUrl;
+            if (generatedUrlInput) generatedUrlInput.value = readyUrl;
+            saveHistoryItem({ slug, cardUrl: readyUrl, ready: true });
+            showRecoveredBanner(readyUrl, "最近生成的专属链接（输入新邀请码或通用码可继续制作）：");
+          }
           ui.showToast("你的专属 3D 贺卡已发布上线！");
         } else if (st.ok && st.orderStatus === "failed") {
           clearInterval(pollTimer);
@@ -697,7 +735,7 @@
           ui.showToast(res.message || "邀请码无效或已失效");
           return;
         }
-        if (res.alreadyRedeemed && res.cardUrl) {
+        if (res.alreadyRedeemed && isSafeCardUrl(res.cardUrl)) {
           lockCustomizer();
           if (inviteStatus) {
             inviteStatus.textContent = "该普通邀请码已被兑换使用，下方为你上次生成的专属链接（输入其他普通码或通用码可继续制作）。";
@@ -762,7 +800,7 @@
           photoDataUrl: uploadedPhotoDataUrl,
         });
         if (!res.ok) {
-          if (res.alreadyRedeemed && res.cardUrl) {
+          if (res.alreadyRedeemed && isSafeCardUrl(res.cardUrl)) {
             saveHistoryItem({ slug: res.slug || "", cardUrl: res.cardUrl, ready: true });
             showRecoveredBanner(res.cardUrl, "该普通邀请码已被兑换过，这是它对应的专属链接：");
             lockCustomizer();
@@ -771,6 +809,13 @@
             btnRedeemSubmit.textContent = "提交并生成我的独立贺卡链接";
           }
           ui.showToast(res.message || "提交失败，请稍后重试");
+          return;
+        }
+
+        if (!isSafeCardUrl(res.cardUrl)) {
+          btnRedeemSubmit.disabled = false;
+          btnRedeemSubmit.textContent = "提交并生成我的独立贺卡链接";
+          ui.showToast("服务端返回链接格式异常，请稍后重试");
           return;
         }
 
@@ -849,7 +894,7 @@
       if (fontsRes.ok) {
         const fontsData = await fontsRes.json();
         if (Array.isArray(fontsData.fonts)) {
-          fontItems = fontsData.fonts;
+          fontItems = fontsData.fonts.filter(isSafeFontMeta);
         }
       }
       injectSampleFontStyles(fontItems);

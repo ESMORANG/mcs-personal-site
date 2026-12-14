@@ -256,6 +256,8 @@ def enhance_cjk_typography(output_html: Path, spec: dict, font_id: str = "lxgw-w
         "dx(d,u,{font:`500 ${p}px ${n.hand}`,size:p,middle:r.insert.messageAt})",
         "dx(d,u,{font:`400 ${p}px ${n.hand}`,size:p,middle:r.insert.messageAt})",
     )
+    # Center card slightly lower so top edge keeps generous breathing room inside embedded iframes
+    html = html.replace("lift:.05,", "lift:.025,", 1)
 
     output_html.write_text(html, encoding="utf-8")
 

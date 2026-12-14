@@ -44,37 +44,65 @@ def parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
     return meta, body
 
 
+def is_safe_url(raw: str, *, allow_http: bool = False, allow_hash: bool = False) -> bool:
+    url = raw.strip()
+    if not url:
+        return False
+    # Reject control chars, whitespace, quotes, angle brackets, or protocol-relative //evil.com
+    if any(ord(ch) < 32 or ch in ' \t\r\n"\'<>`' for ch in url):
+        return False
+    if url.startswith("//"):
+        return False
+    if url.startswith("/"):
+        return True
+    if allow_hash and url.startswith("#"):
+        return True
+    if url.startswith("https://"):
+        return len(url) > len("https://")
+    if allow_http and url.startswith("http://"):
+        return len(url) > len("http://")
+    return False
+
+
 def render_inline(text: str) -> str:
-    # Extract inline code first so markdown symbols inside code stay untouched
+    # Strip NUL bytes to avoid sentinel collisions, then extract inline code first
+    cleaned = text.replace("\x00", "")
     code_tokens: list[str] = []
 
     def stash_code(m: re.Match[str]) -> str:
         code_tokens.append(f"<code>{html.escape(m.group(1))}</code>")
         return f"\x00CODE{len(code_tokens) - 1}\x00"
 
-    safe = re.sub(r"`([^`]+)`", stash_code, text)
+    safe = re.sub(r"`([^`]+)`", stash_code, cleaned)
     safe = html.escape(safe)
 
     # Images ![alt](url) or ![alt](url "optional caption") — allow only safe relative/https paths
     def replace_image(m: re.Match[str]) -> str:
         alt = m.group(1)
-        src = m.group(2).strip()
+        src = html.unescape(m.group(2).strip())
         title = (m.group(3) or "").strip()
-        if src.startswith(("https://", "/")):
+        if is_safe_url(src, allow_http=False, allow_hash=False):
+            safe_src = html.escape(src, quote=True)
             caption = f"<figcaption>{title}</figcaption>" if title else ""
-            fig_class = "kb-figure kb-figure-icon" if re.search(r"-icon\.(?:png|webp|svg|jpe?g)$", src, re.I) else "kb-figure"
-            return f'<figure class="{fig_class}"><img src="{src}" alt="{alt}" loading="lazy" />{caption}</figure>'
+            is_icon = bool(re.search(r"-icon\.(?:png|webp|svg|jpe?g)$", src, re.I))
+            fig_class = "kb-figure kb-figure-icon" if is_icon else "kb-figure"
+            if is_icon:
+                img_tag = f'<img src="{safe_src}" alt="{alt}" loading="lazy" />'
+            else:
+                img_tag = f'<img class="kb-zoomable" src="{safe_src}" alt="{alt}" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：{alt or "教程截图"}" />'
+            return f'<figure class="{fig_class}">{img_tag}{caption}</figure>'
         return alt
 
-    safe = re.sub(r'!\[([^\]]*)\]\(([^\s)]+)(?:\s+&quot;([^&]*)&quot;)?\)', replace_image, safe)
+    safe = re.sub(r'!\[([^\]]*)\]\(([^\s)]+)(?:\s+&quot;((?:(?!&quot;).)*)&quot;)?\)', replace_image, safe)
 
-    # Links [label](url) — allow only safe schemes/paths
+    # Links [label](url) — allow only safe schemes/paths (reject protocol-relative //...)
     def replace_link(m: re.Match[str]) -> str:
         label = m.group(1)
-        href = m.group(2).strip()
-        if href.startswith(("https://", "http://", "/", "#")):
+        href = html.unescape(m.group(2).strip())
+        if is_safe_url(href, allow_http=True, allow_hash=True):
+            safe_href = html.escape(href, quote=True)
             attrs = ' target="_blank" rel="noopener noreferrer"' if href.startswith(("https://", "http://")) else ""
-            return f'<a href="{href}"{attrs}>{label}</a>'
+            return f'<a href="{safe_href}"{attrs}>{label}</a>'
         return label
 
     safe = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", replace_link, safe)
@@ -143,7 +171,7 @@ def markdown_to_html(md: str) -> tuple[str, list[dict[str, object]]]:
             hid = slugify_heading(raw_title, used_ids)
             if level in (2, 3):
                 toc.append({"level": level, "id": hid, "text": raw_title})
-            out.append(f'<h{level} id="{hid}">{render_inline(raw_title)}</h{level}>')
+            out.append(f'<h{level} id="{html.escape(hid, quote=True)}">{render_inline(raw_title)}</h{level}>')
             i += 1
             continue
 
@@ -237,7 +265,7 @@ def render_shell(title: str, description: str, canonical: str, body_html: str) -
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; connect-src 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self'; connect-src 'self';" />
   <title>{html.escape(title)}</title>
   <meta name="description" content="{html.escape(description)}" />
   <link rel="canonical" href="{html.escape(canonical)}" />
@@ -248,8 +276,7 @@ def render_shell(title: str, description: str, canonical: str, body_html: str) -
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -448,7 +475,7 @@ def build() -> None:
         </div>
         <p id="kb-empty-state" class="kb-empty-state" hidden>没有匹配到相关教程，换个关键词或切换「全部专题」试试。</p>
 
-        <div class="inline-callout" style="margin-top: 40px;">
+        <div class="inline-callout kb-list-callout">
           <p><strong>持续更新中：</strong>这里会陆续沉淀更多实操教程与排错记录，欢迎常来看看，或去个人工坊体验互动小作品。</p>
           <a class="btn btn-secondary" href="/workshop/">去个人工坊逛逛</a>
         </div>

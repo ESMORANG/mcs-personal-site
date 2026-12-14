@@ -197,9 +197,9 @@ if (cmd === "generate") {
 } else if (cmd === "stats") {
   await cmdStats(opts);
 } else {
-  console.log("Usage:");
+  console.log("Usage (prefer setting TREE_ADMIN_SECRET env var over --admin-secret):");
   console.log("  node worker/blessing-tree/scripts/manage-invites.mjs generate --universal <CODE> --count 25");
-  console.log("  node worker/blessing-tree/scripts/manage-invites.mjs seed --api https://tree-api.esmorang.dev");
-  console.log("  node worker/blessing-tree/scripts/manage-invites.mjs stats --api https://tree-api.esmorang.dev");
+  console.log("  TREE_ADMIN_SECRET=... node worker/blessing-tree/scripts/manage-invites.mjs seed --api https://tree-api.esmorang.dev");
+  console.log("  TREE_ADMIN_SECRET=... node worker/blessing-tree/scripts/manage-invites.mjs stats --api https://tree-api.esmorang.dev");
   process.exit(cmd ? 1 : 0);
 }
