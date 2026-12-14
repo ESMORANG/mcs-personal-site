@@ -8,3 +8,5 @@ site/cards/orders/
 .venv-fonts/
 card-studio/fonts/*.ttf
 card-studio/fonts/*.otf
+*invites_registry*.json
+*orders_registry*.json

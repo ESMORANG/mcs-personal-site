@@ -41,6 +41,7 @@ test("核心网页与静态配置文件存在且非空", () => {
     "kb-studio/build_kb.py",
     "worker/blessing-tree/src/index.js",
     "worker/blessing-tree/wrangler.toml",
+    "worker/blessing-tree/scripts/manage-invites.mjs",
   ];
   for (const rel of requiredFiles) {
     const abs = path.join(ROOT, rel);
@@ -57,6 +58,7 @@ test("前端 JS、Worker 与 Python 构建脚本语法校验通过", () => {
     "site/workshop/christmas-tree/qr-lite.js",
     "site/workshop/christmas-tree/tree-wall.js",
     "worker/blessing-tree/src/index.js",
+    "worker/blessing-tree/scripts/manage-invites.mjs",
   ]) {
     execFileSync(process.execPath, ["--check", path.join(ROOT, jsRel)], { stdio: "pipe" });
   }
@@ -254,8 +256,157 @@ test("圣诞祝福树 Cloudflare Worker 服务端定时封存与树主权限校�
   assert.equal(delRes.status, 200);
 });
 
+test("圣诞祝福树验证码门禁：通用码可复购、一次性码原子核销且重复输入可找回链接", async () => {
+  const mod = await import("../worker/blessing-tree/src/index.js");
+  const { InviteRegistryDO, TreeRoomDO, sha256Hex, normalizeInviteCode } = mod;
+  const worker = mod.default;
+
+  const makeStorage = () => {
+    const map = new Map();
+    return {
+      async get(k) { return map.get(k); },
+      async put(k, v) { map.set(k, structuredClone(v)); },
+    };
+  };
+
+  const env = {
+    ALLOWED_ORIGINS: "https://esmorang.dev",
+    PUBLIC_SITE_BASE: "https://esmorang.dev",
+    INVITE_HMAC_SECRET: "unit-test-hmac-secret-0123456789",
+    ADMIN_SECRET: "unit-test-admin-secret-0123456789",
+  };
+
+  const wrapStub = (doInstance) => ({
+    fetch: (input, init) =>
+      doInstance.fetch(
+        input instanceof Request
+          ? input
+          : new Request(input, init && init.body ? { ...init, duplex: "half" } : init)
+      ),
+  });
+  const inviteDO = new InviteRegistryDO({ storage: makeStorage() }, env);
+  const rooms = new Map();
+  env.INVITE_REGISTRY = {
+    idFromName: () => "global",
+    get: () => wrapStub(inviteDO),
+  };
+  env.TREE_ROOMS = {
+    idFromName: (name) => name,
+    get: (name) => {
+      if (!rooms.has(name)) rooms.set(name, new TreeRoomDO({ storage: makeStorage() }, env));
+      return wrapStub(rooms.get(name));
+    },
+  };
+
+  const testUniversal = "TEST-UNIV-CODE";
+  const testSingle = "XMAS-TEST-0001";
+  const univHash = await sha256Hex(normalizeInviteCode(testUniversal));
+  const singleHash = await sha256Hex(normalizeInviteCode(testSingle));
+
+  // 1. Admin seed requires valid ADMIN_SECRET
+  const badSeed = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/admin/invites/seed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Secret": "wrong" },
+    body: JSON.stringify({ universalHashes: [univHash] }),
+  }), env);
+  assert.equal(badSeed.status, 403);
+
+  const okSeed = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/admin/invites/seed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Secret": env.ADMIN_SECRET },
+    body: JSON.stringify({ universalHashes: [univHash], singleUseHashes: [{ hash: singleHash, label: "t1" }] }),
+  }), env);
+  assert.equal(okSeed.status, 200);
+  const seeded = await okSeed.json();
+  assert.equal(seeded.universalCount, 1);
+  assert.equal(seeded.singleUseRemaining, 1);
+
+  // 2. Creating a tree without invite code must fail (403)
+  const noCodeRes = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/trees", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ownerName: "NoAuth", unlockAt: new Date(Date.now() + 60000).toISOString() }),
+  }), env);
+  assert.equal(noCodeRes.status, 403);
+
+  // 3. Universal code verifies (case-insensitive) and can create multiple trees
+  const vUniv = await (await worker.fetch(new Request("https://tree-api.esmorang.dev/api/invite/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "test-univ-code" }),
+  }), env)).json();
+  assert.equal(vUniv.ok, true);
+  assert.equal(vUniv.reusable, true);
+
+  for (let i = 0; i < 2; i++) {
+    const cRes = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/trees", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        inviteCode: "test-univ-code",
+        verifyToken: vUniv.verifyToken,
+        ownerName: `User${i}`,
+        unlockAt: new Date(Date.now() + 60000).toISOString(),
+      }),
+    }), env);
+    assert.equal(cRes.status, 201);
+    const cData = await cRes.json();
+    assert.equal(cData.reusable, true);
+  }
+
+  // 4. Single-use code creates one tree, then rejects second use & recovers treeUrl on re-verify
+  const vSingle = await (await worker.fetch(new Request("https://tree-api.esmorang.dev/api/invite/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: testSingle }),
+  }), env)).json();
+  assert.equal(vSingle.ok, true);
+  assert.equal(vSingle.reusable, false);
+
+  const cSingle1 = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/trees", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      inviteCode: testSingle,
+      verifyToken: vSingle.verifyToken,
+      ownerName: "Alice",
+      unlockAt: new Date(Date.now() + 60000).toISOString(),
+    }),
+  }), env);
+  assert.equal(cSingle1.status, 201);
+  const created1 = await cSingle1.json();
+  assert.ok(created1.treeUrl.includes(created1.code));
+
+  const cSingle2 = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/trees", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      inviteCode: testSingle,
+      verifyToken: vSingle.verifyToken,
+      ownerName: "Alice2",
+      unlockAt: new Date(Date.now() + 60000).toISOString(),
+    }),
+  }), env);
+  assert.equal(cSingle2.status, 409);
+
+  const reVerify = await (await worker.fetch(new Request("https://tree-api.esmorang.dev/api/invite/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: testSingle }),
+  }), env)).json();
+  assert.equal(reVerify.ok, true);
+  assert.equal(reVerify.alreadyRedeemed, true);
+  assert.equal(reVerify.treeCode, created1.code);
+  assert.equal(reVerify.treeUrl, created1.treeUrl);
+});
+
 test("公开站点目录严禁出现私密台账文件", () => {
-  for (const forbidden of ["site/invites_registry.json", "site/orders_registry.json"]) {
+  for (const forbidden of [
+    "site/invites_registry.json",
+    "site/orders_registry.json",
+    "site/tree_invites_registry.json",
+    "tree_invites_registry.json",
+  ]) {
     assert.equal(fs.existsSync(path.join(ROOT, forbidden)), false, `公开目录禁止包含私密文件: ${forbidden}`);
   }
 });

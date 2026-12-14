@@ -4,14 +4,23 @@ compatibility_date = "2026-06-01"
 
 [vars]
 ALLOWED_ORIGINS = "https://esmorang.dev,https://www.esmorang.dev,http://localhost:8080,http://127.0.0.1:8080"
+PUBLIC_SITE_BASE = "https://esmorang.dev"
 
 [[durable_objects.bindings]]
 name = "TREE_ROOMS"
 class_name = "TreeRoomDO"
 
+[[durable_objects.bindings]]
+name = "INVITE_REGISTRY"
+class_name = "InviteRegistryDO"
+
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["TreeRoomDO"]
+new_sqlite_classes = ["TreeRoomDO", "InviteRegistryDO"]
 
+# 部署前需通过 wrangler secret put 设置两个私密环境变量（严禁写入本文件）：
+#   npx wrangler secret put INVITE_HMAC_SECRET
+#   npx wrangler secret put ADMIN_SECRET
+#
 # 部署后可在 Cloudflare Dashboard -> Workers -> Triggers -> Custom Domains 绑定：
-# tree-api.esmorang.dev
+#   tree-api.esmorang.dev

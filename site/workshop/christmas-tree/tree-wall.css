@@ -802,6 +802,54 @@
   color: var(--cobalt);
 }
 
+.tree-invite-gate {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--cobalt);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.tree-gate-title {
+  margin: 0 0 4px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tree-gate-status {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.tree-gate-status.is-verified {
+  color: #1A6B41;
+  font-weight: 600;
+}
+
+.tree-invite-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.tree-invite-form input {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  text-transform: uppercase;
+}
+
 @media (max-width: 960px) {
   .blessing-workspace {
     grid-template-columns: 1fr;

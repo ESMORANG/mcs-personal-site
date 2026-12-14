@@ -337,14 +337,45 @@
     </div>
   </div>
 
-  <!-- Modal 3: 种一棵我的圣诞树 -->
+  <!-- Modal 3: 种一棵我的圣诞树（接入认证码交付门禁） -->
   <div id="modal-create" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modal-create-title">
     <div class="modal-dialog">
       <div class="modal-head">
         <h3 id="modal-create-title">种一棵属于我的圣诞祝福树</h3>
         <button type="button" class="modal-close" data-close-modal="modal-create" aria-label="关闭">×</button>
       </div>
+
+      <!-- 第 1 步：认证码验证 -->
+      <div id="tree-invite-gate" class="tree-invite-gate">
+        <p class="tree-gate-title">第 1 步：验证创建认证码</p>
+        <p id="tree-invite-status" class="tree-gate-status">
+          创建并交付专属圣诞树需先验证认证码（一次性认证码一码种一棵，通用验证码可多次创建；好友扫码来挂祝福免验证码）。
+        </p>
+        <form id="tree-invite-form" class="tree-invite-form">
+          <input
+            id="tree-invite-input"
+            type="text"
+            maxlength="36"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="输入认证码（如 XMAS-XXXX-XXXX）"
+            aria-label="输入圣诞祝福树创建认证码"
+          />
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-verify-tree-invite">验证认证码</button>
+        </form>
+        <div id="tree-recovered-box" class="created-secret-box" hidden style="margin-top: 10px;">
+          <p id="tree-recovered-msg" style="margin: 0 0 6px;">该一次性认证码已兑换过，已为你找回上次创建的圣诞树：</p>
+          <p style="margin: 0 0 8px;">树号：<code id="tree-recovered-code"></code></p>
+          <div class="modal-actions" style="justify-content: flex-start;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-recovered-tree">复制专属链接</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-enter-recovered-tree">直达这棵圣诞树</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 第 2 步：配置并交付 -->
       <form id="create-tree-form" class="modal-form">
+        <p class="tree-gate-title" style="margin-top: 4px;">第 2 步：配置你的专属圣诞树</p>
         <div class="field-row">
           <label class="field">
             <span>你的昵称</span>
@@ -388,14 +419,14 @@
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-secondary" data-close-modal="modal-create">取消</button>
-          <button type="submit" class="btn btn-primary" id="btn-submit-create">立刻种下我的圣诞树</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-create">验证认证码后种树交付</button>
         </div>
       </form>
       <div id="create-result-box" class="created-secret-box" hidden style="margin-top: 14px;">
-        <p style="margin: 0 0 6px;"><strong>你的圣诞树已种好！请保存好树主管理口令：</strong></p>
+        <p style="margin: 0 0 6px;"><strong>第 3 步：你的专属圣诞祝福树已交付！请妥善保存：</strong></p>
         <p style="margin: 0 0 8px;">树号：<code id="created-code"></code> · 管理口令：<code id="created-passcode"></code></p>
         <div class="modal-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-created-secret">复制树号与口令</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-created-secret">复制交付信息与链接</button>
           <button type="button" class="btn btn-primary btn-sm" id="btn-enter-created-tree">进入我的圣诞树</button>
         </div>
       </div>

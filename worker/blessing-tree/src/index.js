@@ -1,11 +1,14 @@
 /**
  * ESMORANG Personal Christmas Blessing Tree API
- * Cloudflare Workers + Durable Objects (one DO instance per tree code)
+ * Cloudflare Workers + Durable Objects:
+ *   - InviteRegistryDO: atomic invite code verification & single-use redemption (stores SHA-256 hashes only)
+ *   - TreeRoomDO: per-tree blessing storage with server-side timed sealing
  *
  * Security design:
- * - Owner management token is returned once on creation; only its SHA-256 hex digest is stored.
- * - Messages are stripped server-side before `unlockAt` so visitors cannot inspect sealed blessings via DevTools.
- * - `privateToOwner` blessings remain hidden from non-owners even after `unlockAt`.
+ * - Creating a tree requires a verified invite code (universal reusable code or single-use code).
+ * - Visitors hanging blessings on an existing tree need NO invite code and NO login.
+ * - Invite codes and owner management tokens are stored strictly as SHA-256 hex digests.
+ * - Blessing messages are stripped server-side before `unlockAt` so DevTools cannot peek early.
  */
 
 const VALID_THEMES = new Set(["twilight-lake", "pine-hearth", "starry-night", "crimson-eve"]);
@@ -15,6 +18,7 @@ const VALID_ORNAMENTS = new Set([
 ]);
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_ORNAMENTS_PER_TREE = 120;
+const VERIFY_TOKEN_TTL_MS = 15 * 60 * 1000;
 
 function randomChars(length) {
   const buf = new Uint8Array(length);
@@ -26,7 +30,11 @@ function randomChars(length) {
   return out;
 }
 
-async function sha256Hex(input) {
+export function normalizeInviteCode(code) {
+  return String(code || "").trim().toUpperCase();
+}
+
+export async function sha256Hex(input) {
   const data = new TextEncoder().encode(String(input || ""));
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest))
@@ -43,6 +51,40 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
+async function hmacSha256Hex(secret, message) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function signVerifyToken(secret, codeHash, reusable) {
+  const exp = Date.now() + VERIFY_TOKEN_TTL_MS;
+  const payload = `${codeHash}.${reusable ? "u" : "s"}.${exp}`;
+  const sig = await hmacSha256Hex(secret, payload);
+  return `${payload}.${sig}`;
+}
+
+export async function checkVerifyToken(secret, token, expectedCodeHash) {
+  if (typeof token !== "string" || !secret) return { valid: false };
+  const parts = token.split(".");
+  if (parts.length !== 4) return { valid: false };
+  const [codeHash, kind, expStr, sig] = parts;
+  if (!timingSafeEqual(codeHash, expectedCodeHash)) return { valid: false };
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || Date.now() > exp) return { valid: false };
+  const expectedSig = await hmacSha256Hex(secret, `${codeHash}.${kind}.${expStr}`);
+  if (!timingSafeEqual(sig, expectedSig)) return { valid: false };
+  return { valid: true, reusable: kind === "u" };
+}
+
 function resolveCorsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
   const allowed = String(env.ALLOWED_ORIGINS || "https://esmorang.dev")
@@ -53,7 +95,7 @@ function resolveCorsHeaders(request, env) {
   return {
     "Access-Control-Allow-Origin": matched,
     "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type,X-Owner-Token",
+    "Access-Control-Allow-Headers": "Content-Type,X-Owner-Token,X-Admin-Secret",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
@@ -72,6 +114,222 @@ function jsonResponse(payload, status = 200, corsHeaders = {}) {
 
 function isValidTreeCode(code) {
   return /^[A-Z0-9]{4,12}$/.test(code);
+}
+
+function isValidSha256Hex(str) {
+  return typeof str === "string" && /^[a-f0-9]{64}$/.test(str);
+}
+
+/**
+ * InviteRegistryDO — Singleton Durable Object holding hashed universal & single-use invite codes
+ */
+export class InviteRegistryDO {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+
+  async loadRegistry() {
+    const reg = await this.state.storage.get("registry");
+    if (reg && typeof reg === "object") return reg;
+    return { universalHashes: [], singleUse: {} };
+  }
+
+  async saveRegistry(reg) {
+    await this.state.storage.put("registry", reg);
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const method = request.method.toUpperCase();
+
+    // POST /internal/seed (admin-authenticated in Worker entry)
+    if (method === "POST" && url.pathname === "/internal/seed") {
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== "object") {
+        return jsonResponse({ ok: false, message: "无效请求体" }, 400);
+      }
+      const reg = body.replace ? { universalHashes: [], singleUse: {} } : await this.loadRegistry();
+
+      if (Array.isArray(body.universalHashes)) {
+        const set = new Set(reg.universalHashes || []);
+        for (const h of body.universalHashes) {
+          if (isValidSha256Hex(h)) set.add(h);
+        }
+        reg.universalHashes = Array.from(set);
+      }
+
+      if (Array.isArray(body.singleUseHashes)) {
+        for (const entry of body.singleUseHashes) {
+          const hash = typeof entry === "string" ? entry : entry?.hash;
+          const label = typeof entry === "object" && entry?.label ? String(entry.label).slice(0, 32) : "";
+          if (!isValidSha256Hex(hash)) continue;
+          if (!reg.singleUse[hash]) {
+            reg.singleUse[hash] = {
+              label,
+              used: false,
+              pending: false,
+              redeemedAt: null,
+              treeCode: null,
+              treeUrl: null,
+            };
+          }
+        }
+      }
+
+      await this.saveRegistry(reg);
+      const allSingle = Object.values(reg.singleUse);
+      const usedCount = allSingle.filter((x) => x.used).length;
+      return jsonResponse({
+        ok: true,
+        universalCount: reg.universalHashes.length,
+        singleUseTotal: allSingle.length,
+        singleUseUsed: usedCount,
+        singleUseRemaining: allSingle.length - usedCount,
+      });
+    }
+
+    // GET /internal/stats
+    if (method === "GET" && url.pathname === "/internal/stats") {
+      const reg = await this.loadRegistry();
+      const allSingle = Object.values(reg.singleUse || {});
+      const usedCount = allSingle.filter((x) => x.used).length;
+      return jsonResponse({
+        ok: true,
+        universalCount: (reg.universalHashes || []).length,
+        singleUseTotal: allSingle.length,
+        singleUseUsed: usedCount,
+        singleUseRemaining: allSingle.length - usedCount,
+      });
+    }
+
+    // POST /internal/verify
+    if (method === "POST" && url.pathname === "/internal/verify") {
+      const body = await request.json().catch(() => null);
+      const normalized = normalizeInviteCode(body?.code);
+      if (!normalized || normalized.length > 48) {
+        return jsonResponse({ ok: false, message: "请输入有效的认证码" }, 400);
+      }
+      const codeHash = await sha256Hex(normalized);
+      const reg = await this.loadRegistry();
+
+      const hmacSecret = this.env.INVITE_HMAC_SECRET || "";
+      if (!hmacSecret) {
+        return jsonResponse({ ok: false, message: "服务端尚未配置认证密钥" }, 503);
+      }
+
+      if ((reg.universalHashes || []).includes(codeHash)) {
+        const verifyToken = await signVerifyToken(hmacSecret, codeHash, true);
+        return jsonResponse({
+          ok: true,
+          reusable: true,
+          alreadyRedeemed: false,
+          verifyToken,
+          message: "通用验证码验证通过！你可以创建并交付专属圣诞祝福树（可多次创建）。",
+        });
+      }
+
+      const rec = reg.singleUse ? reg.singleUse[codeHash] : null;
+      if (!rec) {
+        return jsonResponse({ ok: false, message: "认证码无效或不存在，请核对后重试" }, 400);
+      }
+
+      if (rec.used) {
+        return jsonResponse({
+          ok: true,
+          reusable: false,
+          alreadyRedeemed: true,
+          treeCode: rec.treeCode,
+          treeUrl: rec.treeUrl,
+          message: "该一次性认证码已兑换，已为你找回上次种下的专属圣诞树链接。",
+        });
+      }
+
+      const verifyToken = await signVerifyToken(hmacSecret, codeHash, false);
+      return jsonResponse({
+        ok: true,
+        reusable: false,
+        alreadyRedeemed: false,
+        verifyToken,
+        message: "一次性认证码验证通过！提交种树后此码将自动核销失效。",
+      });
+    }
+
+    // POST /internal/reserve (atomic check + lock for single-use code before creating tree)
+    if (method === "POST" && url.pathname === "/internal/reserve") {
+      const body = await request.json().catch(() => null);
+      const normalized = normalizeInviteCode(body?.code);
+      const token = body?.verifyToken || "";
+      const hmacSecret = this.env.INVITE_HMAC_SECRET || "";
+      if (!normalized || !token || !hmacSecret) {
+        return jsonResponse({ ok: false, message: "请先完成认证码验证" }, 403);
+      }
+      const codeHash = await sha256Hex(normalized);
+      const tokenCheck = await checkVerifyToken(hmacSecret, token, codeHash);
+      if (!tokenCheck.valid) {
+        return jsonResponse({ ok: false, message: "认证状态已过期或无效，请重新验证认证码" }, 403);
+      }
+
+      const reg = await this.loadRegistry();
+      if ((reg.universalHashes || []).includes(codeHash)) {
+        return jsonResponse({ ok: true, reusable: true, codeHash });
+      }
+
+      const rec = reg.singleUse ? reg.singleUse[codeHash] : null;
+      if (!rec) {
+        return jsonResponse({ ok: false, message: "认证码无效" }, 403);
+      }
+      if (rec.used) {
+        return jsonResponse({
+          ok: false,
+          alreadyRedeemed: true,
+          treeCode: rec.treeCode,
+          treeUrl: rec.treeUrl,
+          message: "该一次性认证码已被使用，已为你找回上次生成的圣诞树链接。",
+        }, 409);
+      }
+      if (rec.pending && Date.now() - rec.pendingAt < 30000) {
+        return jsonResponse({ ok: false, message: "该认证码正在处理中，请稍候" }, 409);
+      }
+
+      rec.pending = true;
+      rec.pendingAt = Date.now();
+      await this.saveRegistry(reg);
+      return jsonResponse({ ok: true, reusable: false, codeHash });
+    }
+
+    // POST /internal/commit
+    if (method === "POST" && url.pathname === "/internal/commit") {
+      const body = await request.json().catch(() => null);
+      const { codeHash, treeCode, treeUrl } = body || {};
+      const reg = await this.loadRegistry();
+      const rec = reg.singleUse ? reg.singleUse[codeHash] : null;
+      if (rec) {
+        rec.pending = false;
+        rec.used = true;
+        rec.redeemedAt = new Date().toISOString();
+        rec.treeCode = treeCode;
+        rec.treeUrl = treeUrl;
+        await this.saveRegistry(reg);
+      }
+      return jsonResponse({ ok: true });
+    }
+
+    // POST /internal/release (rollback reservation if tree creation failed)
+    if (method === "POST" && url.pathname === "/internal/release") {
+      const body = await request.json().catch(() => null);
+      const { codeHash } = body || {};
+      const reg = await this.loadRegistry();
+      const rec = reg.singleUse ? reg.singleUse[codeHash] : null;
+      if (rec && !rec.used) {
+        rec.pending = false;
+        await this.saveRegistry(reg);
+      }
+      return jsonResponse({ ok: true });
+    }
+
+    return jsonResponse({ ok: false, message: "Not Found" }, 404);
+  }
 }
 
 export class TreeRoomDO {
@@ -211,7 +469,7 @@ export class TreeRoomDO {
       return jsonResponse(this.sanitizeTreeForClient(tree, true));
     }
 
-    // POST /internal/ornaments (add a blessing)
+    // POST /internal/ornaments (add a blessing — NO invite code required for friends)
     if (method === "POST" && url.pathname === "/internal/ornaments") {
       if (!tree.accepting) {
         return jsonResponse({ ok: false, message: "树主已暂停接收新祝福" }, 403);
@@ -220,7 +478,6 @@ export class TreeRoomDO {
         return jsonResponse({ ok: false, message: "这棵圣诞树已经挂满祝福啦" }, 409);
       }
 
-      // Simple per-IP throttle (max 1 write per 8 seconds per tree)
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
       const rateKey = `rate:${clientIp}`;
       const lastWrite = (await this.state.storage.get(rateKey)) || 0;
@@ -298,6 +555,16 @@ export class TreeRoomDO {
   }
 }
 
+function getInviteStub(env) {
+  return env.INVITE_REGISTRY.get(env.INVITE_REGISTRY.idFromName("global"));
+}
+
+function isAdminAuthorized(request, env) {
+  const expected = env.ADMIN_SECRET || "";
+  const provided = request.headers.get("X-Admin-Secret") || "";
+  return Boolean(expected && provided && timingSafeEqual(provided, expected));
+}
+
 export default {
   async fetch(request, env) {
     const cors = resolveCorsHeaders(request, env);
@@ -309,15 +576,61 @@ export default {
     const url = new URL(request.url);
 
     if (method === "GET" && url.pathname === "/api/health") {
-      return jsonResponse({ ok: true, service: "esmorang-blessing-tree" }, 200, cors);
+      return jsonResponse({ ok: true, service: "esmorang-blessing-tree", inviteGate: true }, 200, cors);
     }
 
-    // POST /api/trees — create a new tree with unique 6-char code
+    // Admin endpoints for seeding hashed invite codes & inspecting stats
+    if (url.pathname === "/api/admin/invites/seed" && method === "POST") {
+      if (!isAdminAuthorized(request, env)) {
+        return jsonResponse({ ok: false, message: "管理员鉴权失败" }, 403, cors);
+      }
+      const res = await getInviteStub(env).fetch("https://invite.internal/internal/seed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: request.body,
+      });
+      return jsonResponse(await res.json(), res.status, cors);
+    }
+
+    if (url.pathname === "/api/admin/invites/stats" && method === "GET") {
+      if (!isAdminAuthorized(request, env)) {
+        return jsonResponse({ ok: false, message: "管理员鉴权失败" }, 403, cors);
+      }
+      const res = await getInviteStub(env).fetch("https://invite.internal/internal/stats");
+      return jsonResponse(await res.json(), res.status, cors);
+    }
+
+    // POST /api/invite/verify
+    if (method === "POST" && url.pathname === "/api/invite/verify") {
+      const res = await getInviteStub(env).fetch("https://invite.internal/internal/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: request.body,
+      });
+      return jsonResponse(await res.json(), res.status, cors);
+    }
+
+    // POST /api/trees — create a new tree (requires verified inviteCode + verifyToken)
     if (method === "POST" && url.pathname === "/api/trees") {
       const body = await request.json().catch(() => null);
       if (!body || typeof body !== "object") {
         return jsonResponse({ ok: false, message: "请求体格式无效" }, 400, cors);
       }
+
+      const inviteStub = getInviteStub(env);
+      const reserveRes = await inviteStub.fetch("https://invite.internal/internal/reserve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: body.inviteCode, verifyToken: body.verifyToken }),
+      });
+      const reserveData = await reserveRes.json();
+      if (!reserveRes.ok || !reserveData.ok) {
+        return jsonResponse(reserveData, reserveRes.status, cors);
+      }
+
+      const siteBase = String(env.PUBLIC_SITE_BASE || "https://esmorang.dev").replace(/\/+$/, "");
+      let createdRes = null;
+      let createdData = null;
       for (let attempt = 0; attempt < 5; attempt++) {
         const code = randomChars(6);
         const stub = env.TREE_ROOMS.get(env.TREE_ROOMS.idFromName(code));
@@ -327,11 +640,45 @@ export default {
           body: JSON.stringify({ ...body, code }),
         });
         if (res.status !== 409) {
-          const data = await res.json();
-          return jsonResponse(data, res.status, cors);
+          createdRes = res;
+          createdData = await res.json();
+          break;
         }
       }
-      return jsonResponse({ ok: false, message: "分配树号冲突，请重试" }, 503, cors);
+
+      if (!createdRes || !createdRes.ok || !createdData?.ok) {
+        if (!reserveData.reusable) {
+          await inviteStub.fetch("https://invite.internal/internal/release", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ codeHash: reserveData.codeHash }),
+          });
+        }
+        return jsonResponse(createdData || { ok: false, message: "分配树号冲突，请重试" }, createdRes?.status || 503, cors);
+      }
+
+      const treeUrl = `${siteBase}/workshop/christmas-tree/?tree=${encodeURIComponent(createdData.code)}`;
+      if (!reserveData.reusable) {
+        await inviteStub.fetch("https://invite.internal/internal/commit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            codeHash: reserveData.codeHash,
+            treeCode: createdData.code,
+            treeUrl,
+          }),
+        });
+      }
+
+      return jsonResponse(
+        {
+          ...createdData,
+          treeUrl,
+          reusable: Boolean(reserveData.reusable),
+        },
+        createdRes.status,
+        cors
+      );
     }
 
     // Routes scoped to /api/trees/:code...
@@ -366,6 +713,6 @@ export default {
       return jsonResponse(data, res.status, cors);
     }
 
-    return jsonResponse({ ok: false, message: "Not Found" }, 404, cors);
+    return jsonResponse({ ok: false, message: "Not Found" }, 404);
   },
 };

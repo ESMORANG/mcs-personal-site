@@ -308,6 +308,40 @@
 
   const TREE_API_ADAPTER = {
     getMode: () => backendMode,
+    async verifyInviteCode(code) {
+      const clean = String(code || "").trim().toUpperCase();
+      if (!clean) return { ok: false, message: "请输入有效的认证码" };
+      if (backendMode === "remote") {
+        const res = await fetch(`${TREE_API_BASE}/api/invite/verify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: clean }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          return { ok: false, message: data.message || "认证码无效或已失效，请核对后重试" };
+        }
+        return data;
+      }
+      const isLocalHost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+      if (!isLocalHost) {
+        return {
+          ok: false,
+          message: "认证码校验服务（tree-api.esmorang.dev）暂未连接，部署 Worker 后即可使用正式认证码交付",
+        };
+      }
+      if (clean === "LOCAL-DEV") {
+        return {
+          ok: true,
+          reusable: true,
+          alreadyRedeemed: false,
+          verifyToken: "local-dev-token",
+          message: "本地调试验证通过（仅 localhost 有效，线上统一走 Cloudflare Worker 核销真实认证码）",
+        };
+      }
+      return { ok: false, message: "本地离线演示模式仅接受测试码 LOCAL-DEV；正式认证码需连接 Worker 后端校验" };
+    },
+
     async getTree(code, ownerToken) {
       const cleanCode = String(code || "").trim().toUpperCase();
       if (backendMode === "remote") {
@@ -367,8 +401,12 @@
           body: JSON.stringify(payload),
         });
         const data = await res.json();
-        if (!res.ok || !data.ok) return { ok: false, message: data.message || "创建圣诞树失败" };
+        if (!res.ok || !data.ok) return { ok: false, status: res.status, ...data };
         return data;
+      }
+      const isLocalHost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+      if (!isLocalHost || !payload.verifyToken) {
+        return { ok: false, message: "请先完成认证码验证后再创建圣诞树" };
       }
       const db = loadLocalDb();
       let code = randomCode(6);
@@ -389,7 +427,7 @@
       };
       db[code] = tree;
       saveLocalDb(db);
-      return { ok: true, code, ownerToken: passcode, tree };
+      return { ok: true, code, ownerToken: passcode, reusable: true, treeUrl: getShareUrl(code), tree };
     },
 
     async addOrnament(code, payload) {
@@ -530,7 +568,18 @@
   const elOwnerReplyInput = document.getElementById("owner-reply-input");
   const btnDeleteOrnament = document.getElementById("btn-delete-ornament");
 
+  const elTreeInviteForm = document.getElementById("tree-invite-form");
+  const elTreeInviteInput = document.getElementById("tree-invite-input");
+  const btnVerifyTreeInvite = document.getElementById("btn-verify-tree-invite");
+  const elTreeInviteStatus = document.getElementById("tree-invite-status");
+  const elTreeRecoveredBox = document.getElementById("tree-recovered-box");
+  const elTreeRecoveredMsg = document.getElementById("tree-recovered-msg");
+  const elTreeRecoveredCode = document.getElementById("tree-recovered-code");
+  const btnCopyRecoveredTree = document.getElementById("btn-copy-recovered-tree");
+  const btnEnterRecoveredTree = document.getElementById("btn-enter-recovered-tree");
+
   const elCreateForm = document.getElementById("create-tree-form");
+  const btnSubmitCreate = document.getElementById("btn-submit-create");
   const elCreateUnlockPreset = document.getElementById("create-unlock-preset");
   const elCreateCustomWrap = document.getElementById("create-custom-time-wrap");
   const elCreateCustomInput = document.getElementById("create-unlock-custom");
@@ -555,6 +604,10 @@
   let pendingSlotIndex = null;
   let viewingOrnamentId = null;
   let lastCreatedInfo = null;
+  let verifiedInviteCode = "";
+  let verifiedInviteToken = "";
+  let verifiedInviteReusable = false;
+  let recoveredTreeInfo = null;
   let countdownTimer = null;
 
   function openModal(id) {
@@ -1298,11 +1351,108 @@
     if (b) b.addEventListener("click", () => openHangModal(null));
   });
 
+  function updateCreateGateUI() {
+    const unlocked = Boolean(verifiedInviteCode && verifiedInviteToken);
+    if (btnSubmitCreate) {
+      btnSubmitCreate.textContent = unlocked
+        ? verifiedInviteReusable
+          ? "立刻种下我的圣诞树（通用码可多次创建）"
+          : "立刻种下并交付我的圣诞树"
+        : "验证认证码后种树交付";
+    }
+    if (elTreeInviteStatus) {
+      elTreeInviteStatus.classList.toggle("is-verified", unlocked);
+    }
+  }
+
+  function showRecoveredTree(treeCode, treeUrl, msg) {
+    recoveredTreeInfo = { code: treeCode, url: treeUrl || getShareUrl(treeCode) };
+    if (elTreeRecoveredMsg) elTreeRecoveredMsg.textContent = msg || "该一次性认证码已兑换过，已为你找回上次创建的圣诞树：";
+    if (elTreeRecoveredCode) elTreeRecoveredCode.textContent = treeCode;
+    if (elTreeRecoveredBox) elTreeRecoveredBox.hidden = false;
+  }
+
   const btnOpenCreate = document.getElementById("btn-open-create");
   if (btnOpenCreate) {
     btnOpenCreate.addEventListener("click", () => {
       if (elCreateResultBox) elCreateResultBox.hidden = true;
+      updateCreateGateUI();
       openModal("modal-create");
+    });
+  }
+
+  if (elTreeInviteForm) {
+    elTreeInviteForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const raw = (elTreeInviteInput ? elTreeInviteInput.value : "").trim().toUpperCase();
+      if (!raw) {
+        ui.showToast("请先输入认证码");
+        return;
+      }
+      if (btnVerifyTreeInvite) {
+        btnVerifyTreeInvite.disabled = true;
+        btnVerifyTreeInvite.textContent = "验证中…";
+      }
+      try {
+        const res = await TREE_API_ADAPTER.verifyInviteCode(raw);
+        if (!res.ok) {
+          verifiedInviteCode = "";
+          verifiedInviteToken = "";
+          verifiedInviteReusable = false;
+          if (elTreeRecoveredBox) elTreeRecoveredBox.hidden = true;
+          if (elTreeInviteStatus) elTreeInviteStatus.textContent = res.message || "认证码无效或已失效";
+          updateCreateGateUI();
+          ui.showToast(res.message || "认证码无效或已失效");
+          return;
+        }
+        if (res.alreadyRedeemed && res.treeCode) {
+          verifiedInviteCode = "";
+          verifiedInviteToken = "";
+          verifiedInviteReusable = false;
+          if (elTreeInviteStatus) {
+            elTreeInviteStatus.textContent = res.message || "该一次性认证码已兑换，下方为你上次创建的圣诞树链接。";
+          }
+          showRecoveredTree(res.treeCode, res.treeUrl, "该一次性认证码已兑换过，已为你找回上次创建的专属圣诞树：");
+          updateCreateGateUI();
+          ui.showToast("已为你找回上次创建的圣诞树链接");
+          return;
+        }
+        verifiedInviteCode = raw;
+        verifiedInviteToken = res.verifyToken || "";
+        verifiedInviteReusable = Boolean(res.reusable);
+        if (elTreeRecoveredBox) elTreeRecoveredBox.hidden = true;
+        if (elTreeInviteStatus) {
+          elTreeInviteStatus.textContent =
+            res.message ||
+            (verifiedInviteReusable
+              ? "通用验证码验证通过！你可以在下方创建并交付专属圣诞祝福树。"
+              : "一次性认证码验证通过！种树交付后此码将自动核销失效。");
+        }
+        updateCreateGateUI();
+        ui.showToast("认证码验证通过，可以种树交付啦！");
+      } catch {
+        ui.showToast("校验服务暂时不可达，请稍后再试");
+      } finally {
+        if (btnVerifyTreeInvite) {
+          btnVerifyTreeInvite.disabled = false;
+          btnVerifyTreeInvite.textContent = "验证认证码";
+        }
+      }
+    });
+  }
+
+  if (btnCopyRecoveredTree) {
+    btnCopyRecoveredTree.addEventListener("click", () => {
+      if (!recoveredTreeInfo) return;
+      ui.copyText(recoveredTreeInfo.url, "已复制专属圣诞树链接");
+    });
+  }
+
+  if (btnEnterRecoveredTree) {
+    btnEnterRecoveredTree.addEventListener("click", async () => {
+      if (!recoveredTreeInfo) return;
+      closeModal("modal-create");
+      await loadTree(recoveredTreeInfo.code);
     });
   }
 
@@ -1315,6 +1465,11 @@
   if (elCreateForm) {
     elCreateForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!verifiedInviteCode || !verifiedInviteToken) {
+        if (elTreeInviteInput) elTreeInviteInput.focus();
+        ui.showToast("请先在第 1 步验证认证码，验证通过后即可种树交付");
+        return;
+      }
       const ownerName = (document.getElementById("create-owner-name")?.value || "").trim();
       if (!ownerName) return;
       const ownerAvatar = (document.getElementById("create-owner-avatar")?.value || "").trim() || ownerName.slice(0, 1).toUpperCase();
@@ -1333,24 +1488,54 @@
         unlockAt = new Date(elCreateCustomInput.value).toISOString();
       }
 
-      const res = await TREE_API_ADAPTER.createTree({
-        ownerName,
-        ownerAvatar,
-        title,
-        theme,
-        unlockAt,
-        allowAnonymous,
-      });
-      if (!res.ok) {
-        ui.showToast(res.message || "种树失败，请稍后重试");
-        return;
+      if (btnSubmitCreate) {
+        btnSubmitCreate.disabled = true;
+        btnSubmitCreate.textContent = "正在核销认证码并创建圣诞树…";
       }
-      savePasscode(res.code, res.ownerToken);
-      lastCreatedInfo = { code: res.code, ownerToken: res.ownerToken };
-      if (elCreatedCode) elCreatedCode.textContent = res.code;
-      if (elCreatedPasscode) elCreatedPasscode.textContent = res.ownerToken;
-      if (elCreateResultBox) elCreateResultBox.hidden = false;
-      ui.showToast("你的专属圣诞树已种好！");
+      try {
+        const res = await TREE_API_ADAPTER.createTree({
+          inviteCode: verifiedInviteCode,
+          verifyToken: verifiedInviteToken,
+          ownerName,
+          ownerAvatar,
+          title,
+          theme,
+          unlockAt,
+          allowAnonymous,
+        });
+        if (!res.ok) {
+          if (res.alreadyRedeemed && res.treeCode) {
+            showRecoveredTree(res.treeCode, res.treeUrl, "该一次性认证码已被兑换，这是对应的圣诞树链接：");
+            verifiedInviteCode = "";
+            verifiedInviteToken = "";
+            verifiedInviteReusable = false;
+          }
+          updateCreateGateUI();
+          ui.showToast(res.message || "种树失败，请稍后重试");
+          return;
+        }
+        savePasscode(res.code, res.ownerToken);
+        lastCreatedInfo = { code: res.code, ownerToken: res.ownerToken, treeUrl: res.treeUrl || getShareUrl(res.code) };
+        if (elCreatedCode) elCreatedCode.textContent = res.code;
+        if (elCreatedPasscode) elCreatedPasscode.textContent = res.ownerToken;
+        if (elCreateResultBox) elCreateResultBox.hidden = false;
+
+        if (!res.reusable) {
+          verifiedInviteCode = "";
+          verifiedInviteToken = "";
+          verifiedInviteReusable = false;
+          if (elTreeInviteStatus) {
+            elTreeInviteStatus.textContent = "当前一次性认证码已核销交付；若还需再种一棵树，请在上方输入新的认证码或通用验证码。";
+          }
+        }
+        updateCreateGateUI();
+        ui.showToast("你的专属圣诞祝福树已交付！");
+      } catch {
+        ui.showToast("网络请求失败，请稍后重试");
+      } finally {
+        if (btnSubmitCreate) btnSubmitCreate.disabled = false;
+        updateCreateGateUI();
+      }
     });
   }
 
