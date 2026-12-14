@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 132" width="720" height="132" role="img" aria-label="Clash Verge Rev 客户端图标">
+  <defs>
+    <linearGradient id="cvBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2B3252" />
+      <stop offset="100%" stop-color="#191D2E" />
+    </linearGradient>
+    <linearGradient id="iconTile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4A7CFF" />
+      <stop offset="100%" stop-color="#2554D6" />
+    </linearGradient>
+  </defs>
+  <rect width="720" height="132" rx="16" fill="url(#cvBg)" />
+  <rect x="1" y="1" width="718" height="130" rx="15" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" />
+
+  <!-- macOS-style App Icon Tile -->
+  <g transform="translate(26 22)">
+    <rect width="88" height="88" rx="22" fill="url(#iconTile)" />
+    <!-- Iconic Clash Verge cat silhouette -->
+    <g transform="translate(15 16)" fill="#FFFFFF">
+      <path d="M8 6 L20 16 Q29 13 38 16 L50 6 C53 4 56 6 55 10 L52 26 C55 32 55 41 49 48 C43 54 36 56 29 56 C22 56 15 54 9 48 C3 41 3 32 6 26 L3 10 C2 6 5 4 8 6 Z" />
+      <!-- Eyes -->
+      <ellipse cx="19" cy="34" rx="4.2" ry="4.8" fill="#1D2645" />
+      <ellipse cx="39" cy="34" rx="4.2" ry="4.8" fill="#1D2645" />
+      <!-- Nose -->
+      <polygon points="29,40 26,43.5 32,43.5" fill="#1D2645" />
+    </g>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="136" y="56" font-family="'Plus Jakarta Sans', 'Noto Sans SC', sans-serif" font-size="26" font-weight="700" fill="#FFFFFF">
+    Clash Verge Rev
+  </text>
+  <text x="136" y="86" font-family="'Plus Jakarta Sans', 'Noto Sans SC', sans-serif" font-size="14.5" fill="#B5C0D8">
+    开源跨平台代理客户端 · 支持一键导入订阅与 TUN 虚拟网卡模式
+  </text>
+
+  <!-- Platform pills -->
+  <g transform="translate(510 46)" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600">
+    <rect x="0" y="0" width="58" height="26" rx="13" fill="rgba(255,255,255,0.12)" />
+    <text x="29" y="17" text-anchor="middle" fill="#E6EDF8">macOS</text>
+    <rect x="66" y="0" width="58" height="26" rx="13" fill="rgba(255,255,255,0.12)" />
+    <text x="95" y="17" text-anchor="middle" fill="#E6EDF8">Win</text>
+    <rect x="132" y="0" width="56" height="26" rx="13" fill="rgba(255,255,255,0.12)" />
+    <text x="160" y="17" text-anchor="middle" fill="#E6EDF8">Linux</text>
+  </g>
+</svg>

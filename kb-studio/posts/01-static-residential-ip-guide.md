@@ -140,6 +140,8 @@ status: 已发布
 
 #### 1. 下载安装 Clash Verge Rev
 
+![Clash Verge Rev 开源跨平台代理客户端图标](/kb/assets/static-residential-ip/clash-verge-icon.svg)
+
 原版 Clash Verge 已停止维护，请直接从开源社区持续维护的官方仓库下载 **Clash Verge Rev**：
 
 - **官方下载页**：[https://github.com/clash-verge-rev/clash-verge-rev/releases](https://github.com/clash-verge-rev/clash-verge-rev/releases)
@@ -155,16 +157,22 @@ status: 已发布
 
 安装完成后先启动一次 Clash Verge Rev（macOS 首次启动若提示未知开发者，前往「系统设置 → 隐私与安全性」点「仍要打开」）。
 
-#### 2. 一键导入订阅配置
+#### 2. 一键导入订阅、切换家宽节点并开启 TUN 模式
 
 PeakPassVPN 后台直接支持 **一键导入**（点击下拉箭头也可以切换为 iOS / macOS 常用的 Shadowrocket、Clash Mi 或 Surge）：
 
 ![「订阅地址」卡片：默认选中 Clash（Verge / Mihomo / Meta），点击「在 Clash 中打开」一键导入](/kb/assets/static-residential-ip/04-clash-oneclick-import.jpg)
 
-1. 回到「我的套餐」右侧的 **「订阅地址」** 卡片，确认下拉选中 **Clash（Verge / Mihomo / Meta）**，直接点击 **「在 Clash 中打开」**，浏览器会自动唤起 Clash Verge Rev 并导入订阅；
-2. 如果浏览器没有自动唤起客户端，点击上方的 **「复制」** 按钮复制订阅地址，打开 Clash Verge Rev 左侧 **「订阅（Profiles）」**，粘贴到顶部输入框后点击 **「导入（Import）」**，再单击选中该配置卡片使其生效；
-3. 切换到左侧 **「代理（Proxies）」**，选中你的 **洛杉矶家宽 IP** 节点；
-4. 切换到左侧 **「设置（Settings）」**，打开 **「系统代理（System Proxy）」**；如果你要使用 **Antigravity (AGY)**、Claude Code、Codex 等桌面/命令行 AI 工具，**务必同时打开「虚拟网卡模式（TUN Mode）」**，确保所有底层请求和 DNS 都完整走静态住宅 IP 出口。
+1. 回到「我的套餐」右侧的 **「订阅地址」** 卡片，确认下拉选中 **Clash（Verge / Mihomo / Meta）**，直接点击 **「在 Clash 中打开」**，浏览器会自动唤起 Clash Verge Rev 并导入订阅（若未自动唤起，也可点「复制」粘贴到 Clash「订阅」页顶部输入框手动导入）；
+2. 导入成功后，Clash Verge 的 **「订阅」** 页面会显示 **`PPVPN`**（`www.peakpassvpn.com`）并处于选中状态，点击左侧 **「首页」** 切回主页：
+
+![导入成功后 Clash Verge「订阅」页会显示 PPVPN，选中后点击左侧「首页」](/kb/assets/static-residential-ip/step-09-clash-profile.jpg)
+
+3. 切回 **「首页」** 后，按红框完成最后两步即可正常使用：
+   - **选择家宽节点**：在右上角 **「当前节点」** 卡片里，将「节点」下拉框切换为 **「洛杉矶家宽 IP ①」**；
+   - **安装并开启 TUN（虚拟网卡模式）**：在左下角 **「网络设置」** 卡片里切换到 **「虚拟网卡模式」**，首次开启按提示安装服务模式 / 虚拟网卡服务，再打开下方开关看到 **「TUN 模式已启用，应用将通过虚拟网卡访问网络」** 即可（使用 **Antigravity (AGY)**、ChatGPT、Claude Code、Codex 等桌面/命令行工具时，开启 TUN 模式能确保底层请求与 DNS 全部走家宽出口）：
+
+![切回 Clash Verge「首页」：右上角选择「洛杉矶家宽 IP ①」，左下角安装并开启「虚拟网卡模式（TUN）」](/kb/assets/static-residential-ip/step-10-clash-home-tun.jpg)
 
 ---
 

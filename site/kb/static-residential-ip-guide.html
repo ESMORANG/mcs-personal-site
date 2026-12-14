@@ -111,15 +111,19 @@
 <ol><li>下载对应系统（Windows / macOS / 移动端）的安装包并完成安装；</li><li>打开客户端，使用刚刚注册的账号登录，选中已开通的洛杉矶家宽 IP 节点点击连接即可。</li></ol>
 <h3 id="方式二-使用-clash-verge-rev-一键导入配置-推荐">方式二：使用 Clash Verge Rev 一键导入配置（推荐）</h3>
 <h4 id="1-下载安装-clash-verge-rev">1. 下载安装 Clash Verge Rev</h4>
+<figure class="kb-figure"><img src="/kb/assets/static-residential-ip/clash-verge-icon.svg" alt="Clash Verge Rev 开源跨平台代理客户端图标" loading="lazy" /><figcaption>Clash Verge Rev 开源跨平台代理客户端图标</figcaption></figure>
 <p>原版 Clash Verge 已停止维护，请直接从开源社区持续维护的官方仓库下载 <strong>Clash Verge Rev</strong>：</p>
 <ul><li><strong>官方下载页</strong>：<a href="https://github.com/clash-verge-rev/clash-verge-rev/releases" target="_blank" rel="noopener noreferrer">https://github.com/clash-verge-rev/clash-verge-rev/releases</a></li></ul>
 <p>展开最新版（Latest）下方的 <strong>Assets</strong>，按本机系统选择对应安装包：</p>
 <div class="kb-table-wrap"><table><thead><tr><th>操作系统</th><th>芯片 / 架构</th><th>推荐安装包</th></tr></thead><tbody><tr><td>Windows 10 / 11</td><td>常规 64 位（x64）</td><td><code>Clash.Verge_x.x.x_x64-setup.exe</code></td></tr><tr><td>macOS</td><td>Apple Silicon（M1 / M2 / M3 / M4）</td><td><code>Clash.Verge_x.x.x_aarch64.dmg</code></td></tr><tr><td>macOS</td><td>Intel 芯片旧款 Mac</td><td><code>Clash.Verge_x.x.x_x64.dmg</code></td></tr><tr><td>Linux</td><td>x86_64 桌面端</td><td><code>.AppImage</code> 或 <code>.deb</code></td></tr></tbody></table></div>
 <p>安装完成后先启动一次 Clash Verge Rev（macOS 首次启动若提示未知开发者，前往「系统设置 → 隐私与安全性」点「仍要打开」）。</p>
-<h4 id="2-一键导入订阅配置">2. 一键导入订阅配置</h4>
+<h4 id="2-一键导入订阅-切换家宽节点并开启-tun-模式">2. 一键导入订阅、切换家宽节点并开启 TUN 模式</h4>
 <p>PeakPassVPN 后台直接支持 <strong>一键导入</strong>（点击下拉箭头也可以切换为 iOS / macOS 常用的 Shadowrocket、Clash Mi 或 Surge）：</p>
 <figure class="kb-figure"><img src="/kb/assets/static-residential-ip/04-clash-oneclick-import.jpg" alt="「订阅地址」卡片：默认选中 Clash（Verge / Mihomo / Meta），点击「在 Clash 中打开」一键导入" loading="lazy" /><figcaption>「订阅地址」卡片：默认选中 Clash（Verge / Mihomo / Meta），点击「在 Clash 中打开」一键导入</figcaption></figure>
-<ol><li>回到「我的套餐」右侧的 <strong>「订阅地址」</strong> 卡片，确认下拉选中 <strong>Clash（Verge / Mihomo / Meta）</strong>，直接点击 <strong>「在 Clash 中打开」</strong>，浏览器会自动唤起 Clash Verge Rev 并导入订阅；</li><li>如果浏览器没有自动唤起客户端，点击上方的 <strong>「复制」</strong> 按钮复制订阅地址，打开 Clash Verge Rev 左侧 <strong>「订阅（Profiles）」</strong>，粘贴到顶部输入框后点击 <strong>「导入（Import）」</strong>，再单击选中该配置卡片使其生效；</li><li>切换到左侧 <strong>「代理（Proxies）」</strong>，选中你的 <strong>洛杉矶家宽 IP</strong> 节点；</li><li>切换到左侧 <strong>「设置（Settings）」</strong>，打开 <strong>「系统代理（System Proxy）」</strong>；如果你要使用 <strong>Antigravity (AGY)</strong>、Claude Code、Codex 等桌面/命令行 AI 工具，<strong>务必同时打开「虚拟网卡模式（TUN Mode）」</strong>，确保所有底层请求和 DNS 都完整走静态住宅 IP 出口。</li></ol>
+<ol><li>回到「我的套餐」右侧的 <strong>「订阅地址」</strong> 卡片，确认下拉选中 <strong>Clash（Verge / Mihomo / Meta）</strong>，直接点击 <strong>「在 Clash 中打开」</strong>，浏览器会自动唤起 Clash Verge Rev 并导入订阅（若未自动唤起，也可点「复制」粘贴到 Clash「订阅」页顶部输入框手动导入）；</li><li>导入成功后，Clash Verge 的 <strong>「订阅」</strong> 页面会显示 <strong><code>PPVPN</code></strong>（<code>www.peakpassvpn.com</code>）并处于选中状态，点击左侧 <strong>「首页」</strong> 切回主页：</li></ol>
+<figure class="kb-figure"><img src="/kb/assets/static-residential-ip/step-09-clash-profile.jpg" alt="导入成功后 Clash Verge「订阅」页会显示 PPVPN，选中后点击左侧「首页」" loading="lazy" /><figcaption>导入成功后 Clash Verge「订阅」页会显示 PPVPN，选中后点击左侧「首页」</figcaption></figure>
+<ol><li>切回 <strong>「首页」</strong> 后，按红框完成最后两步即可正常使用：<ul><li><strong>选择家宽节点</strong>：在右上角 <strong>「当前节点」</strong> 卡片里，将「节点」下拉框切换为 <strong>「洛杉矶家宽 IP ①」</strong>；</li><li><strong>安装并开启 TUN（虚拟网卡模式）</strong>：在左下角 <strong>「网络设置」</strong> 卡片里切换到 <strong>「虚拟网卡模式」</strong>，首次开启按提示安装服务模式 / 虚拟网卡服务，再打开下方开关看到 <strong>「TUN 模式已启用，应用将通过虚拟网卡访问网络」</strong> 即可（使用 <strong>Antigravity (AGY)</strong>、ChatGPT、Claude Code、Codex 等桌面/命令行工具时，开启 TUN 模式能确保底层请求与 DNS 全部走家宽出口）：</li></ul></li></ol>
+<figure class="kb-figure"><img src="/kb/assets/static-residential-ip/step-10-clash-home-tun.jpg" alt="切回 Clash Verge「首页」：右上角选择「洛杉矶家宽 IP ①」，左下角安装并开启「虚拟网卡模式（TUN）」" loading="lazy" /><figcaption>切回 Clash Verge「首页」：右上角选择「洛杉矶家宽 IP ①」，左下角安装并开启「虚拟网卡模式（TUN）」</figcaption></figure>
 <hr />
 <h2 id="五-开启代理后-用-ipkk-com-验收节点质量">五、开启代理后：用 ipkk.com 验收节点质量</h2>
 <p>客户端开启连接后，不要急着直接登账号，先打开浏览器访问 <strong><a href="https://ipkk.com" target="_blank" rel="noopener noreferrer">https://ipkk.com</a></strong>，花 30 秒对照下面 <strong>4 项关键指标</strong> 做一次节点质量验收（对照文章开头那张实测结果图）：</p>
