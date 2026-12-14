@@ -2,6 +2,10 @@ name = "esmorang-blessing-tree-api"
 main = "src/index.js"
 compatibility_date = "2026-06-01"
 
+routes = [
+  { pattern = "tree-api.esmorang.dev", custom_domain = true }
+]
+
 [vars]
 ALLOWED_ORIGINS = "https://esmorang.dev,https://www.esmorang.dev,http://localhost:8080,http://127.0.0.1:8080"
 PUBLIC_SITE_BASE = "https://esmorang.dev"

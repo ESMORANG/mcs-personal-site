@@ -551,6 +551,14 @@ export class TreeRoomDO {
       return jsonResponse({ ok: true });
     }
 
+    // POST /internal/rotate-owner (admin-only recovery of owner passcode)
+    if (method === "POST" && url.pathname === "/internal/rotate-owner") {
+      const ownerToken = `TREE-${randomChars(4)}-${randomChars(4)}`;
+      tree.ownerTokenHash = await sha256Hex(ownerToken);
+      await this.state.storage.put("tree", tree);
+      return jsonResponse({ ok: true, code: tree.code, ownerToken });
+    }
+
     return jsonResponse({ ok: false, message: "Not Found" }, 404);
   }
 }
@@ -597,6 +605,51 @@ export default {
         return jsonResponse({ ok: false, message: "管理员鉴权失败" }, 403, cors);
       }
       const res = await getInviteStub(env).fetch("https://invite.internal/internal/stats");
+      return jsonResponse(await res.json(), res.status, cors);
+    }
+
+    // Admin idempotent seed for default showcase tree (e.g. ESMO26)
+    if (url.pathname === "/api/admin/trees/seed-demo" && method === "POST") {
+      if (!isAdminAuthorized(request, env)) {
+        return jsonResponse({ ok: false, message: "管理员鉴权失败" }, 403, cors);
+      }
+      const body = await request.json().catch(() => null);
+      const code = String(body?.code || "ESMO26").trim().toUpperCase();
+      if (!isValidTreeCode(code)) {
+        return jsonResponse({ ok: false, message: "树号格式无效" }, 400, cors);
+      }
+      const stub = env.TREE_ROOMS.get(env.TREE_ROOMS.idFromName(code));
+      const res = await stub.fetch("https://tree.internal/internal/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code,
+          ownerName: body?.ownerName || "ESMORANG",
+          ownerAvatar: body?.ownerAvatar || "E",
+          title: body?.title || "来给我的圣诞树挂个祝福吧",
+          theme: body?.theme || "twilight-lake",
+          unlockAt: body?.unlockAt || "2026-12-24T20:00:00+08:00",
+          allowAnonymous: true,
+        }),
+      });
+      const data = await res.json();
+      if (res.status === 409) {
+        return jsonResponse({ ok: true, alreadyExists: true, code }, 200, cors);
+      }
+      return jsonResponse(data, res.status, cors);
+    }
+
+    if (url.pathname === "/api/admin/trees/rotate-owner" && method === "POST") {
+      if (!isAdminAuthorized(request, env)) {
+        return jsonResponse({ ok: false, message: "管理员鉴权失败" }, 403, cors);
+      }
+      const body = await request.json().catch(() => null);
+      const code = String(body?.code || "").trim().toUpperCase();
+      if (!isValidTreeCode(code)) {
+        return jsonResponse({ ok: false, message: "树号格式无效" }, 400, cors);
+      }
+      const stub = env.TREE_ROOMS.get(env.TREE_ROOMS.idFromName(code));
+      const res = await stub.fetch("https://tree.internal/internal/rotate-owner", { method: "POST" });
       return jsonResponse(await res.json(), res.status, cors);
     }
 
