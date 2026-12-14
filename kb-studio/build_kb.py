@@ -12,11 +12,14 @@ from __future__ import annotations
 import html
 import json
 import re
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 POSTS_DIR = ROOT / "kb-studio" / "posts"
+ASSETS_SRC_DIR = ROOT / "kb-studio" / "assets"
 OUT_DIR = ROOT / "site" / "kb"
+ASSETS_OUT_DIR = OUT_DIR / "assets"
 
 
 def parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
@@ -51,6 +54,17 @@ def render_inline(text: str) -> str:
 
     safe = re.sub(r"`([^`]+)`", stash_code, text)
     safe = html.escape(safe)
+
+    # Images ![alt](url) — allow only safe relative/https paths
+    def replace_image(m: re.Match[str]) -> str:
+        alt = m.group(1)
+        src = m.group(2).strip()
+        if src.startswith(("https://", "/")):
+            caption = f"<figcaption>{alt}</figcaption>" if alt else ""
+            return f'<figure class="kb-figure"><img src="{src}" alt="{alt}" loading="lazy" />{caption}</figure>'
+        return alt
+
+    safe = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", replace_image, safe)
 
     # Links [label](url) — allow only safe schemes/paths
     def replace_link(m: re.Match[str]) -> str:
@@ -177,6 +191,33 @@ def markdown_to_html(md: str) -> tuple[str, list[dict[str, object]]]:
             out.append("<ol>" + "".join(items) + "</ol>")
             continue
 
+        # Markdown table (header | separator | rows)
+        if "|" in stripped and i + 1 < n and re.match(r"^\s*\|?[\s:-]+\|[\s|:-]*$", lines[i + 1].strip()):
+            def split_cells(row_line: str) -> list[str]:
+                row = row_line.strip().strip("|")
+                return [c.strip() for c in row.split("|")]
+
+            headers = split_cells(lines[i])
+            i += 2
+            body_rows: list[list[str]] = []
+            while i < n and lines[i].strip() and "|" in lines[i]:
+                body_rows.append(split_cells(lines[i]))
+                i += 1
+            thead = "<thead><tr>" + "".join(f"<th>{render_inline(h)}</th>" for h in headers) + "</tr></thead>"
+            tbody_rows = [
+                "<tr>" + "".join(f"<td>{render_inline(c)}</td>" for c in r) + "</tr>"
+                for r in body_rows
+            ]
+            out.append(f'<div class="kb-table-wrap"><table>{thead}<tbody>{"".join(tbody_rows)}</tbody></table></div>')
+            continue
+
+        # Standalone image line
+        img_m = re.fullmatch(r"!\[([^\]]*)\]\(([^)]+)\)", stripped)
+        if img_m:
+            out.append(render_inline(stripped))
+            i += 1
+            continue
+
         # Paragraph
         para_lines: list[str] = []
         while i < n and lines[i].strip() and not re.match(r"^(#{2,4}\s+|```|>|[-*]\s+|\d+\.\s+|[-*_]{3,}$)", lines[i].strip()):
@@ -244,6 +285,14 @@ def render_shell(title: str, description: str, canonical: str, body_html: str) -
 
 def build() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    if ASSETS_SRC_DIR.exists():
+        ASSETS_OUT_DIR.mkdir(parents=True, exist_ok=True)
+        for asset in ASSETS_SRC_DIR.rglob("*"):
+            if asset.is_file():
+                rel = asset.relative_to(ASSETS_SRC_DIR)
+                dest = ASSETS_OUT_DIR / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(asset, dest)
     md_files = sorted(POSTS_DIR.glob("*.md"))
     posts: list[dict[str, object]] = []
 
@@ -398,8 +447,8 @@ def build() -> None:
         <p id="kb-empty-state" class="kb-empty-state" hidden>没有匹配到相关教程，换个关键词或切换「全部专题」试试。</p>
 
         <div class="inline-callout" style="margin-top: 40px;">
-          <p><strong>即将更新：</strong>《如何开通与配置住宅 IP 实践教程》等实操文章正在陆续整理入库，后续写完直接发布在这里。</p>
-          <a class="btn btn-secondary" href="/workshop/">先去个人工坊逛逛</a>
+          <p><strong>持续更新中：</strong>这里会陆续沉淀更多实操教程与排错记录，欢迎常来看看，或去个人工坊体验互动小作品。</p>
+          <a class="btn btn-secondary" href="/workshop/">去个人工坊逛逛</a>
         </div>
       </div>
     </section>

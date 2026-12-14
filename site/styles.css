@@ -1824,6 +1824,52 @@ button:focus-visible {
   border-radius: 6px;
 }
 
+.kb-figure {
+  margin: 20px 0;
+  padding: 10px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.kb-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 5px;
+  margin-inline: auto;
+}
+
+.kb-figure figcaption {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.kb-table-wrap {
+  margin: 18px 0;
+  overflow-x: auto;
+}
+
+.kb-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.kb-prose th,
+.kb-prose td {
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  text-align: left;
+}
+
+.kb-prose th {
+  background: var(--paper);
+  font-weight: 600;
+}
+
 .code-block-wrap {
   margin: 16px 0;
   border: 1px solid var(--rule);
