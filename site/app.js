@@ -68,4 +68,14 @@
   }
 
   window.ESMORANG_UI = { showToast, copyText };
+
+  // 4. Declarative clipboard copy triggers (CSP-safe, no inline handlers)
+  document.querySelectorAll("[data-copy-text]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const text = btn.getAttribute("data-copy-text");
+      if (!text) return;
+      const msg = btn.getAttribute("data-copy-msg") || "已复制到剪贴板";
+      copyText(text, msg);
+    });
+  });
 })();

@@ -678,6 +678,8 @@ test("首页标语、个人资料项目卡与全站新 Logo 保持一致", () =>
   const logoSvg = readUtf8("site/assets/logo.svg");
   assert.ok(faviconSvg.includes('id="mark-path"') && logoSvg.includes('id="mark-path"'), "favicon.svg 与 logo.svg 应使用新版手写环形徽标");
   const stylesCss = readUtf8("site/styles.css");
+  assert.ok(/\.header-inner\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-columns:\s*1fr auto 1fr;/.test(stylesCss), ".header-inner 应使用 1fr auto 1fr 网格将主导航居中");
+  assert.ok(/\.site-nav\s*\{[\s\S]*justify-self:\s*center;/.test(stylesCss), ".site-nav 应在桌面端顶栏水平居中");
   assert.ok(/\.brand\s*\{[\s\S]*align-items:\s*center;[\s\S]*line-height:\s*1;/.test(stylesCss), ".brand 必须使用 align-items: center 与 line-height: 1 对齐 Logo 与文字");
   for (const rel of [
     "site/index.html",
@@ -722,4 +724,34 @@ test("提交前密钥防泄漏 hook 与 CI 扫描配置完整", () => {
   }
   const ci = readUtf8(".github/workflows/ci.yml");
   assert.ok(ci.includes("Secret Scan (Gitleaks)"), "ci.yml 必须包含 Secret Scan (Gitleaks) job");
+});
+
+test("个人工坊置顶接入 AI 工具充值个人店铺并保持重排分区顺序", () => {
+  const workshopHtml = readUtf8("site/workshop/index.html");
+  const idxShop = workshopHtml.indexOf('id="ai-recharge-shop"');
+  const idxCatalog = workshopHtml.indexOf('id="workshop-catalog"');
+  const idxGallery = workshopHtml.indexOf('id="gallery"');
+  const idxStudio = workshopHtml.indexOf('id="card-studio"');
+  assert.ok(
+    idxShop >= 0 && idxCatalog > idxShop && idxGallery > idxCatalog && idxStudio > idxGallery,
+    "个人工坊板块顺序应为：置顶 AI 工具充值店铺 -> 互动数字作品 -> 3D 贺卡展厅 -> 实时定制台"
+  );
+  assert.ok(
+    workshopHtml.includes('href="https://linlinai.com/r/E08B8B"'),
+    "个人工坊必须包含 AI 工具充值个人店铺链接 https://linlinai.com/r/E08B8B"
+  );
+  assert.ok(
+    workshopHtml.includes('data-copy-text="https://linlinai.com/r/E08B8B"'),
+    "个人工坊应提供一键复制店铺链接按钮"
+  );
+  const appJs = readUtf8("site/app.js");
+  assert.ok(
+    appJs.includes('querySelectorAll("[data-copy-text]")'),
+    "app.js 应通过无内联事件方式绑定 data-copy-text 复制按钮"
+  );
+  const indexHtml = readUtf8("site/index.html");
+  assert.ok(
+    indexHtml.includes("AI 工具充值个人店铺"),
+    "首页应同步展示 AI 工具充值个人店铺"
+  );
 });
