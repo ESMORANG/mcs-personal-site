@@ -663,6 +663,7 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
 
 test("首页标语、个人资料项目卡与全站新 Logo 保持一致", () => {
   const indexHtml = readUtf8("site/index.html");
+  assert.ok(indexHtml.includes("你好，叫我莫让就好。"), "首页问候语应改为叫我莫让");
   assert.ok(indexHtml.includes("在校工科大学生，正在做有温度的 AI 工具与互动作品～"), "首页主标题应已更新");
   assert.ok(indexHtml.includes("（互动数字作品，AI工具充值）"), "首页导语括号内容应已更新");
   assert.equal(indexHtml.includes("工程建模"), false, "首页个人资料简介不应再提及已删除的工程建模项目");

@@ -95,18 +95,18 @@ button:focus-visible {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: var(--ink);
   line-height: 1;
 }
 
 .brand-logo {
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   display: block;
   flex-shrink: 0;
   align-self: center;
-  transform: translateY(1px);
+  transform: translateY(-2px);
 }
 
 .brand:hover {

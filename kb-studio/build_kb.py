@@ -277,13 +277,13 @@ def render_shell(title: str, description: str, canonical: str, body_html: str) -
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261214" />
+  <link rel="stylesheet" href="/styles.css?v=20261214b" />
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="/" aria-label="ESMORANG 首页">
-        <img class="brand-logo" src="/assets/logo.svg" alt="" width="30" height="30" />
+        <img class="brand-logo" src="/assets/logo.svg" alt="" width="26" height="26" />
         <span class="brand-mark">ESMORANG</span>
       </a>
       <nav class="site-nav" aria-label="主导航">
