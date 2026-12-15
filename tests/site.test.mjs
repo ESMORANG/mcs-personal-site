@@ -1055,3 +1055,70 @@ test("3D 贺卡展开内页左页统一为纯净纸纹，且渲染器修复 pain
     "greeting-card.js 的 Eu() 调用 fx() 时应透传 !!r.paint"
   );
 });
+
+test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效无冲突", () => {
+  const styles = readUtf8("site/styles.css");
+  const treeCss = readUtf8("site/workshop/christmas-tree/tree-wall.css");
+
+  const versionedPages = [
+    "site/index.html",
+    "site/kb/index.html",
+    "site/kb/welcome-and-roadmap.html",
+    "site/kb/static-residential-ip-guide.html",
+    "site/workshop/index.html",
+    "site/profile/index.html",
+    "site/workshop/christmas-tree/index.html",
+    "site/404.html",
+  ];
+  for (const rel of versionedPages) {
+    const html = readUtf8(rel);
+    assert.ok(
+      html.includes('/styles.css?v=20261215a"'),
+      `${rel} 应统一引用最新 styles.css?v=20261215a`
+    );
+  }
+  assert.ok(
+    readUtf8("site/workshop/christmas-tree/index.html").includes('tree-wall.css?v=20261215a"'),
+    "圣诞树页应为 tree-wall.css 附加版本号防止缓存残留"
+  );
+
+  // 1. 知识宝库长链接移动端防溢出与表格最小宽度保护
+  assert.ok(
+    /\.kb-prose a,\s*\.kb-prose li\s*\{[\s\S]*?overflow-wrap:\s*anywhere;/.test(styles),
+    "styles.css 应保证知识宝库正文长链接在移动端自动折行不溢出"
+  );
+  assert.ok(
+    /\.kb-prose table\s*\{[\s\S]*?min-width:\s*480px;/.test(styles),
+    "styles.css 应在移动端为知识宝库表格设置最小宽度，避免首列被挤压成单字竖排"
+  );
+
+  // 2. 个人工坊小作品卡底栏基线对齐 + 定制台按钮等高 + 第 5 字体卡整行补齐
+  assert.ok(
+    /\.workshop-card-actions\s*\{[\s\S]*?margin-top:\s*auto;/.test(styles),
+    "个人工坊互动作品卡底栏应使用 margin-top: auto 保持三卡基线对齐"
+  );
+  assert.ok(
+    /\.studio-switcher \.tab-btn,\s*\.studio-switcher \.btn\s*\{[\s\S]*?min-height:\s*40px;/.test(styles),
+    "3D 贺卡定制台右上角两个切换按钮应保持统一高度"
+  );
+  assert.ok(
+    /\.font-chip:last-child:nth-child\(odd\)\s*\{[\s\S]*?grid-column:\s*1 \/ -1;/.test(styles),
+    "正文字体选择器奇数末项应跨满两列，消除留白缺口"
+  );
+
+  // 3. Gemini 星星悬停采用独立 scale/rotate 属性避免与浮动画 transform 冲突
+  assert.ok(
+    /\.ai-mini-card:hover \.gemini-star-core\s*\{[\s\S]*?scale:\s*1\.09;[\s\S]*?rotate:\s*8deg;/.test(styles),
+    "Gemini 星标悬停应使用独立 scale/rotate 属性与浮动关键帧平滑叠加"
+  );
+
+  // 4. 圣诞树按钮区规整为 2 列网格且支持 prefers-reduced-motion
+  assert.ok(
+    /\.action-btn-grid\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/.test(treeCss),
+    "圣诞树右侧操作按钮应采用对称 2 列网格"
+  );
+  assert.ok(
+    /@media \(prefers-reduced-motion: reduce\)/.test(treeCss),
+    "tree-wall.css 应尊重用户减少动态效果偏好"
+  );
+});
