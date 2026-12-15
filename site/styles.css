@@ -1790,12 +1790,21 @@ button:focus-visible {
   gap: 14px;
   box-shadow: 0 8px 24px rgba(22, 27, 34, 0.045);
   transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.ai-product-card:hover {
+.ai-product-card.is-expanded {
   border-color: #C7C3B6;
   box-shadow: 0 14px 34px rgba(22, 27, 34, 0.075);
   transform: translateY(-2px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ai-product-card:hover {
+    border-color: #C7C3B6;
+    box-shadow: 0 14px 34px rgba(22, 27, 34, 0.075);
+    transform: translateY(-2px);
+  }
 }
 
 .ai-product-head {
@@ -1833,7 +1842,7 @@ button:focus-visible {
   line-height: 1.4;
 }
 
-/* Fanned Membership Card Deck (replicates storefront interaction in pure CSS) */
+/* Fanned Membership Card Deck (desktop hover + touch tap toggle) */
 .ai-deck-stage {
   position: relative;
   height: 224px;
@@ -1843,6 +1852,14 @@ button:focus-visible {
   overflow: hidden;
   border-radius: 12px;
   background: radial-gradient(circle at 50% 54%, rgba(246, 245, 240, 0.9), rgba(255, 255, 255, 0) 74%);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ai-deck-stage:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
 }
 
 .ai-deck {
@@ -1935,29 +1952,47 @@ button:focus-visible {
   box-shadow: 0 14px 30px rgba(22, 27, 34, 0.12);
 }
 
-/* Hover / keyboard focus: smoothly fan out into a 2x2 inspect grid */
-.ai-product-card:hover .ai-tier-card.is-slot-3,
-.ai-product-card:focus-within .ai-tier-card.is-slot-3 {
+/* Expanded (touch tap / keyboard) & desktop hover: smoothly fan out into a 2x2 inspect grid */
+.ai-product-card.is-expanded .ai-tier-card.is-slot-3 {
   transform: translate(-84px, -46px) rotate(-3deg) scale(0.76);
   box-shadow: 0 8px 18px rgba(22, 27, 34, 0.08);
 }
 
-.ai-product-card:hover .ai-tier-card.is-slot-2,
-.ai-product-card:focus-within .ai-tier-card.is-slot-2 {
+.ai-product-card.is-expanded .ai-tier-card.is-slot-2 {
   transform: translate(84px, -46px) rotate(3deg) scale(0.76);
   box-shadow: 0 8px 18px rgba(22, 27, 34, 0.08);
 }
 
-.ai-product-card:hover .ai-tier-card.is-slot-1,
-.ai-product-card:focus-within .ai-tier-card.is-slot-1 {
+.ai-product-card.is-expanded .ai-tier-card.is-slot-1 {
   transform: translate(-84px, 46px) rotate(-3deg) scale(0.76);
   box-shadow: 0 8px 18px rgba(22, 27, 34, 0.08);
 }
 
-.ai-product-card:hover .ai-tier-card.is-slot-4,
-.ai-product-card:focus-within .ai-tier-card.is-slot-4 {
+.ai-product-card.is-expanded .ai-tier-card.is-slot-4 {
   transform: translate(84px, 46px) rotate(3deg) scale(0.76);
   box-shadow: 0 10px 22px rgba(22, 27, 34, 0.1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ai-product-card:hover .ai-tier-card.is-slot-3 {
+    transform: translate(-84px, -46px) rotate(-3deg) scale(0.76);
+    box-shadow: 0 8px 18px rgba(22, 27, 34, 0.08);
+  }
+
+  .ai-product-card:hover .ai-tier-card.is-slot-2 {
+    transform: translate(84px, -46px) rotate(3deg) scale(0.76);
+    box-shadow: 0 8px 18px rgba(22, 27, 34, 0.08);
+  }
+
+  .ai-product-card:hover .ai-tier-card.is-slot-1 {
+    transform: translate(-84px, 46px) rotate(-3deg) scale(0.76);
+    box-shadow: 0 8px 18px rgba(22, 27, 34, 0.08);
+  }
+
+  .ai-product-card:hover .ai-tier-card.is-slot-4 {
+    transform: translate(84px, 46px) rotate(3deg) scale(0.76);
+    box-shadow: 0 10px 22px rgba(22, 27, 34, 0.1);
+  }
 }
 
 .ai-product-foot {
@@ -1993,65 +2028,293 @@ button:focus-visible {
   font-size: 0.9rem;
 }
 
-/* Secondary Storefront Cards (Gemini 3-month & Codex Credits) */
+/* Secondary Storefront Cards (Gemini 3-month & Codex Credits — animated visual stages) */
 .ai-store-secondary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 22px;
 }
 
 .ai-mini-card {
   background: var(--surface);
   border: 1px solid var(--rule);
-  border-radius: 14px;
-  padding: 18px 20px;
+  border-radius: 18px;
+  padding: 22px 24px 20px;
   display: flex;
-  align-items: center;
-  gap: 16px;
-  box-shadow: 0 4px 14px rgba(22, 27, 34, 0.035);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 6px 20px rgba(22, 27, 34, 0.04);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 .ai-mini-card:hover {
   border-color: #C7C3B6;
-  box-shadow: 0 10px 24px rgba(22, 27, 34, 0.065);
+  box-shadow: 0 14px 32px rgba(22, 27, 34, 0.07);
   transform: translateY(-2px);
 }
 
-.ai-mini-visual {
-  width: 58px;
-  height: 58px;
+.ai-mini-stage {
+  position: relative;
+  height: 164px;
   border-radius: 14px;
-  flex-shrink: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  user-select: none;
 }
 
-.ai-mini-visual-gemini {
-  background: linear-gradient(145deg, #EEF2FA 0%, #E7E3F6 100%);
+/* Gemini 3-month: lavender canvas + blue-violet 4-point star + orbital rings & starlets */
+.ai-mini-stage-gemini {
+  background: linear-gradient(142deg, #F4F0FD 0%, #EAE3FA 56%, #E2D9F9 100%);
+  border: 1px solid rgba(114, 93, 212, 0.15);
+}
+
+.gemini-aurora {
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(123, 97, 255, 0.22) 0%, rgba(75, 139, 255, 0.1) 48%, rgba(255, 255, 255, 0) 74%);
+  animation: gemini-aurora-pulse 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.gemini-orbit-svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  max-width: 320px;
+  display: block;
+}
+
+.gemini-orbit-group {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gemini-orbit-drift 9s ease-in-out infinite;
+}
+
+.gemini-star-core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gemini-star-float 4.2s ease-in-out infinite;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ai-mini-card:hover .gemini-star-core {
+  transform: scale(1.08) rotate(6deg);
+}
+
+.gemini-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gemini-twinkle 3.2s ease-in-out infinite;
+}
+
+.gemini-sparkle-2 {
+  animation-delay: 1.1s;
+}
+
+.gemini-sparkle-3 {
+  animation-delay: 2.1s;
+}
+
+.gemini-dot {
+  animation: gemini-dot-pulse 3.6s ease-in-out infinite;
+}
+
+.gemini-dot-b {
+  animation-delay: 1.2s;
+}
+
+.gemini-dot-c {
+  animation-delay: 2.4s;
+}
+
+.gemini-explore-note {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  z-index: 2;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: rgba(83, 68, 146, 0.78);
+}
+
+/* Codex Credits: airy sky-blue card face + black rounded icon + CODEX / 点数 */
+.ai-mini-stage-codex {
+  background: linear-gradient(142deg, #ECF5FE 0%, #DFEDFC 56%, #D3E6FA 100%);
   border: 1px solid rgba(30, 77, 140, 0.14);
+  flex-direction: column;
+  gap: 14px;
 }
 
-.ai-mini-visual-codex {
-  background: var(--ink);
-  color: #F6F5F0;
-  border: 1px solid rgba(22, 27, 34, 0.18);
+.codex-stage-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(30, 77, 140, 0.13) 1px, transparent 1px);
+  background-size: 16px 16px;
+  mask-image: linear-gradient(135deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.05) 75%);
+  -webkit-mask-image: linear-gradient(135deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.05) 75%);
+  pointer-events: none;
 }
 
-.codex-glyph {
+.codex-stage-sheen {
+  position: absolute;
+  top: -40%;
+  left: -60%;
+  width: 52%;
+  height: 180%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.46), transparent);
+  transform: rotate(22deg);
+  animation: codex-sheen-sweep 5.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.codex-badge-group {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ai-mini-card:hover .codex-badge-group {
+  transform: translateY(-3px) scale(1.03);
+}
+
+.codex-icon-box {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, #212834 0%, #10141B 100%);
+  color: #F6F8FB;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-mono);
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.48rem;
+  font-weight: 700;
   letter-spacing: -0.04em;
+  box-shadow: 0 12px 24px rgba(16, 28, 48, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  animation: codex-icon-bob 4.4s ease-in-out infinite;
+}
+
+.codex-cursor {
+  display: inline-block;
+  margin-left: 1px;
+  animation: codex-cursor-blink 1.15s steps(2, start) infinite;
+}
+
+.codex-wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+}
+
+.codex-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #2E5280;
+  margin-bottom: 3px;
+}
+
+.codex-big-title {
+  font-family: var(--font-sans);
+  font-size: 2.02rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #102542;
+}
+
+.codex-pill-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.codex-credit-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #1E4D8C;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(30, 77, 140, 0.14);
+  box-shadow: 0 3px 8px rgba(18, 44, 82, 0.06);
+  transition: transform 0.28s ease, background-color 0.28s ease;
+}
+
+.ai-mini-card:hover .codex-credit-pill {
+  background: rgba(255, 255, 255, 0.94);
+  transform: translateY(-2px);
+}
+
+.ai-mini-card:hover .codex-credit-pill:nth-child(2) {
+  transition-delay: 0.04s;
+}
+
+.ai-mini-card:hover .codex-credit-pill:nth-child(3) {
+  transition-delay: 0.08s;
+}
+
+@keyframes gemini-aurora-pulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.72; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+
+@keyframes gemini-orbit-drift {
+  0%, 100% { transform: rotate(-2.5deg) scale(0.99); }
+  50% { transform: rotate(2.5deg) scale(1.02); }
+}
+
+@keyframes gemini-star-float {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.04); }
+}
+
+@keyframes gemini-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+@keyframes gemini-dot-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+@keyframes codex-icon-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes codex-cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+
+@keyframes codex-sheen-sweep {
+  0%, 62% { transform: translateX(0) rotate(22deg); opacity: 0; }
+  74% { opacity: 0.85; }
+  100% { transform: translateX(460%) rotate(22deg); opacity: 0; }
 }
 
 .ai-mini-body {
-  flex: 1;
-  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
 }
 
 .ai-mini-head {
@@ -2064,14 +2327,15 @@ button:focus-visible {
 
 .ai-mini-head h3 {
   margin: 0;
-  font-size: 1.06rem;
+  font-family: var(--font-sans);
+  font-size: 1.18rem;
   font-weight: 700;
   color: var(--ink);
 }
 
 .ai-mini-body p {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   color: var(--muted);
   line-height: 1.55;
 }
@@ -2082,7 +2346,8 @@ button:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid #EFECE4;
 }
 
 .ai-mini-note {
@@ -2926,29 +3191,50 @@ body.kb-lightbox-open {
     font-size: 1.22rem;
   }
 
-  .ai-product-card:hover .ai-tier-card.is-slot-3,
-  .ai-product-card:focus-within .ai-tier-card.is-slot-3 {
+  .ai-product-card.is-expanded .ai-tier-card.is-slot-3 {
     transform: translate(-66px, -38px) rotate(-2deg) scale(0.72);
   }
 
-  .ai-product-card:hover .ai-tier-card.is-slot-2,
-  .ai-product-card:focus-within .ai-tier-card.is-slot-2 {
+  .ai-product-card.is-expanded .ai-tier-card.is-slot-2 {
     transform: translate(66px, -38px) rotate(2deg) scale(0.72);
   }
 
-  .ai-product-card:hover .ai-tier-card.is-slot-1,
-  .ai-product-card:focus-within .ai-tier-card.is-slot-1 {
+  .ai-product-card.is-expanded .ai-tier-card.is-slot-1 {
     transform: translate(-66px, 38px) rotate(-2deg) scale(0.72);
   }
 
-  .ai-product-card:hover .ai-tier-card.is-slot-4,
-  .ai-product-card:focus-within .ai-tier-card.is-slot-4 {
+  .ai-product-card.is-expanded .ai-tier-card.is-slot-4 {
     transform: translate(66px, 38px) rotate(2deg) scale(0.72);
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .ai-product-card:hover .ai-tier-card.is-slot-3 {
+      transform: translate(-66px, -38px) rotate(-2deg) scale(0.72);
+    }
+
+    .ai-product-card:hover .ai-tier-card.is-slot-2 {
+      transform: translate(66px, -38px) rotate(2deg) scale(0.72);
+    }
+
+    .ai-product-card:hover .ai-tier-card.is-slot-1 {
+      transform: translate(-66px, 38px) rotate(-2deg) scale(0.72);
+    }
+
+    .ai-product-card:hover .ai-tier-card.is-slot-4 {
+      transform: translate(66px, 38px) rotate(2deg) scale(0.72);
+    }
+  }
+
   .ai-mini-card {
-    align-items: flex-start;
-    padding: 16px;
+    padding: 18px 18px 16px;
+  }
+
+  .ai-mini-stage {
+    height: 148px;
+  }
+
+  .codex-big-title {
+    font-size: 1.76rem;
   }
 
   .workshop-closing-bar {
@@ -2975,8 +3261,20 @@ body.kb-lightbox-open {
   .gallery-card:hover img,
   .workshop-card:hover,
   .ai-product-card:hover,
+  .ai-product-card.is-expanded,
   .ai-mini-card:hover,
   .kb-card:hover {
     transform: none;
+  }
+
+  .gemini-aurora,
+  .gemini-orbit-group,
+  .gemini-star-core,
+  .gemini-sparkle,
+  .gemini-dot,
+  .codex-icon-box,
+  .codex-cursor,
+  .codex-stage-sheen {
+    animation: none;
   }
 }

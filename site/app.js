@@ -78,4 +78,68 @@
       copyText(text, msg);
     });
   });
+
+  // 5. Touch & keyboard tap-to-expand for AI shop deck cards (desktop hover stays pure CSS)
+  const aiDeckCards = Array.from(document.querySelectorAll(".ai-product-card"));
+  if (aiDeckCards.length > 0) {
+    const syncExpanded = (targetCard, nextExpanded) => {
+      aiDeckCards.forEach((card) => {
+        const isOpen = card === targetCard ? nextExpanded : false;
+        card.classList.toggle("is-expanded", isOpen);
+        const stage = card.querySelector(".ai-deck-stage");
+        if (stage) {
+          stage.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        }
+        if (!isOpen && card.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+      });
+    };
+
+    const collapseAllCards = () => {
+      aiDeckCards.forEach((card) => {
+        card.classList.remove("is-expanded");
+        const stage = card.querySelector(".ai-deck-stage");
+        if (stage) {
+          stage.setAttribute("aria-expanded", "false");
+        }
+        if (card.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+      });
+    };
+
+    aiDeckCards.forEach((card) => {
+      card.addEventListener("click", (event) => {
+        if (event.target.closest("a, button, input, select, textarea")) return;
+        const willExpand = !card.classList.contains("is-expanded");
+        syncExpanded(card, willExpand);
+      });
+
+      const stage = card.querySelector(".ai-deck-stage");
+      if (stage) {
+        stage.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            const willExpand = !card.classList.contains("is-expanded");
+            syncExpanded(card, willExpand);
+          }
+        });
+      }
+    });
+
+    const handleOutsideCollapse = (event) => {
+      if (!event.target.closest(".ai-product-card")) {
+        collapseAllCards();
+      }
+    };
+    document.addEventListener("click", handleOutsideCollapse);
+    document.addEventListener("pointerdown", handleOutsideCollapse, { passive: true });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        collapseAllCards();
+      }
+    });
+  }
 })();

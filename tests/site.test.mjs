@@ -765,6 +765,34 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
     appJs.includes('querySelectorAll("[data-copy-text]")'),
     "app.js 应通过无内联事件方式绑定 data-copy-text 复制按钮"
   );
+  assert.ok(
+    appJs.includes('querySelectorAll(".ai-product-card")') &&
+      appJs.includes('classList.toggle("is-expanded"') &&
+      appJs.includes('event.target.closest("a, button, input, select, textarea")') &&
+      appJs.includes('addEventListener("pointerdown"'),
+    "app.js 应支持触屏点击展开/收起 AI 叠层卡片、点外部收回且不拦截 CTA 链接跳转"
+  );
+  assert.ok(
+    workshopHtml.includes('class="ai-mini-stage ai-mini-stage-gemini"') &&
+      workshopHtml.includes("3 months to explore") &&
+      workshopHtml.includes('id="gemini-star-grad"'),
+    "Gemini 3 个月代开卡应包含淡紫底渐变四角星轨道动效与 3 months to explore 标识"
+  );
+  assert.ok(
+    workshopHtml.includes('class="ai-mini-stage ai-mini-stage-codex"') &&
+      workshopHtml.includes('class="codex-icon-box"') &&
+      workshopHtml.includes('<span class="codex-eyebrow">CODEX</span>') &&
+      workshopHtml.includes('<strong class="codex-big-title">点数</strong>'),
+    "Codex 点数卡应包含浅蓝卡面、黑色圆角终端图标、CODEX 与 点数 视觉呈现"
+  );
+  const stylesCss = readUtf8("site/styles.css");
+  assert.ok(
+    stylesCss.includes(".ai-product-card.is-expanded .ai-tier-card.is-slot-3") &&
+      stylesCss.includes("@media (hover: hover) and (pointer: fine)") &&
+      stylesCss.includes("@keyframes gemini-star-float") &&
+      stylesCss.includes("@keyframes codex-cursor-blink"),
+    "styles.css 应区分触屏 .is-expanded 与桌面 hover，并包含 Gemini/Codex 动效关键帧"
+  );
   const indexHtml = readUtf8("site/index.html");
   assert.ok(
     indexHtml.includes("AI 工具充值个人店铺"),
