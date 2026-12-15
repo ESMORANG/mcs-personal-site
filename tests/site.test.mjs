@@ -671,9 +671,14 @@ test("首页标语、个人资料项目卡与全站新 Logo 保持一致", () =>
 
   const profileHtml = readUtf8("site/profile/index.html");
   assert.equal(profileHtml.includes("工程建模与数据分析项目"), false, "个人资料页应已删除工程建模与数据分析项目卡");
-  assert.equal((profileHtml.match(/<article class="project-card">/g) || []).length, 6, "个人资料页应包含 6 张项目卡");
+  assert.equal((profileHtml.match(/<article class="project-card">/g) || []).length, 8, "个人资料页应包含 8 张项目卡");
   assert.ok(profileHtml.includes("个人互动数字工坊"), "个人资料页应同步个人互动数字工坊项目卡");
   assert.ok(profileHtml.includes("个人圣诞祝福树") && profileHtml.includes("3D 互动电子贺卡") && profileHtml.includes("3D 星海照片圣诞树"), "个人互动数字工坊项目卡应涵盖全部三款互动数字作品");
+  assert.ok(profileHtml.includes("AI 工作台（多机多 Agent 调度中枢）"), "个人资料页应包含 AI 工作台项目卡");
+  assert.ok(profileHtml.includes("个人网站（esmorang.dev）"), "个人资料页应包含个人网站项目卡");
+  for (const sensitive of ["hub.esmorang.dev", "acc_a", "acc_b", "acc_c", "token", "192.168.", "127.0.0.1"]) {
+    assert.equal(profileHtml.toLowerCase().includes(sensitive), false, `个人资料页不应暴露敏感或内网细节: ${sensitive}`);
+  }
 
   const faviconSvg = readUtf8("site/favicon.svg");
   const logoSvg = readUtf8("site/assets/logo.svg");
