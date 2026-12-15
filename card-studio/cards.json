@@ -95,11 +95,6 @@
         "message": "见字如晤，春风有信。\n\n把这一树刚开的樱花，\n连同温柔的夜色与灯光，\n一并折进信封里寄给你。\n\n愿你接下来的每一天，\n都有好消息悄然而至。\n\n—— 你的名字",
         "messageAt": 0.48,
         "signature": ["Made with care by", "ESMORANG"],
-        "inside": {
-          "left": [
-            { "from": [565, 55, 110, 100], "largest": true, "at": [0.5, 0.44], "width": 0.16, "turn": -6 }
-          ]
-        },
         "effects": {
           "hearts": true,
           "sparkle": { "count": 12 }
@@ -145,11 +140,6 @@
         "message": "想把今晚的橘子海送给你。\n\n日落跌进迢迢星野，\n海风和灯塔替我守着夜色。\n无论忙碌到多晚，\n记得抬头看看温柔的天色。\n\n祝你今日愉快，万事顺遂。\n\n—— 你的名字",
         "messageAt": 0.48,
         "signature": ["Made with care by", "ESMORANG"],
-        "inside": {
-          "left": [
-            { "from": [120, 128, 95, 95], "largest": true, "at": [0.5, 0.45], "width": 0.16, "turn": 8 }
-          ]
-        },
         "effects": {
           "fireflies": true,
           "sparkle": { "count": 12 }
@@ -193,11 +183,6 @@
         "message": "见字如晤。\n\n一直很感谢这段时间的照顾与陪伴。\n愿这盏林间的暖光提灯，\n在安静的夜晚为你照亮前路。\n\n山高水长，常联系。\n\n—— 你的名字",
         "messageAt": 0.48,
         "signature": ["Made with care by", "ESMORANG"],
-        "inside": {
-          "left": [
-            { "from": [740, 70, 120, 110], "largest": true, "at": [0.5, 0.44], "width": 0.18, "turn": -5 }
-          ]
-        },
         "effects": {
           "sparkle": { "count": 10 }
         },
@@ -241,11 +226,6 @@
         "message": "新年快乐，岁岁安康！\n\n愿新的一年，\n灯火可亲，家人安好，\n所有奔赴都有回响，\n所念皆所愿，所行皆坦途。\n\n—— 你的名字",
         "messageAt": 0.48,
         "signature": ["Made with care by", "ESMORANG"],
-        "inside": {
-          "left": [
-            { "from": [148, 128, 92, 65], "largest": true, "at": [0.5, 0.42], "width": 0.16 }
-          ]
-        },
         "effects": {
           "sparkle": { "count": 14 }
         },

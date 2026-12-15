@@ -268,6 +268,27 @@ def enhance_cjk_typography(output_html: Path, spec: dict, font_id: str = "lxgw-w
     )
     # Center card slightly lower so top edge keeps generous breathing room inside embedded iframes
     html = html.replace("lift:.05,", "lift:.025,", 1)
+    # Fix paint-finish inside motif cutout: fx.g stores paint gloss (128..255 everywhere), not pearl
+    html = html.replace(
+        "function fx(i,t,e,{from:[n,s,r,a],largest:o,use:l},c){",
+        "function fx(i,t,e,{from:[n,s,r,a],largest:o,use:l},c,k){",
+        1,
+    )
+    html = html.replace(
+        'else if(g[b]=Math.max(_.data[M],_.data[M+1]),l==="art")',
+        'else if(g[b]=k?_.data[M]:Math.max(_.data[M],_.data[M+1]),l==="art")',
+        1,
+    )
+    html = html.replace(
+        "for(let b=0;b<g.length;b++){let M=w&&!w[b]?0:g[b];x.data[b*4+3]=M,_.data[b*4+3]=M}",
+        'for(let b=0;b<g.length;b++){let M=w&&!w[b]?0:g[b];x.data[b*4+3]=M,k&&l!=="art"&&l!=="lift"&&(_.data[b*4+1]=0),_.data[b*4+3]=M}',
+        1,
+    )
+    html = html.replace(
+        "for(let g of Object.values(a))for(let w of g)l.has(gc(w))||l.set(gc(w),fx(t,e,o,w,s));",
+        "for(let g of Object.values(a))for(let w of g)l.has(gc(w))||l.set(gc(w),fx(t,e,o,w,s,!!r.paint));",
+        1,
+    )
 
     output_html.write_text(html, encoding="utf-8")
 
@@ -407,6 +428,22 @@ def build_shared_renderer(skill_assets_dir: Path) -> str:
         (
             'function Vx(i){return new Promise((t,e)=>{let n=new Image;n.onload=()=>t(n),n.onerror=()=>e(new Error("The picture could not be read")),n.src=i})}',
             'function Vx(i){return new Promise((t,e)=>{let n=new Image;if(!/^data:|^blob:/i.test(i))n.crossOrigin="anonymous";n.onload=()=>t(n),n.onerror=()=>e(new Error("The picture could not be read")),n.src=i})}',
+        ),
+        (
+            "function fx(i,t,e,{from:[n,s,r,a],largest:o,use:l},c){",
+            "function fx(i,t,e,{from:[n,s,r,a],largest:o,use:l},c,k){",
+        ),
+        (
+            'else if(g[b]=Math.max(_.data[M],_.data[M+1]),l==="art")',
+            'else if(g[b]=k?_.data[M]:Math.max(_.data[M],_.data[M+1]),l==="art")',
+        ),
+        (
+            "for(let b=0;b<g.length;b++){let M=w&&!w[b]?0:g[b];x.data[b*4+3]=M,_.data[b*4+3]=M}",
+            'for(let b=0;b<g.length;b++){let M=w&&!w[b]?0:g[b];x.data[b*4+3]=M,k&&l!=="art"&&l!=="lift"&&(_.data[b*4+1]=0),_.data[b*4+3]=M}',
+        ),
+        (
+            "for(let g of Object.values(a))for(let w of g)l.has(gc(w))||l.set(gc(w),fx(t,e,o,w,s));",
+            "for(let g of Object.values(a))for(let w of g)l.has(gc(w))||l.set(gc(w),fx(t,e,o,w,s,!!r.paint));",
         ),
     ]
     for old, new in replacements:

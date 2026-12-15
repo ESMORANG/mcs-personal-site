@@ -995,3 +995,45 @@ test("全站文案精简回归：无内部实现细节、码失效规则或多�
     }
   }
 });
+
+test("3D 贺卡展开内页左页统一为纯净纸纹，且渲染器修复 paint 工艺误把油画光泽通道当烫金蒙版的方块缺陷", () => {
+  const catalog = JSON.parse(readUtf8("card-studio/cards.json"));
+  assert.equal(catalog.items.length, 6, "目录应包含 6 款 3D 互动贺卡");
+  for (const item of catalog.items) {
+    assert.equal(
+      item.card.inside,
+      undefined,
+      `${item.slug} (${item.displayName}) 不应配置割裂边框的 inside.left 裁切块，保持 6 款左页纯净纸纹一致`
+    );
+    const cardHtml = readUtf8(`site/cards/${item.slug}.html`);
+    const dataMatch = cardHtml.match(/<script id="card-data" type="application\/json">([\s\S]*?)<\/script>/);
+    assert.ok(dataMatch, `${item.slug}.html 必须包含 card-data JSON`);
+    const payload = JSON.parse(dataMatch[1]);
+    for (const c of payload.cards || []) {
+      assert.equal(c.inside, undefined, `${item.slug}.html 内嵌配置不应残留 inside.left`);
+    }
+  }
+
+  const showcaseHtml = readUtf8("site/cards/showcase.html");
+  const showcaseMatch = showcaseHtml.match(/<script id="card-data" type="application\/json">([\s\S]*?)<\/script>/);
+  assert.ok(showcaseMatch, "showcase.html 必须包含 card-data JSON");
+  const showcasePayload = JSON.parse(showcaseMatch[1]);
+  assert.equal(showcasePayload.cards.length, 6, "showcase.html 应包含 6 款卡片");
+  for (const c of showcasePayload.cards) {
+    assert.equal(c.inside, undefined, `showcase.html 中的 ${c.name} 不应残留 inside.left`);
+  }
+
+  const renderer = readUtf8("site/cards/assets/greeting-card.js");
+  assert.ok(
+    renderer.includes("function fx(i,t,e,{from:[n,s,r,a],largest:o,use:l},c,k){"),
+    "greeting-card.js 的 fx() 应接收 paint 标志参数"
+  );
+  assert.ok(
+    renderer.includes('else if(g[b]=k?_.data[M]:Math.max(_.data[M],_.data[M+1]),l==="art")'),
+    "greeting-card.js 的 fx() 在 paint 工艺下应仅取 R 通道烫金蒙版，避免误把 G 通道油画光泽当不透明蒙版导致实心方块"
+  );
+  assert.ok(
+    renderer.includes("fx(t,e,o,w,s,!!r.paint)"),
+    "greeting-card.js 的 Eu() 调用 fx() 时应透传 !!r.paint"
+  );
+});
