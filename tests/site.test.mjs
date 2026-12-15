@@ -933,3 +933,21 @@ test("圣诞祝福树创建表单移除文字头像兜底输入框，默认取�
     );
   }
 });
+
+test("知识宝库介绍文章不包含内部构建流程且目录与访客预告同步", () => {
+  const md = readUtf8("kb-studio/posts/00-guide-and-roadmap.md");
+  const html = readUtf8("site/kb/welcome-and-roadmap.html");
+  for (const forbidden of ["后续新增一篇教程有多简单", "kb-studio/posts/", "build_kb.py"]) {
+    assert.equal(md.includes(forbidden), false, `00-guide-and-roadmap.md 不应泄露内部流程: ${forbidden}`);
+    assert.equal(html.includes(forbidden), false, `welcome-and-roadmap.html 不应展示内部流程: ${forbidden}`);
+  }
+  assert.ok(md.includes("## 后续文章预告"), "00-guide-and-roadmap.md 应包含面向访客的「后续文章预告」章节");
+  assert.ok(
+    html.includes('<h2 id="后续文章预告">后续文章预告</h2>'),
+    "welcome-and-roadmap.html 应渲染「后续文章预告」章节"
+  );
+  assert.ok(
+    html.includes('<li class="toc-l2"><a href="#后续文章预告">后续文章预告</a></li>'),
+    "welcome-and-roadmap.html 侧边目录应同步包含「后续文章预告」"
+  );
+});

@@ -55,20 +55,18 @@
 <ul><li><strong>步骤可复现</strong>：写清前提条件、具体命令、关键参数和每一步的预期结果，不写空泛概念。</li><li><strong>标明踩坑点</strong>：把容易报错或容易花冤枉钱的地方直接标出来，节省后来者排查时间。</li><li><strong>持续迭代更新</strong>：工具和平台规则变了就同步更新日期和步骤，不做一次性水文。</li></ul>
 <h2 id="接下来会陆续整理的实践专题">接下来会陆续整理的实践专题</h2>
 <p>目前计划按实际使用频率分批整理上线：</p>
-<ol><li><strong>网络环境与跨境开发实践</strong><ul><li>如何开通与配置住宅 IP（选型思路、合规使用、连通性与纯净度检测）</li><li>常见代理规则分流与本地终端网络排错清单</li></ul></li><li><strong>AI 工作流与自动化工具</strong><ul><li>个人多机协作与静态网站自动化发布流水线</li><li>本地密钥防泄漏（Gitleaks + Git Hooks）与 CI 门禁配置</li></ul></li><li><strong>机器人工程与嵌入式调试</strong><ul><li>WSL2 GPU 仿真环境搭建与显存压测笔记</li><li>STM32 CAN 通信与安全状态机调试要点</li></ul></li></ol>
-<h2 id="后续新增一篇教程有多简单">后续新增一篇教程有多简单</h2>
-<p>本板块已经接入纯静态 Markdown 自动化构建流水线，新增文章只需两步：</p>
-<div class="code-block-wrap"><div class="code-block-head"><span>bash</span><button type="button" class="btn-copy-code">复制代码</button></div><pre><code># 1. 在 kb-studio/posts/ 下新建一篇带 frontmatter 的 .md 文件
-# 2. 运行构建脚本自动生成文章页、总览页与索引清单
-python3 kb-studio/build_kb.py</code></pre></div>
-<p>构建完成后推送仓库，GitHub Pages 会自动通过测试门禁并发布上线。</p>
+<ol><li><strong>网络环境与跨境开发实践</strong><ul><li>如何开通与配置静态住宅 IP（<a href="/kb/static-residential-ip-guide.html">已上线：注册、配置与质量验收全流程</a>）</li><li>常见代理规则分流与本地终端网络排错清单</li></ul></li><li><strong>AI 工作流与自动化工具</strong><ul><li>个人多机协作与静态网站自动化发布流水线</li><li>本地密钥防泄漏（Gitleaks + Git Hooks）与 CI 门禁配置</li></ul></li><li><strong>机器人工程与嵌入式调试</strong><ul><li>WSL2 GPU 仿真环境搭建与显存压测笔记</li><li>STM32 CAN 通信与安全状态机调试要点</li></ul></li></ol>
+<h2 id="后续文章预告">后续文章预告</h2>
+<p>近期会优先整理并发布以下几篇实操教程，写完并在本地跑通验证后就会更新上线：</p>
+<ul><li><strong>终端网络与代理分流排错清单</strong>：梳理 Git、npm、pip 及各类命令行工具走代理时的环境变量、TUN 模式与证书排查方法。</li><li><strong>Gitleaks 与 Git Hooks 防泄漏实战</strong>：记录如何在本地提交前与 CI 环节自动拦截密钥和敏感配置文件，减少误传风险。</li><li><strong>WSL2 GPU 仿真环境搭建与显存压测</strong>：整理驱动与 CUDA 环境配置步骤，以及仿真运行时的显存占用基线。</li></ul>
+<p>所有新文章都会同步更新在<a href="/kb/">知识宝库首页</a>，欢迎按分类筛选或搜索关键词查阅。</p>
           <nav class="kb-pager" aria-label="文章翻页">
             <a class="btn btn-secondary btn-sm" href="/kb/static-residential-ip-guide.html">← 上一篇：告别 ChatGPT 掉线重连与 AGY 地区拦截：静态住宅 IP 注册、配置与质量验收全流程</a>
             <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
             
           </nav>
         </article>
-        <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#为什么建这个-知识宝库">为什么建这个「知识宝库」</a></li><li class="toc-l2"><a href="#接下来会陆续整理的实践专题">接下来会陆续整理的实践专题</a></li><li class="toc-l2"><a href="#后续新增一篇教程有多简单">后续新增一篇教程有多简单</a></li></ul></aside>
+        <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#为什么建这个-知识宝库">为什么建这个「知识宝库」</a></li><li class="toc-l2"><a href="#接下来会陆续整理的实践专题">接下来会陆续整理的实践专题</a></li><li class="toc-l2"><a href="#后续文章预告">后续文章预告</a></li></ul></aside>
       </div>
     </section>
   </main>
