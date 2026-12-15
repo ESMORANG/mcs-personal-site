@@ -676,6 +676,24 @@ test("首页标语、个人资料项目卡与全站新 Logo 保持一致", () =>
   assert.ok(profileHtml.includes("个人圣诞祝福树") && profileHtml.includes("3D 互动电子贺卡") && profileHtml.includes("3D 星海照片圣诞树"), "个人互动数字工坊项目卡应涵盖全部三款互动数字作品");
   assert.ok(profileHtml.includes("AI 工作台（多机多 Agent 调度中枢）"), "个人资料页应包含 AI 工作台项目卡");
   assert.ok(profileHtml.includes("个人网站（esmorang.dev）"), "个人资料页应包含个人网站项目卡");
+  const cardTitles = Array.from(
+    profileHtml.matchAll(/<article class="project-card">[\s\S]*?<h2>([\s\S]*?)<\/h2>/g),
+    (match) => match[1].trim()
+  );
+  assert.deepEqual(
+    cardTitles,
+    [
+      "AI 工作台（多机多 Agent 调度中枢）",
+      "AI 知识库工作流",
+      "个人网站（esmorang.dev）",
+      "个人互动数字工坊",
+      "MicroDuck 双足 RL 仿真",
+      "AR10 柔性插拔装配",
+      "嵌入式控制系统项目",
+      "机器人战队电控项目",
+    ],
+    "个人资料页项目卡应按 AI/软件站点类靠前、机器人/硬件类靠后展示"
+  );
   for (const sensitive of ["hub.esmorang.dev", "acc_a", "acc_b", "acc_c", "token", "192.168.", "127.0.0.1"]) {
     assert.equal(profileHtml.toLowerCase().includes(sensitive), false, `个人资料页不应暴露敏感或内网细节: ${sensitive}`);
   }
