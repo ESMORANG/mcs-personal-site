@@ -1,0 +1,104 @@
+# Cloudflare Pages custom response headers & tiered caching policy
+# Docs: https://developers.cloudflare.com/pages/configuration/headers/
+# Note: Rules are evaluated top-to-bottom. Always detach `! Cache-Control`
+# before overriding Cache-Control on narrower paths so values are not merged.
+
+# 1. Default policy for HTML pages (including Pretty URLs without .html), 404, robots.txt, sitemap.xml
+/*
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# 2. Production domain HSTS (without includeSubDomains to keep subdomain flexibility & safe rollback)
+https://esmorang.dev/*
+  Strict-Transport-Security: max-age=31536000
+
+# 3. Prevent search engines from indexing *.pages.dev preview deployments
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+# 4. Versioned first-party CSS & JS (?v= query-busted across HTML/Worker templates): 7 days + 30 days SWR
+/styles.css
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/shop.js
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/tree.js
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/workshop/christmas-tree/tree-wall.css
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/workshop/christmas-tree/tree-wall.js
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+# 5. Unversioned lightweight JS scripts: 1 hour + 24 hours SWR (faster than GitHub Pages 600s, safe for quick edits)
+/app.js
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/kb/kb.js
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/workshop/christmas-tree/qr-lite.js
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+# 6. Immutable / content-hashed heavy static assets (3D engine, WOFF2 fonts, card runtime): 1 year
+/vendor/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/cards/assets/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/cards/assets/greeting-card.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+# 7. Images, thumbnails, artworks, and SVG icons: 30 days + 7 days SWR
+/assets/thumbs/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+
+/assets/logo.svg
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+
+/favicon.svg
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+
+/cards/assets/artworks/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+
+/kb/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+
+# 8. Dynamic JSON manifests (must appear AFTER /assets/fonts/* to override immutable caching): 5 min + 24 hours SWR
+/assets/fonts/fonts.json
+  ! Cache-Control
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/cards/manifest.json
+  ! Cache-Control
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/kb/manifest.json
+  ! Cache-Control
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400

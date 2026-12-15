@@ -40,11 +40,21 @@ python -m http.server 8080 --directory site
 ```
 浏览器打开 `http://localhost:8080` 即可预览完整网站与 3D 互动贺卡。
 
-## 一键上线与自定义域名（GitHub Pages）
+## 线上托管、缓存策略与回滚方案（Cloudflare Pages + GitHub Pages 热备）
 
-- 正式访问地址：`https://esmorang.dev/`（`www.esmorang.dev` 自动跳转至主域）
-- 部署方式：推送 `main` 分支后，由 `.github/workflows/deploy-pages.yml` 自动发布 `site/` 目录至 GitHub Pages 并强制 HTTPS。
-- 域名解析备忘（Name.com DNS）：根域名 `@` 指向 GitHub Pages 4 条官方 `A` 记录（`185.199.108.153` ~ `185.199.111.153`），`www` 使用 `CNAME` 指向 `esmorang.github.io`；已在仓库 `Settings -> Pages -> Custom domain` 绑定 `esmorang.dev` 并勾选 `Enforce HTTPS`。
+- **正式访问地址**：`https://esmorang.dev/`（`www.esmorang.dev` 通过 Cloudflare Redirect Rule `301` 跳转至主域）
+- **主托管方式（Cloudflare Pages）**：通过 Cloudflare Pages 原生 Git 集成绑定本仓库 `main` 分支（构建命令留空，输出目录 `site`），推送 `main` 后自动全球边缘发布，分支/PR 自动生成预览域 `*.pages.dev`（已通过 `site/_headers` 加 `X-Robots-Tag: noindex` 防重复收录）。
+- **分层缓存策略（`site/_headers`）**：
+  - HTML 页面 / Pretty URLs：`max-age=0, must-revalidate`（发版即生效）；
+  - 重型不可变/内容哈希资产（`vendor/*`、`assets/fonts/*`、`cards/assets/fonts/*`、`cards/assets/greeting-card.js`）：`max-age=31536000, immutable`（1 年）；
+  - 图片与 SVG 图标（`cards/assets/artworks/*`、`assets/thumbs/*`、`kb/assets/*`、`logo.svg`、`favicon.svg`）：`max-age=2592000, stale-while-revalidate=604800`（30 天）；
+  - 带 `?v=` 版本参数的核心 CSS/JS：`max-age=604800, stale-while-revalidate=2592000`（7 天）；未带 `?v=` 的轻量 JS：`max-age=3600, stale-while-revalidate=86400`（1 小时）；
+  - 动态清单 JSON（`fonts.json`、`cards/manifest.json`、`kb/manifest.json`）：`max-age=300, stale-while-revalidate=86400`（5 分钟）。
+- **迁移前后一键验收脚本**：
+  - 预览域全量验收：`node scripts/verify-pages-migration.mjs --base https://<project>.pages.dev`
+  - 线上切换后全量验收（含 `www` 301 与 `card`/`tree`/`tree-api`/`card-api` 子域不受影响）：`node scripts/verify-pages-migration.mjs --base https://esmorang.dev --production`
+- **DNS 最小改动与独立子域边界（Cloudflare DNS，Name.com 无需改动）**：仅切换 `@`（`esmorang.dev`）与 `www`（`www.esmorang.dev`）两条记录；`card.esmorang.dev`（独立贺卡 GitHub Pages）、`card-api.esmorang.dev`、`tree.esmorang.dev`、`tree-api.esmorang.dev`、`hub.esmorang.dev` 保持不变。
+- **快速回滚路径（GitHub Pages 热备）**：`.github/workflows/deploy-pages.yml` 继续保持与 `main` 同步部署 `site/` 至 GitHub Pages 且保留自定义域配置；如需回滚，只需在 Cloudflare Pages 移除自定义域并将 Cloudflare DNS 恢复为 `@` 指向 4 条 GitHub Pages `A` 记录（`185.199.108.153`~`185.199.111.153`，DNS only）与 `www` `CNAME -> esmorang.github.io`（DNS only），数分钟内即可切回。
 
 ## 自动化测试、CI 门禁与维护规矩
 

@@ -35,6 +35,7 @@ test("核心网页与静态配置文件存在且非空", () => {
     "site/assets/logo.svg",
     "site/robots.txt",
     "site/sitemap.xml",
+    "site/_headers",
     "site/cards/showcase.html",
     "site/cards/assets/greeting-card.js",
     "site/cards/assets/fonts/caveat-latin.woff2",
@@ -68,6 +69,7 @@ test("前端 JS、Worker 与 Python 构建脚本语法校验通过", () => {
     "worker/blessing-tree/src/index.js",
     "worker/blessing-tree/src/delivery-page.js",
     "worker/blessing-tree/scripts/manage-invites.mjs",
+    "scripts/verify-pages-migration.mjs",
   ]) {
     execFileSync(process.execPath, ["--check", path.join(ROOT, jsRel)], { stdio: "pipe" });
   }
@@ -1310,4 +1312,88 @@ test("安全巡检高危+中危修复回归：悄悄话回复隔离、写接口 
 
   const healthRes = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/health"), env);
   assert.ok((healthRes.headers.get("Strict-Transport-Security") || "").includes("max-age=31536000"), "tree-api 响应必须包含 HSTS");
+});
+
+test("Cloudflare Pages 迁移配置：_headers 分层缓存合法、Pretty URLs 绝对路径一致、验收脚本与热备完整", async () => {
+  const headersRaw = readUtf8("site/_headers");
+  const blocks = [];
+  let current = null;
+  for (const rawLine of headersRaw.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (!/^\s/.test(rawLine)) {
+      current = { pattern: trimmed, lines: [] };
+      blocks.push(current);
+    } else {
+      assert.ok(current, `_headers 存在无所属路由的缩进行: ${rawLine}`);
+      current.lines.push(trimmed);
+    }
+  }
+
+  assert.ok(blocks.length >= 10 && blocks.length <= 100, `_headers 规则块数量应在 10~100 之间，实际 ${blocks.length}`);
+  const byPattern = new Map(blocks.map((b, idx) => [b.pattern, { ...b, idx }]));
+
+  const defaultBlock = byPattern.get("/*");
+  assert.ok(defaultBlock, "_headers 必须包含全站默认 /* 规则");
+  assert.ok(defaultBlock.lines.includes("Cache-Control: public, max-age=0, must-revalidate"), "/* 必须默认短缓存防 HTML 卡旧版");
+  assert.ok(defaultBlock.lines.includes("X-Content-Type-Options: nosniff"), "/* 必须设置 X-Content-Type-Options: nosniff");
+  assert.ok(defaultBlock.lines.includes("X-Frame-Options: SAMEORIGIN"), "/* 必须使用 SAMEORIGIN 以允许同源贺卡 iframe");
+  assert.equal(headersRaw.includes("X-Frame-Options: DENY"), false, "_headers 严禁使用 DENY 误杀同源贺卡 iframe");
+  assert.equal(headersRaw.includes("camera=()"), false, "_headers 严禁禁用 camera 误杀星海圣诞树手势识别");
+
+  const previewBlock = byPattern.get("https://:project.pages.dev/*");
+  assert.ok(previewBlock && previewBlock.lines.includes("X-Robots-Tag: noindex"), "预览域必须配置 X-Robots-Tag: noindex 防搜索引擎重复收录");
+
+  const prodBlock = byPattern.get("https://esmorang.dev/*");
+  assert.ok(prodBlock && prodBlock.lines.some((l) => l.startsWith("Strict-Transport-Security:")), "生产域应配置 HSTS");
+  assert.equal(prodBlock.lines.some((l) => l.includes("includeSubDomains")), false, "HSTS 不应带 includeSubDomains 以保留子域与回滚弹性");
+
+  // 除 /* 外，所有自定义 Cache-Control 的子规则必须先 detach `! Cache-Control` 避免响应头重复拼接
+  for (const b of blocks) {
+    if (b.pattern === "/*") continue;
+    const ccIdx = b.lines.findIndex((l) => l.startsWith("Cache-Control:"));
+    if (ccIdx !== -1) {
+      const detachIdx = b.lines.indexOf("! Cache-Control");
+      assert.ok(detachIdx !== -1 && detachIdx < ccIdx, `${b.pattern} 覆写 Cache-Control 前必须先写 ! Cache-Control`);
+    }
+  }
+
+  // /assets/fonts/fonts.json 必须在 /assets/fonts/* 之后覆盖为短缓存
+  const fontsWild = byPattern.get("/assets/fonts/*");
+  const fontsJson = byPattern.get("/assets/fonts/fonts.json");
+  assert.ok(fontsWild && fontsJson && fontsJson.idx > fontsWild.idx, "/assets/fonts/fonts.json 规则必须排在 /assets/fonts/* 之后");
+  assert.ok(fontsWild.lines.some((l) => l.includes("max-age=31536000") && l.includes("immutable")), "字体目录应为 1 年 immutable 缓存");
+  assert.ok(fontsJson.lines.some((l) => l.includes("max-age=300")), "fonts.json 应覆盖为 5 分钟短缓存");
+
+  // 检查所有 HTML 页面无非根相对路径 href/src（兼容 Cloudflare Pages Pretty URLs 308 去后缀）
+  function collectHtmlFiles(dirRel) {
+    const out = [];
+    for (const entry of fs.readdirSync(path.join(ROOT, dirRel), { withFileTypes: true })) {
+      const rel = path.posix.join(dirRel, entry.name);
+      if (entry.isDirectory()) out.push(...collectHtmlFiles(rel));
+      else if (entry.isFile() && entry.name.endsWith(".html")) out.push(rel);
+    }
+    return out;
+  }
+  const htmlFiles = collectHtmlFiles("site");
+  assert.ok(htmlFiles.length >= 15, `全站 HTML 文件数量异常: ${htmlFiles.length}`);
+  for (const rel of htmlFiles) {
+    const html = readUtf8(rel);
+    const badMatches = html.match(/(?:src|href)="(?![/#]|https?:|mailto:|data:|blob:)[^"]+"/g);
+    assert.equal(badMatches, null, `${rel} 存在非根相对路径，可能受 Pretty URLs 影响: ${badMatches}`);
+  }
+
+  // 验证迁移验收脚本导出逻辑与本地静态文件一致性
+  const verifier = await import(new URL("../scripts/verify-pages-migration.mjs", import.meta.url));
+  assert.equal(verifier.validateCacheControlHeader("public, max-age=31536000, immutable", ["max-age=31536000", "immutable"]).ok, true);
+  assert.equal(verifier.validateCacheControlHeader("public, max-age=0, must-revalidate, public, max-age=31536000", ["max-age=31536000"]).ok, false);
+  for (const item of [...verifier.PAGE_CHECKS, ...verifier.CACHE_CHECKS]) {
+    const cleanPath = item.path.split("?")[0];
+    const targetRel = cleanPath.endsWith("/") ? path.posix.join("site", cleanPath, "index.html") : path.posix.join("site", cleanPath);
+    assert.ok(fs.existsSync(path.join(ROOT, targetRel)), `验收脚本检查的路径对应文件不存在: ${item.path} -> ${targetRel}`);
+  }
+
+  // 确认 GitHub Pages 热备回滚工作流完好保留
+  const deployPagesYml = readUtf8(".github/workflows/deploy-pages.yml");
+  assert.ok(deployPagesYml.includes("actions/deploy-pages@v4") && deployPagesYml.includes('path: "site"'), "GitHub Pages 热备部署工作流必须保留以支持快速回滚");
 });
