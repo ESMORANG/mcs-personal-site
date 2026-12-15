@@ -1,0 +1,10 @@
+name = "esmorang-ai-redirect"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+routes = [
+  { pattern = "ai.esmorang.dev", custom_domain = true }
+]
+
+[vars]
+TARGET_URL = "https://linlinai.com/r/E08B8B"
