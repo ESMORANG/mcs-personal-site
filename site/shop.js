@@ -9,9 +9,11 @@
   const HISTORY_STORAGE_KEY = "esmorang_card_history_v2";
 
   const stageFrame = document.getElementById("studio-stage-frame");
+  const stagePoster = document.getElementById("stage-poster");
+  const stagePosterImg = document.getElementById("stage-poster-img");
+  const stagePosterBadge = document.getElementById("stage-poster-badge");
   const stageLabel = document.getElementById("stage-current-label");
   const stageOpenLink = document.getElementById("stage-open-link");
-  const galleryGrid = document.getElementById("style-gallery-grid");
   const btnShowAll = document.getElementById("btn-show-all-cards");
 
   // Studio & Customizer controls
@@ -61,12 +63,51 @@
   let selectedSlug = "";
   let selectedFontId = "lxgw-wenkai";
   let userEditedMessage = false;
+  let userSelectedFont = false;
   let uploadedPhotoDataUrl = null;
   let uploadedPhotoName = "";
   let verifiedInviteCode = "";
   let verifiedToken = "";
   let verifiedReusable = false;
   let pollTimer = null;
+  let posterHideTimer = null;
+
+  function showStagePoster(posterSrc, badgeText) {
+    if (!stagePoster) return;
+    clearTimeout(posterHideTimer);
+    if (stagePosterImg && posterSrc) {
+      stagePosterImg.src = posterSrc;
+    }
+    if (stagePosterBadge) {
+      stagePosterBadge.textContent = badgeText || "正在展开 3D 贺卡…";
+    }
+    stagePoster.classList.remove("is-hidden");
+  }
+
+  function hideStagePoster() {
+    if (!stagePoster) return;
+    clearTimeout(posterHideTimer);
+    stagePoster.classList.add("is-hidden");
+  }
+
+  if (stageFrame) {
+    window.addEventListener("message", (event) => {
+      if (event.data && event.data.type === "gc-ready" && event.source === stageFrame.contentWindow) {
+        hideStagePoster();
+      }
+    });
+    stageFrame.addEventListener("load", () => {
+      try {
+        stageFrame.contentWindow && stageFrame.contentWindow.postMessage({ type: "gc-ping" }, "*");
+      } catch {}
+      clearTimeout(posterHideTimer);
+      posterHideTimer = setTimeout(hideStagePoster, 1800);
+    });
+    try {
+      stageFrame.contentWindow && stageFrame.contentWindow.postMessage({ type: "gc-ping" }, "*");
+    } catch {}
+    posterHideTimer = setTimeout(hideStagePoster, 2400);
+  }
 
   function isSafeCardUrl(url) {
     if (typeof url !== "string") return false;
@@ -306,15 +347,12 @@
     if (effSparkle) effSparkle.checked = Boolean(fx.sparkle);
   }
 
-  function patchTemplateFont(html, fontMeta, fontB64, msgText) {
-    if (!isSafeFontMeta(fontMeta) || typeof fontB64 !== "string" || !/^[A-Za-z0-9+/=]+$/.test(fontB64)) {
+  function patchTemplateFont(html, fontMeta) {
+    if (!isSafeFontMeta(fontMeta) || !isSafeRelativePath(fontMeta.previewUrl, "/assets/fonts/preview/", "woff2")) {
       return html;
     }
     let out = html;
-    const sampleMatch = String(msgText || "").match(/[\u4e00-\u9fff]/);
-    const sampleChar = sampleMatch ? sampleMatch[0] : "生";
-
-    const newFace = `@font-face { font-family: '${fontMeta.family}'; font-style: normal; font-weight: 400 700; font-display: block; src: url(data:font/woff2;base64,${fontB64}) format('woff2'); }`;
+    const newFace = `@font-face { font-family: '${fontMeta.family}'; font-style: normal; font-weight: 400 700; font-display: block; src: url('${fontMeta.previewUrl}') format('woff2'); }`;
     const firstFaceRe = /@font-face\s*\{\s*font-family:\s*'([^']+)'[^}]*\}/;
     const firstFaceMatch = out.match(firstFaceRe);
     if (firstFaceMatch && firstFaceMatch[1] !== "Caveat") {
@@ -322,21 +360,15 @@
     } else {
       out = out.replace("@font-face {", () => `${newFace}\n@font-face {`);
     }
-
-    const fontStack = `'${fontMeta.family}', ${fontMeta.fallback}`;
-    out = out.replace(/var tf="[^"]+"/, () => `var tf="${fontStack}"`);
-
-    const safeSample = JSON.stringify(sampleChar);
-    out = out.replace(
-      /document\.fonts\.load\(`400 48px '[^']+'`,[^)]+\)/,
-      () => `document.fonts.load(\`400 48px '${fontMeta.family}'\`,${safeSample})`
-    );
-    out = out.replace(
-      /document\.fonts\.load\(`400 \$\{r\.w\*\.056\}px '[^']+'`,[^)]+\)/,
-      () => `document.fonts.load(\`400 \${r.w*.056}px '${fontMeta.family}'\`,${safeSample})`
-    );
-
     return out;
+  }
+
+  function injectBaseHref(html) {
+    const origin = window.location.origin;
+    if (!/^https?:\/\//i.test(origin)) return html;
+    const baseTag = `<base href="${escapeHtml(origin)}/">`;
+    if (/<base\s/i.test(html)) return html;
+    return html.replace(/<head>/i, `<head>\n${baseTag}`);
   }
 
   let renderSeq = 0;
@@ -347,16 +379,14 @@
     if (!item) return;
 
     const mySeq = ++renderSeq;
+    showStagePoster(uploadedPhotoDataUrl || item.thumbnailUrl, `正在渲染 ${item.name}…`);
     if (btnLivePreview) {
       btnLivePreview.disabled = true;
       btnLivePreview.textContent = "正在同步 3D 预览…";
     }
 
     try {
-      const [rawHtml, fontB64] = await Promise.all([
-        fetchCardTemplateHtml(item.standaloneUrl),
-        fontMeta ? fetchFontPreviewBase64(fontMeta) : Promise.resolve(null),
-      ]);
+      const rawHtml = await fetchCardTemplateHtml(item.standaloneUrl);
       if (mySeq !== renderSeq) return;
 
       const re = /(<script id="card-data" type="application\/json">)([\s\S]*?)(<\/script>)/;
@@ -390,9 +420,35 @@
       if (Object.keys(fx).length > 0) card.effects = fx;
       else delete card.effects;
 
+      if (fontMeta && isSafeFontMeta(fontMeta)) {
+        const sampleMatch = String(msgVal || "").match(/[\u4e00-\u9fff]/);
+        const sampleChar = sampleMatch ? sampleMatch[0] : "生";
+        const typo = {
+          fontId: fontMeta.id,
+          family: fontMeta.family,
+          stack: `'${fontMeta.family}', ${fontMeta.fallback}`,
+          sampleChar,
+          lineHeight: Number(fontMeta.lineHeight) || 1.54,
+          letterSpacing: Number(fontMeta.letterSpacing) || 0.05,
+        };
+        card.typography = typo;
+        if (data.page && typeof data.page === "object") {
+          data.page.typography = typo;
+        }
+      }
+
       const safeJson = JSON.stringify(data).replace(/<\/script>/gi, "<\\/script>");
       let patchedHtml = rawHtml.replace(re, () => `${match[1]}${safeJson}${match[3]}`);
-      patchedHtml = patchTemplateFont(patchedHtml, fontMeta, fontB64, msgVal);
+      if (fontMeta) {
+        patchedHtml = patchTemplateFont(patchedHtml, fontMeta);
+      }
+      if (uploadedPhotoDataUrl) {
+        patchedHtml = patchedHtml.replace(
+          /(<div class="gc-poster"[^>]*><img src=")([^"]*)(")/,
+          () => `$1${uploadedPhotoDataUrl}$3`
+        );
+      }
+      patchedHtml = injectBaseHref(patchedHtml);
 
       if (mySeq !== renderSeq) return;
       stageFrame.srcdoc = patchedHtml;
@@ -410,6 +466,7 @@
         ui.showToast("已刷新 3D 实时预览，轻点左侧卡片翻开内页");
       }
     } catch {
+      hideStagePoster();
       ui.showToast("预览加载失败，请通过正式网址访问使用");
     } finally {
       if (btnLivePreview && mySeq === renderSeq) {
@@ -441,6 +498,7 @@
 
   function previewSampleCardOnStage(item) {
     if (!stageFrame || !item) return;
+    showStagePoster(item.thumbnailUrl, `正在展开 ${item.name}…`);
     stageFrame.removeAttribute("srcdoc");
     stageFrame.setAttribute("src", item.standaloneUrl);
     if (btnShowAll) btnShowAll.classList.remove("is-active");
@@ -452,10 +510,23 @@
     const item = catalogItems.find((it) => it.slug === slug);
     if (!item) return;
     selectedSlug = slug;
+    if (!userSelectedFont && item.defaultFont && fontItems.some((f) => f.id === item.defaultFont)) {
+      selectedFontId = item.defaultFont;
+    }
     applyStyleDefaults(item);
     updatePickerSelectionUI();
     if (triggerPreview) {
-      renderLiveCustomPreview(false);
+      const sig = (custSignature ? custSignature.value : "").trim() || "ESMORANG";
+      const isDefaultState =
+        !uploadedPhotoDataUrl &&
+        !userEditedMessage &&
+        !userSelectedFont &&
+        sig === (item.defaultSignature || "ESMORANG");
+      if (isDefaultState) {
+        previewSampleCardOnStage(item);
+      } else {
+        renderLiveCustomPreview(false);
+      }
     }
   }
 
@@ -463,31 +534,11 @@
     const fontMeta = fontItems.find((f) => f.id === fontId);
     if (!fontMeta) return;
     selectedFontId = fontId;
+    userSelectedFont = true;
     updatePickerSelectionUI();
     if (triggerPreview) {
       renderLiveCustomPreview(false);
     }
-  }
-
-  function renderGalleryGrid() {
-    if (!galleryGrid || catalogItems.length === 0) return;
-    galleryGrid.innerHTML = catalogItems
-      .map(
-        (item) => `
-      <article class="gallery-card">
-        <img src="${escapeHtml(item.thumbnailUrl)}" alt="${escapeHtml(item.name)}封面缩略图" loading="lazy" />
-        <div class="gallery-card-body">
-          <span class="gallery-occasion">${escapeHtml(item.occasion || "")}</span>
-          <h3>${escapeHtml(item.name)}</h3>
-          <p>${escapeHtml(item.summary || "")}</p>
-          <div class="gallery-actions">
-            <button type="button" class="btn btn-secondary btn-sm js-pick-style" data-slug="${escapeHtml(item.slug)}">在舞台试玩</button>
-            <a class="text-link" href="${escapeHtml(item.standaloneUrl)}" target="_blank" rel="noopener noreferrer">打开样卡</a>
-          </div>
-        </div>
-      </article>`
-      )
-      .join("");
   }
 
   function renderStylePicker() {
@@ -564,18 +615,10 @@
   }
 
   // Event bindings
-  if (galleryGrid) {
-    galleryGrid.addEventListener("click", (e) => {
-      const btn = e.target.closest(".js-pick-style");
-      if (!btn) return;
-      selectStyle(btn.dataset.slug, true);
-      const studioEl = document.getElementById("card-studio");
-      if (studioEl) studioEl.scrollIntoView({ behavior: "smooth" });
-    });
-  }
-
   if (btnShowAll && stageFrame) {
     btnShowAll.addEventListener("click", () => {
+      const firstThumb = catalogItems[0] ? catalogItems[0].thumbnailUrl : "/assets/thumbs/christmas-vintage.webp";
+      showStagePoster(firstThumb, "正在展开 3D 贺卡展厅…");
       stageFrame.removeAttribute("srcdoc");
       stageFrame.setAttribute("src", "/cards/showcase.html");
       btnShowAll.classList.add("is-active");
@@ -898,7 +941,6 @@
         }
       }
       injectSampleFontStyles(fontItems);
-      renderGalleryGrid();
       renderStylePicker();
       renderFontPicker();
 

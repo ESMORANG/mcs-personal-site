@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self'; frame-src 'self' blob:; connect-src 'self' https://card-api.esmorang.dev;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; frame-src 'self' blob:; connect-src 'self' https://card-api.esmorang.dev;" />
   <title>个人工坊 · AI 工具充值店铺与互动数字作品 · ESMORANG</title>
   <meta name="description" content="ESMORANG 个人工坊：置顶接入 AI 工具充值个人店铺，并收纳个人圣诞祝福树、3D 烫金互动电子贺卡实时定制台与 3D 星海照片圣诞树。" />
   <link rel="canonical" href="https://esmorang.dev/workshop/" />
@@ -13,10 +13,7 @@
   <meta property="og:title" content="个人工坊 · ESMORANG" />
   <meta property="og:description" content="AI 工具充值个人店铺、个人圣诞祝福树、3D 互动电子贺卡实时定制台与 3D 星海照片圣诞树。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261214d" />
+  <link rel="stylesheet" href="/styles.css?v=20261214e" />
 </head>
 <body>
   <header class="site-header">
@@ -324,106 +321,22 @@
       </div>
     </section>
 
-    <!-- 03. 3D 互动电子贺卡展厅样品 -->
-    <section id="gallery" class="section shop-gallery-section">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <p class="section-kicker">03 · 3D 互动电子贺卡工作区</p>
-            <h2>展厅样品一览（6 款主题可选）</h2>
-            <p class="section-desc">
-              先看风格再定制：点击任意样品卡片可直接在下方 3D 舞台试玩，或打开全屏独立样卡。
-            </p>
-          </div>
-          <div class="studio-switcher">
-            <button type="button" class="tab-btn is-active" id="btn-show-all-cards" data-card-src="/cards/showcase.html">
-              全部样品合集
-            </button>
-            <a class="btn btn-secondary" href="/cards/showcase.html" target="_blank" rel="noopener noreferrer">全屏逛展厅</a>
-          </div>
-        </div>
-
-        <div class="style-gallery-grid" id="style-gallery-grid" aria-live="polite">
-          <!-- JS 从 /cards/manifest.json 动态增强；同时保留静态 6 款降级 -->
-          <article class="gallery-card">
-            <img src="/assets/thumbs/christmas-vintage.jpg" alt="雪夜复古烫金封面缩略图" loading="lazy" />
-            <div class="gallery-card-body">
-              <span class="gallery-occasion">圣诞 / 元旦</span>
-              <h3>雪夜复古烫金</h3>
-              <p>墨绿冬青烫金雕花框 + 雪夜暖灯木屋原画</p>
-              <div class="gallery-actions">
-                <a class="text-link" href="/cards/christmas-vintage.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
-              </div>
-            </div>
-          </article>
-          <article class="gallery-card">
-            <img src="/assets/thumbs/starry-birthday.jpg" alt="星河许愿灯封面缩略图" loading="lazy" />
-            <div class="gallery-card-body">
-              <span class="gallery-occasion">生日惊喜 / 异地告白</span>
-              <h3>星河许愿灯</h3>
-              <p>午夜星空、星轨雕花与暖光孔明灯</p>
-              <div class="gallery-actions">
-                <a class="text-link" href="/cards/starry-birthday.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
-              </div>
-            </div>
-          </article>
-          <article class="gallery-card">
-            <img src="/assets/thumbs/spring-sakura.jpg" alt="春日樱花封面缩略图" loading="lazy" />
-            <div class="gallery-card-body">
-              <span class="gallery-occasion">春日问候 / 告白 / 纪念</span>
-              <h3>春日樱花</h3>
-              <p>淡粉水彩纸底与轻盈落樱枝桠</p>
-              <div class="gallery-actions">
-                <a class="text-link" href="/cards/spring-sakura.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
-              </div>
-            </div>
-          </article>
-          <article class="gallery-card">
-            <img src="/assets/thumbs/seaside-sunset.jpg" alt="海边落日封面缩略图" loading="lazy" />
-            <div class="gallery-card-body">
-              <span class="gallery-occasion">纪念日 / 异地思念 / 治愈</span>
-              <h3>海边落日</h3>
-              <p>杏橙晚霞与流金波纹海面</p>
-              <div class="gallery-actions">
-                <a class="text-link" href="/cards/seaside-sunset.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
-              </div>
-            </div>
-          </article>
-          <article class="gallery-card">
-            <img src="/assets/thumbs/forest-botanical.jpg" alt="森系绿意封面缩略图" loading="lazy" />
-            <div class="gallery-card-body">
-              <span class="gallery-occasion">日常问候 / 感谢 / 治愈</span>
-              <h3>森系绿意</h3>
-              <p>墨绿蕨叶金蔓拱门与林间暖光黄铜提灯</p>
-              <div class="gallery-actions">
-                <a class="text-link" href="/cards/forest-botanical.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
-              </div>
-            </div>
-          </article>
-          <article class="gallery-card">
-            <img src="/assets/thumbs/newyear-red-gold.jpg" alt="新年红金封面缩略图" loading="lazy" />
-            <div class="gallery-card-body">
-              <span class="gallery-occasion">春节 / 元旦 / 喜庆祝福</span>
-              <h3>新年红金</h3>
-              <p>朱砂洒金宣纸配三重暖光宫灯与梅枝</p>
-              <div class="gallery-actions">
-                <a class="text-link" href="/cards/newyear-red-gold.html" target="_blank" rel="noopener noreferrer">打开样卡</a>
-              </div>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. 邀请码免费体验入口 + 实时 3D 定制台 -->
+    <!-- 03. 邀请码免费体验入口 + 实时 3D 定制台 -->
     <section id="card-studio" class="section studio-section">
       <div class="container">
         <div class="section-head">
           <div>
+            <p class="section-kicker">03 · 3D 互动电子贺卡工作区</p>
             <h2>邀请码免费体验 · 实时 3D 定制台</h2>
             <p class="section-desc">
               流程：自由试玩款式/字体实时 3D 预览 → 输入邀请码验证 → 提交生成属于你的 8 位随机短码独立链接（noindex 隐私交付；普通码用后即失效，持有多个码或使用通用码可多次生成）。
             </p>
+          </div>
+          <div class="studio-switcher">
+            <button type="button" class="tab-btn" id="btn-show-all-cards" data-card-src="/cards/showcase.html">
+              全部样品合集
+            </button>
+            <a class="btn btn-secondary" href="/cards/showcase.html" target="_blank" rel="noopener noreferrer">全屏逛展厅</a>
           </div>
         </div>
 
@@ -464,18 +377,22 @@
             <div class="stage-topbar">
               <div class="stage-status">
                 <span class="status-dot" aria-hidden="true"></span>
-                <span id="stage-current-label">全部样品合集 · 移动光标看烫金反光，点击卡片翻开内页</span>
+                <span id="stage-current-label">展厅样品 · 雪夜复古烫金（轻点卡片翻开内页 · 切换款式按需加载）</span>
               </div>
               <div class="stage-links">
-                <a id="stage-open-link" class="text-link" href="/cards/showcase.html" target="_blank" rel="noopener noreferrer">
+                <a id="stage-open-link" class="text-link" href="/cards/christmas-vintage.html" target="_blank" rel="noopener noreferrer">
                   全屏打开当前样卡
                 </a>
               </div>
             </div>
             <div class="stage-viewport">
+              <div id="stage-poster" class="stage-poster" aria-hidden="true">
+                <img id="stage-poster-img" src="/assets/thumbs/christmas-vintage.webp" alt="" decoding="async" fetchpriority="high" />
+                <span id="stage-poster-badge" class="stage-poster-badge">正在展开 3D 贺卡…</span>
+              </div>
               <iframe
                 id="studio-stage-frame"
-                src="/cards/showcase.html"
+                src="/cards/christmas-vintage.html"
                 title="ESMORANG 3D 互动贺卡在线定制预览"
                 loading="eager"
                 sandbox="allow-scripts"

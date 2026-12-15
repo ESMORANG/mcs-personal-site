@@ -36,6 +36,8 @@ test("核心网页与静态配置文件存在且非空", () => {
     "site/robots.txt",
     "site/sitemap.xml",
     "site/cards/showcase.html",
+    "site/cards/assets/greeting-card.js",
+    "site/cards/assets/fonts/caveat-latin.woff2",
     "site/app.js",
     "site/shop.js",
     "card-studio/build_cards.py",
@@ -59,6 +61,7 @@ test("前端 JS、Worker 与 Python 构建脚本语法校验通过", () => {
     "site/app.js",
     "site/shop.js",
     "site/tree.js",
+    "site/cards/assets/greeting-card.js",
     "site/kb/kb.js",
     "site/workshop/christmas-tree/qr-lite.js",
     "site/workshop/christmas-tree/tree-wall.js",
@@ -582,10 +585,8 @@ test("阶段 2 UI 回归：3D 贺卡居中构图、祝福树提交保持页码�
   assert.ok(/\.kb-lightbox\s*\{/.test(styles), "styles.css 应包含知识宝库图片灯箱样式");
   const buildCardsPy = readUtf8("card-studio/build_cards.py");
   assert.ok(buildCardsPy.includes('html.replace("lift:.05,", "lift:.025,", 1)'), "build_cards.py 应固化 lift:.025 居中构图");
-  for (const cardFile of ["christmas-vintage.html", "showcase.html"]) {
-    const cardHtml = readUtf8(`site/cards/${cardFile}`);
-    assert.ok(cardHtml.includes("lift:.025,"), `site/cards/${cardFile} 应包含 lift:.025 居中参数`);
-  }
+  const sharedRenderer = readUtf8("site/cards/assets/greeting-card.js");
+  assert.ok(sharedRenderer.includes("lift:.025,"), "共享渲染器 site/cards/assets/greeting-card.js 应包含 lift:.025 居中参数");
 
   // 2. Blessing tree pagination preserves placed slot page instead of resetting to page 0
   const wallJs = readUtf8("site/workshop/christmas-tree/tree-wall.js");
@@ -726,20 +727,35 @@ test("提交前密钥防泄漏 hook 与 CI 扫描配置完整", () => {
   assert.ok(ci.includes("Secret Scan (Gitleaks)"), "ci.yml 必须包含 Secret Scan (Gitleaks) job");
 });
 
-test("个人工坊置顶接入 AI 工具充值个人店铺并保持重排分区顺序", () => {
+test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅大卡区块", () => {
   const workshopHtml = readUtf8("site/workshop/index.html");
   const idxShop = workshopHtml.indexOf('id="ai-recharge-shop"');
   const idxCatalog = workshopHtml.indexOf('id="workshop-catalog"');
-  const idxGallery = workshopHtml.indexOf('id="gallery"');
   const idxStudio = workshopHtml.indexOf('id="card-studio"');
   assert.ok(
-    idxShop >= 0 && idxCatalog > idxShop && idxGallery > idxCatalog && idxStudio > idxGallery,
-    "个人工坊板块顺序应为：置顶 AI 工具充值店铺 -> 互动数字作品 -> 3D 贺卡展厅 -> 实时定制台"
+    idxShop >= 0 && idxCatalog > idxShop && idxStudio > idxCatalog,
+    "个人工坊板块顺序应为：置顶 AI 工具充值店铺 -> 互动数字作品 -> 3D 贺卡实时定制台"
   );
-  assert.ok(
-    workshopHtml.includes('href="https://linlinai.com/r/E08B8B"'),
-    "个人工坊必须包含 AI 工具充值个人店铺链接 https://linlinai.com/r/E08B8B"
-  );
+  assert.equal(workshopHtml.includes('id="gallery"'), false, "个人工坊不应再保留冗余的 6 大卡展厅样品一览区块");
+  assert.equal(workshopHtml.includes('class="gallery-card"'), false, "个人工坊不应再出现 .gallery-card 大卡片");
+  assert.ok(workshopHtml.includes('id="style-picker-grid"'), "定制台右侧 6 款封面缩略图选择器必须保留");
+  assert.ok(workshopHtml.includes('id="invite-gate"') && workshopHtml.includes("邀请码免费体验"), "邀请码免费体验流程与文案口径必须保留");
+  for (const expectedHref of [
+    "https://linlinai.com/r/E08B8B",
+    "https://linlinai.com/r/E08B8B/product/chatgpt",
+    "https://linlinai.com/r/E08B8B/product/gemini-monthly",
+    "https://linlinai.com/r/E08B8B/product/gemini",
+    "https://linlinai.com/r/E08B8B/product/codex-credits",
+  ]) {
+    assert.ok(
+      workshopHtml.includes(`href="${expectedHref}"`),
+      `个人工坊必须包含店铺商品直达链接: ${expectedHref}`
+    );
+  }
+  const shopSection = workshopHtml.slice(idxShop, idxCatalog);
+  assert.equal((shopSection.match(/class="ai-product-card"/g) || []).length, 2, "上排应展示 2 张主力叠层商品卡");
+  assert.equal((shopSection.match(/class="ai-mini-card"/g) || []).length, 2, "下排应展示 2 张次级轻量商品卡");
+  assert.equal(shopSection.includes("¥"), false, "AI 充值商品卡不应写死具体金额，统一以店铺实时报价为准");
   assert.ok(
     workshopHtml.includes('data-copy-text="https://linlinai.com/r/E08B8B"'),
     "个人工坊应提供一键复制店铺链接按钮"
@@ -754,4 +770,75 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并保持重排分区�
     indexHtml.includes("AI 工具充值个人店铺"),
     "首页应同步展示 AI 工具充值个人店铺"
   );
+});
+
+test("3D 贺卡性能与国内加载优化：舞台单卡懒加载、外置缓存资源、封面占位与零 Google Fonts 外链", () => {
+  // 1. Workshop stage defaults to single card with cover poster placeholder (not 4.4MB showcase)
+  const workshopHtml = readUtf8("site/workshop/index.html");
+  assert.ok(
+    workshopHtml.includes('id="studio-stage-frame"') && workshopHtml.includes('src="/cards/christmas-vintage.html"'),
+    "工坊舞台默认应仅加载当前单卡 /cards/christmas-vintage.html，避免首屏拉取全套 6 卡"
+  );
+  assert.ok(
+    workshopHtml.includes('id="stage-poster"') && workshopHtml.includes('id="stage-poster-img"'),
+    "工坊舞台加载中应提供封面图占位层，避免白屏"
+  );
+
+  // 2. Shared external renderer supports CORS-safe loading, gc-ready handshake & lazy showcase
+  const renderer = readUtf8("site/cards/assets/greeting-card.js");
+  assert.ok(renderer.includes('n.crossOrigin="anonymous"'), "外置图片加载必须设置 crossOrigin=anonymous 防止 sandbox iframe 污染画布");
+  assert.ok(renderer.includes('type:"gc-ready"'), "渲染器就绪后应通知父页面隐藏封面占位层");
+  assert.ok(renderer.includes("e.length>1&&n.lazy"), "多卡展厅应支持按需懒加载单卡");
+
+  // 3. Lightweight externalized card HTMLs + WebP artworks + external font subsets + preserved originals
+  const manifest = JSON.parse(readUtf8("site/cards/manifest.json"));
+  const showcasePath = path.join(ROOT, "site/cards/showcase.html");
+  assert.ok(fs.statSync(showcasePath).size < 40 * 1024, "懒加载 showcase.html 应小于 40KB");
+  const showcaseHtml = readUtf8("site/cards/showcase.html");
+  assert.ok(showcaseHtml.includes('"lazy": true'), "showcase.html 应开启按需懒加载");
+  assert.ok(showcaseHtml.includes('class="gc-poster"'), "showcase.html 应包含封面占位层");
+
+  for (const item of manifest.items) {
+    const cardPath = path.join(ROOT, "site/cards", `${item.slug}.html`);
+    assert.ok(fs.statSync(cardPath).size < 30 * 1024, `单卡页面 ${item.slug}.html 应轻量化至 30KB 以内`);
+    const cardHtml = readUtf8(`site/cards/${item.slug}.html`);
+    assert.ok(cardHtml.includes("/cards/assets/greeting-card.js?v="), `${item.slug}.html 应引用共享外置渲染器`);
+    assert.ok(cardHtml.includes(`/cards/assets/artworks/${item.slug}.webp`), `${item.slug}.html 应引用外置 WebP 封面`);
+    assert.ok(cardHtml.includes(`/cards/assets/fonts/${item.slug}.woff2`), `${item.slug}.html 应引用外置中文字体子集`);
+    assert.ok(cardHtml.includes("/cards/assets/fonts/caveat-latin.woff2"), `${item.slug}.html 应引用外置 Caveat 拉丁子集`);
+    assert.ok(cardHtml.includes('class="gc-poster"'), `${item.slug}.html 应包含封面占位层`);
+
+    for (const relAsset of [
+      `site/cards/assets/artworks/${item.slug}.webp`,
+      `site/cards/assets/fonts/${item.slug}.woff2`,
+      `site/assets/thumbs/${item.slug}.webp`,
+    ]) {
+      const abs = path.join(ROOT, relAsset);
+      assert.ok(fs.existsSync(abs) && fs.statSync(abs).size > 0, `缺少优化后的外置资源: ${relAsset}`);
+    }
+  }
+
+  // Originals preserved in card-studio/artworks/ for rollback
+  const catalog = JSON.parse(readUtf8("card-studio/cards.json"));
+  for (const item of catalog.items) {
+    const orig = path.join(ROOT, "card-studio", item.card.image);
+    assert.ok(fs.existsSync(orig) && fs.statSync(orig).size > 0, `原图必须保留可回滚: ${item.card.image}`);
+  }
+
+  // 4. Zero Google Fonts external requests across all site pages & KB builder
+  for (const rel of [
+    "site/index.html",
+    "site/workshop/index.html",
+    "site/workshop/christmas-tree/index.html",
+    "site/kb/index.html",
+    "site/kb/welcome-and-roadmap.html",
+    "site/kb/static-residential-ip-guide.html",
+    "site/profile/index.html",
+    "site/404.html",
+    "kb-studio/build_kb.py",
+  ]) {
+    const content = readUtf8(rel);
+    assert.equal(content.includes("fonts.googleapis.com"), false, `${rel} 不应再请求 fonts.googleapis.com`);
+    assert.equal(content.includes("fonts.gstatic.com"), false, `${rel} 不应再请求 fonts.gstatic.com`);
+  }
 });

@@ -17,23 +17,33 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
+import html as html_lib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 STUDIO_DIR = ROOT / "card-studio"
 FONTS_DIR = STUDIO_DIR / "fonts"
 SITE_DIR = ROOT / "site"
 SITE_CARDS_DIR = SITE_DIR / "cards"
+SITE_CARD_ASSETS_DIR = SITE_CARDS_DIR / "assets"
+SITE_CARD_ARTWORKS_DIR = SITE_CARD_ASSETS_DIR / "artworks"
+SITE_CARD_FONTS_DIR = SITE_CARD_ASSETS_DIR / "fonts"
 SITE_THUMBS_DIR = SITE_DIR / "assets" / "thumbs"
 SITE_FONTS_DIR = SITE_DIR / "assets" / "fonts"
 DEFAULT_CATALOG = STUDIO_DIR / "cards.json"
 VENV_PYFTSUBSET = ROOT / ".venv-fonts" / "bin" / "pyftsubset"
+
+CARD_MAX_LONG_SIDE = 1280
+ARTWORK_WEBP_QUALITY = 88
+THUMB_WEBP_QUALITY = 82
 
 FONT_REGISTRY: dict[str, dict[str, object]] = {
     "lxgw-wenkai": {
@@ -307,7 +317,7 @@ def run_make_card(make_card_py: Path, spec: dict, output_html: Path, base_dir: P
 
 
 def generate_thumbnail(src_image: Path, dst_thumb: Path, w: int = 360, h: int = 504) -> None:
-    im = Image.open(src_image).convert("RGB")
+    im = ImageOps.exif_transpose(Image.open(src_image)).convert("RGB")
     sw, sh = im.size
     target_ratio = w / h
     cur_ratio = sw / sh
@@ -321,8 +331,321 @@ def generate_thumbnail(src_image: Path, dst_thumb: Path, w: int = 360, h: int = 
         im = im.crop((0, top, sw, top + nh))
     im = im.resize((w, h), Image.Resampling.LANCZOS)
     dst_thumb.parent.mkdir(parents=True, exist_ok=True)
-    im.save(dst_thumb, format="JPEG", quality=84, optimize=True)
+    if dst_thumb.suffix.lower() == ".webp":
+        im.save(dst_thumb, format="WEBP", quality=THUMB_WEBP_QUALITY, method=6)
+    else:
+        im.save(dst_thumb, format="JPEG", quality=84, optimize=True)
     print(f"[OK] {dst_thumb.relative_to(ROOT)} ({dst_thumb.stat().st_size / 1024:.1f} KB)")
+
+
+def generate_card_artwork_webp(src_image: Path, dst_webp: Path, max_long_side: int = CARD_MAX_LONG_SIDE) -> tuple[int, int]:
+    """Compress card cover artwork into high-quality WebP while keeping originals untouched."""
+    im = ImageOps.exif_transpose(Image.open(src_image))
+    if im.mode in ("RGBA", "LA", "P"):
+        im = im.convert("RGBA")
+        white = Image.new("RGBA", im.size, (255, 255, 255, 255))
+        im = Image.alpha_composite(white, im)
+    im = im.convert("RGB")
+    w, h = im.size
+    if max(w, h) > max_long_side:
+        scale = max_long_side / max(w, h)
+        im = im.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.Resampling.LANCZOS)
+    dst_webp.parent.mkdir(parents=True, exist_ok=True)
+    im.save(dst_webp, format="WEBP", quality=ARTWORK_WEBP_QUALITY, method=6)
+    print(f"[OK] {dst_webp.relative_to(ROOT)} ({im.size[0]}x{im.size[1]}, {dst_webp.stat().st_size / 1024:.1f} KB)")
+    return im.size
+
+
+def build_typography_meta(spec: dict, font_id: str, font_url: str | None = None) -> dict[str, object]:
+    meta = FONT_REGISTRY.get(font_id, FONT_REGISTRY["lxgw-wenkai"])
+    family = str(meta["family"])
+    fallback = str(meta["fallback"])
+    chars = extract_cjk_chars(spec)
+    cjk_only = [ch for ch in chars if ord(ch) >= 0x4E00]
+    sample_char = cjk_only[0] if cjk_only else "生"
+    out: dict[str, object] = {
+        "fontId": font_id,
+        "family": family,
+        "stack": f"'{family}', {fallback}",
+        "sampleChar": sample_char,
+        "lineHeight": float(meta["lineHeight"]),  # type: ignore[arg-type]
+        "letterSpacing": float(meta["letterSpacing"]),  # type: ignore[arg-type]
+    }
+    if font_url:
+        out["fontUrl"] = font_url
+    return out
+
+
+def build_shared_renderer(skill_assets_dir: Path) -> str:
+    """Build external cacheable greeting-card.js with CORS-safe loading, dynamic typography & lazy showcase."""
+    src_js = (skill_assets_dir / "greeting-card.js").read_text(encoding="utf-8")
+    js = src_js
+
+    replacements = [
+        ('lx="rgba(22, 20, 26, 0.92)"', 'lx="rgba(52, 43, 36, 0.90)"'),
+        (
+            "function dx(i,t,{font:e,size:n,middle:s}){let r=n*1.18,a=i.h*s-(t.length-1)*r/2,o=i.pg;"
+            'o.save(),o.font=e,o.textAlign="center",o.textBaseline="middle",o.fillStyle=lx,'
+            "t.forEach((l,c)=>{o.save(),o.translate(i.w/2+Math.sin(c*1.7+.6)*n*.12,a+c*r),"
+            "o.rotate(Math.sin(c*2.3+i.w)*.018),o.fillText(l,0,0),o.restore()}),o.restore()}",
+            "function dx(i,t,{font:e,size:n,middle:s}){let _t=window.__gcTypo||{},lh=_t.lineHeight||1.54,ls=_t.letterSpacing||.05,"
+            "r=n*lh,a=i.h*s-(t.length-1)*r/2,o=i.pg;o.save(),o.font=e,o.textAlign=\"center\",o.textBaseline=\"middle\",o.fillStyle=lx,"
+            "o.letterSpacing=`${(n*ls).toFixed(1)}px`,t.forEach((l,c)=>{o.save(),o.translate(i.w/2,a+c*r),o.fillText(l,0,0),o.restore()}),o.restore()}",
+        ),
+        (
+            "let f=n*.088,d;for(;s.font=`500 ${f}px ${e}`,d=c(),!(d.length*f*1.18<=a||f<=o);)f=Math.max(o,f*.94);s.restore();let u=Math.max(1,Math.floor(a/(f*1.18)));",
+            "let _t=window.__gcTypo||{},lh=_t.lineHeight||1.54,ls=_t.letterSpacing||.05,f=n*.056,d;for(;s.font=`400 ${f}px ${e}`,s.letterSpacing=`${(f*ls).toFixed(1)}px`,d=c(),!(d.length*f*lh<=a||f<=o);)f=Math.max(o,f*.94);s.restore();let u=Math.max(1,Math.floor(a/(f*lh)));",
+        ),
+        (
+            "dx(d,u,{font:`500 ${p}px ${n.hand}`,size:p,middle:r.insert.messageAt})",
+            "dx(d,u,{font:`400 ${p}px ${n.hand}`,size:p,middle:r.insert.messageAt})",
+        ),
+        (
+            "try{await document.fonts.load(`500 ${r.w*.088}px ${n.hand}`)}catch{}",
+            "try{let _t=window.__gcTypo||{family:\"LXGW WenKai\",sampleChar:\"生\"};await Promise.all([document.fonts.load(`500 ${r.w*.056}px 'Caveat'`),document.fonts.load(`400 ${r.w*.056}px '${_t.family}'`,_t.sampleChar),document.fonts.ready])}catch{}",
+        ),
+        (
+            'function Vx(i){return new Promise((t,e)=>{let n=new Image;n.onload=()=>t(n),n.onerror=()=>e(new Error("The picture could not be read")),n.src=i})}',
+            'function Vx(i){return new Promise((t,e)=>{let n=new Image;if(!/^data:|^blob:/i.test(i))n.crossOrigin="anonymous";n.onload=()=>t(n),n.onerror=()=>e(new Error("The picture could not be read")),n.src=i})}',
+        ),
+    ]
+    for old, new in replacements:
+        if old not in js:
+            raise RuntimeError(f"无法在 greeting-card.js 中找到预期片段：{old[:80]}")
+        js = js.replace(old, new, 1)
+
+    ef_marker = "async function ef(i,t){"
+    ef_idx = js.find(ef_marker)
+    if ef_idx < 0:
+        raise RuntimeError("无法在 greeting-card.js 中找到 ef() 入口")
+
+    new_tail = r'''const __gcLoadedFonts=new Set;
+function __gcApplyTypo(ty){
+  const def={family:"LXGW WenKai",stack:"'LXGW WenKai', 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', 'Songti SC', serif",sampleChar:"生",lineHeight:1.54,letterSpacing:.05};
+  const next=Object.assign({},def,ty||{});
+  window.__gcTypo=next;
+  tf=next.stack;
+  if(next.fontUrl&&!__gcLoadedFonts.has(next.fontUrl)){
+    __gcLoadedFonts.add(next.fontUrl);
+    const st=document.createElement("style");
+    st.textContent=`@font-face { font-family: '${next.family}'; font-style: normal; font-weight: 400 700; font-display: block; src: url('${next.fontUrl}') format('woff2'); }`;
+    document.head.appendChild(st);
+  }
+  return next;
+}
+function __gcNotifyReady(){
+  try{window.parent&&window.parent!==window&&window.parent.postMessage({type:"gc-ready"},"*")}catch{}
+}
+window.addEventListener("message",ev=>{
+  if(ev.data&&ev.data.type==="gc-ping"){
+    const root=document.querySelector(".gc");
+    if(root&&root.hasAttribute("data-ready"))__gcNotifyReady();
+  }
+});
+async function ef(i,t){
+  let e=t.cards||[],n=t.page||{},s=new URLSearchParams(location.search).has("record");
+  s&&(i.dataset.record="");
+  let r=b=>i.querySelector(b),a=r(".gc-canvas"),o=r(".gc-sr"),l=r(".gc-hint"),c=r('[data-act="open"]'),f=r('[data-act="turn"]'),d=r(".gc-rail"),posterImg=r(".gc-poster img");
+  (n.heading||n.subheading)&&(r(".gc-head").hidden=!1,r(".gc-heading").textContent=n.heading??"",r(".gc-sub").textContent=n.subheading??"");
+  let u=!1,p=()=>{if(u)return;u=!0,i.dataset.failed="";let b=e[0]||{},M=r(".gc-fallback");M.hidden=!1,M.querySelector("img").src=b.image||"",M.querySelector("img").alt=b.alt||"",M.querySelector(".gc-letter").textContent=b.message||""};
+  let _={index:0,open:!1,side:"front",touched:!1};
+  let g=()=>{_.touched||(_.touched=!0,l.dataset.gone="")};
+  if(n.turnOver===!1)f.hidden=!0;
+
+  if(e.length>1&&n.lazy){
+    d.hidden=!1;
+    r(".gc-divider").hidden=!1;
+    e.forEach((b,M)=>{
+      let E=document.createElement("button");
+      E.type="button",E.className="gc-thumb",E.setAttribute("aria-label",b.name||`Card ${M+1}`);
+      let T=document.createElement("img");
+      T.alt="",T.draggable=!1,T.loading="lazy",T.src=b.thumb||b.image;
+      E.append(T);
+      E.addEventListener("click",()=>mountCard(M));
+      d.append(E);
+    });
+    let w=null,seq=0;
+    const syncRail=idx=>{
+      d.querySelectorAll(".gc-thumb").forEach((M,E)=>{
+        M.toggleAttribute("data-active",E===idx);
+        M.setAttribute("aria-current",E===idx?"true":"false");
+      });
+    };
+    const announce=cardObj=>{
+      cardObj&&(o.textContent=_.open?`${cardObj.name}, open. Inside: ${cardObj.page.message}`:_.side==="back"?`${cardObj.name}, turned over to its back.`:`${cardObj.name}. ${cardObj.page.alt}`);
+    };
+    async function mountCard(idx){
+      const targetIdx=((idx%e.length)+e.length)%e.length;
+      const mySeq=++seq;
+      const rawCard=e[targetIdx];
+      _.index=targetIdx;_.open=!1;_.side="front";
+      c.setAttribute("aria-pressed","false");c.toggleAttribute("data-on",!1);f.toggleAttribute("data-on",!1);
+      syncRail(targetIdx);
+      if(posterImg&&(rawCard.thumb||rawCard.image))posterImg.src=rawCard.thumb||rawCard.image;
+      delete i.dataset.ready;
+      if(w){try{w.dispose()}catch{}w=null;}
+      const ty=__gcApplyTypo(rawCard.typography||n.typography);
+      let prepared;
+      try{
+        const img=await Vx(rawCard.image);
+        if(mySeq!==seq)return;
+        try{await Promise.all([document.fonts.load(`500 48px 'Caveat'`),document.fonts.load(`400 48px '${ty.family}'`,ty.sampleChar),document.fonts.ready])}catch{}
+        if(mySeq!==seq)return;
+        prepared=[$x(rawCard,targetIdx,img)];
+      }catch(err){
+        if(mySeq===seq){console.error(err);p();}
+        return;
+      }
+      w=ju(a,{cards:prepared,fonts:{hand:tf},record:s,autoplay:!!n.autoplay,lift:.025,spin:n.turnOver!==!1,holdFront:n.holdFront??6.5,holdOpen:n.holdOpen??6,getPaused:()=>!1,
+        onIndex:()=>{syncRail(targetIdx);announce(prepared[0])},
+        onOpen:b=>{_.open=b,c.setAttribute("aria-pressed",String(b)),c.toggleAttribute("data-on",b),b&&g(),announce(prepared[0])},
+        onSide:b=>{_.side=b,f.toggleAttribute("data-on",b==="back"),g(),announce(prepared[0])},
+        onReady:()=>{if(mySeq!==seq)return;i.dataset.ready="",n.hint===!1&&(l.dataset.gone=""),announce(prepared[0]),__gcNotifyReady()},
+        onProgress:()=>{},onFail:p});
+    }
+    c.addEventListener("click",()=>w&&w.toggleOpen());
+    f.addEventListener("click",()=>{if(!w)return;w.setOpen(!1);w.turnTo(_.side==="back"?"front":"back")});
+    a.addEventListener("pointerdown",g,{once:!0});
+    window.addEventListener("keydown",b=>{
+      b.target.closest?.("button, a, input, textarea")&&(b.key===" "||b.key==="Enter")||b.metaKey||b.ctrlKey||b.altKey||(
+        b.key==="ArrowRight"?mountCard(_.index+1):
+        b.key==="ArrowLeft"?mountCard(_.index-1):
+        b.key==="o"||b.key==="O"||b.key==="Enter"||b.key===" "?(b.preventDefault(),w&&w.toggleOpen()):
+        (b.key==="t"||b.key==="T")&&n.turnOver!==!1&&w&&w.turnTo(_.side==="back"?"front":"back")
+      );
+    });
+    await mountCard(0);
+    return {go:delta=>mountCard(_.index+delta),goTo:mountCard,dispose:()=>w&&w.dispose()};
+  }
+
+  const ty=__gcApplyTypo((e[0]&&e[0].typography)||n.typography);
+  let x;
+  try{
+    let b=await Promise.all(e.map(M=>Vx(M.image)));
+    try{await Promise.all([document.fonts.load(`500 48px 'Caveat'`),document.fonts.load(`400 48px '${ty.family}'`,ty.sampleChar),document.fonts.ready])}catch{}
+    x=e.map((M,E)=>$x(M,E,b[E]));
+  }catch(b){return console.error(b),p(),null}
+  let m=()=>{let b=x[_.index];b&&(o.textContent=_.open?`${b.name}, open. Inside: ${b.page.message}`:_.side==="back"?`${b.name}, turned over to its back.`:`${b.name}. ${b.page.alt}`)};
+  x.length>1&&(d.hidden=!1,r(".gc-divider").hidden=!1,x.forEach((b,M)=>{let E=document.createElement("button");E.type="button",E.className="gc-thumb",E.setAttribute("aria-label",b.name);let T=document.createElement("img");T.alt="",T.draggable=!1,T.src=e[M].thumb||Kx(b.src.front),E.append(T),E.addEventListener("click",()=>w.goTo(M)),d.append(E)}));
+  let w=ju(a,{cards:x,fonts:{hand:tf},record:s,autoplay:!!n.autoplay,lift:.025,spin:n.turnOver!==!1,holdFront:n.holdFront??6.5,holdOpen:n.holdOpen??6,getPaused:()=>!1,
+    onIndex:b=>{_.index=b,_.open=!1,d.querySelectorAll(".gc-thumb").forEach((M,E)=>{M.toggleAttribute("data-active",E===b),M.setAttribute("aria-current",E===b?"true":"false")}),m()},
+    onOpen:b=>{_.open=b,c.setAttribute("aria-pressed",String(b)),c.toggleAttribute("data-on",b),b&&g(),m()},
+    onSide:b=>{_.side=b,f.toggleAttribute("data-on",b==="back"),g(),m()},
+    onReady:()=>{i.dataset.ready="",n.hint===!1&&(l.dataset.gone=""),m(),__gcNotifyReady()},
+    onProgress:()=>{},onFail:p});
+  return c.addEventListener("click",()=>w.toggleOpen()),f.addEventListener("click",()=>{w.setOpen(!1),w.turnTo(_.side==="back"?"front":"back")}),a.addEventListener("pointerdown",g,{once:!0}),window.addEventListener("keydown",b=>{b.target.closest?.("button, a, input, textarea")&&(b.key===" "||b.key==="Enter")||b.metaKey||b.ctrlKey||b.altKey||(b.key==="ArrowRight"?w.go(1):b.key==="ArrowLeft"?w.go(-1):b.key==="o"||b.key==="O"||b.key==="Enter"||b.key===" "?(b.preventDefault(),w.toggleOpen()):(b.key==="t"||b.key==="T")&&n.turnOver!==!1&&w.turnTo(_.side==="back"?"front":"back"))}),w
+}
+function nf(){let i=JSON.parse(document.getElementById("card-data").textContent);ef(document.querySelector(".gc"),i)}
+document.readyState==="loading"?document.addEventListener("DOMContentLoaded",nf):nf();
+})();
+'''
+    js = js[:ef_idx] + new_tail
+    SITE_CARD_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    out_js = SITE_CARD_ASSETS_DIR / "greeting-card.js"
+    out_js.write_text(js, encoding="utf-8")
+    digest = hashlib.sha256(js.encode("utf-8")).hexdigest()[:8]
+    print(f"[OK] {out_js.relative_to(ROOT)} ({out_js.stat().st_size / 1024:.1f} KB, v={digest})")
+    return digest
+
+
+def build_external_card_html(
+    skill_assets_dir: Path,
+    output_html: Path,
+    *,
+    title: str,
+    description: str,
+    hint: str,
+    cards_data: list[dict],
+    page_cfg: dict,
+    initial_font_family: str,
+    initial_font_url: str,
+    initial_font_stack: str,
+    poster_url: str,
+    renderer_version: str,
+) -> None:
+    """Emit a lightweight externalized card HTML referencing shared cached JS/WebP/WOFF2 assets."""
+    template = (skill_assets_dir / "template.html").read_text(encoding="utf-8")
+    caveat_json = json.loads((skill_assets_dir / "fonts" / "caveat.json").read_text(encoding="utf-8"))
+    latin_face = next(f for f in caveat_json["faces"] if f["file"] == "caveat-latin.woff2")
+    font_css = (
+        f"@font-face {{ font-family: '{initial_font_family}'; font-style: normal; font-weight: 400 700; "
+        f"font-display: block; src: url('{initial_font_url}') format('woff2'); }}\n"
+        f"@font-face {{ font-family: 'Caveat'; font-style: normal; font-weight: {caveat_json['weight']}; "
+        f"font-display: block; src: url('/cards/assets/fonts/caveat-latin.woff2') format('woff2'); "
+        f"unicode-range: {latin_face['unicodeRange']}; }}"
+    )
+    poster_css = """
+.gc-loading { display: none; }
+.gc-poster {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 16px 86px;
+  background: #ffffff;
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+.gc-poster img {
+  display: block;
+  width: auto;
+  height: min(68vh, 520px);
+  max-width: min(76vw, 372px);
+  aspect-ratio: 5 / 7;
+  object-fit: cover;
+  border-radius: 3px;
+  box-shadow: 0 22px 48px -18px rgba(23, 21, 26, 0.28);
+}
+.gc-poster-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--faint);
+  box-shadow: 0 6px 18px -8px rgba(23, 21, 26, 0.16);
+  font-size: 12px;
+  color: rgba(23, 21, 26, 0.62);
+}
+.gc[data-ready] .gc-poster, .gc[data-failed] .gc-poster {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+"""
+    turn = page_cfg.get("turnOver", True) is not False
+    label = (
+        "A greeting card in 3D. Tap it, or press O, to open it and read inside"
+        + ("; drag it sideways, or press T, to turn it over" if turn else "")
+        + ("; the arrow keys go between the cards." if len(cards_data) > 1 else ".")
+    )
+    data = {"page": page_cfg, "cards": cards_data}
+    json_payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+
+    out = (
+        template.replace("__LANG__", "zh-CN")
+        .replace("__TITLE__", html_lib.escape(title))
+        .replace("__DESCRIPTION__", html_lib.escape(description))
+        .replace("__HINT__", html_lib.escape(hint))
+        .replace("__CANVAS_LABEL__", html_lib.escape(label))
+        .replace("/*__FONTS__*/", font_css + poster_css)
+        .replace("font-family: 'Caveat', cursive;", f"font-family: {initial_font_stack};")
+        .replace(
+            '<p class="gc-loading">Opening the envelope…</p>',
+            '<p class="gc-loading">Opening the envelope…</p>\n'
+            f'  <div class="gc-poster" aria-hidden="true"><img src="{html_lib.escape(poster_url)}" alt="" decoding="async" fetchpriority="high"><span class="gc-poster-badge">正在展开 3D 贺卡…</span></div>',
+        )
+        .replace("__CARD_DATA__", json_payload)
+        .replace("<script>__RENDERER__</script>", f'<script defer src="/cards/assets/greeting-card.js?v={renderer_version}"></script>')
+    )
+    output_html.parent.mkdir(parents=True, exist_ok=True)
+    output_html.write_text(out, encoding="utf-8")
+    print(f"[OK] {output_html.relative_to(ROOT)} ({output_html.stat().st_size / 1024:.1f} KB)")
 
 
 def build_gb2312_common_chars() -> list[str]:
@@ -410,15 +733,41 @@ def build_web_font_assets(catalog_items: list[dict]) -> None:
     print(f"[OK] {fonts_json.relative_to(ROOT)} ({len(fonts_manifest)} fonts)")
 
 
+def validate_card_spec(make_card_py: Path, spec: dict, label: str, base_dir: Path) -> None:
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".json", prefix="card_check_", dir=str(base_dir), delete=False, encoding="utf-8"
+    ) as tmp:
+        json.dump(spec, tmp, ensure_ascii=False, indent=2)
+        tmp_path = Path(tmp.name)
+    try:
+        check_cmd = [sys.executable, str(make_card_py), str(tmp_path), "--check"]
+        res_check = subprocess.run(check_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if res_check.returncode != 0:
+            raise RuntimeError(f"卡片校验失败 ({label}):\n{res_check.stdout}\n{res_check.stderr}")
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
 def build_from_catalog(catalog_path: Path) -> None:
     make_card_py = resolve_skill_script()
+    skill_assets_dir = make_card_py.parent.parent / "assets"
     data = json.loads(catalog_path.read_text(encoding="utf-8"))
     items = data.get("items", [])
     if not items:
         raise ValueError(f"{catalog_path} 中没有 items。")
 
+    # 1. Build shared external renderer & copy Caveat Latin WOFF2 once
+    renderer_version = build_shared_renderer(skill_assets_dir)
+    SITE_CARD_FONTS_DIR.mkdir(parents=True, exist_ok=True)
+    caveat_src = skill_assets_dir / "fonts" / "caveat-latin.woff2"
+    caveat_dst = SITE_CARD_FONTS_DIR / "caveat-latin.woff2"
+    shutil.copy2(caveat_src, caveat_dst)
+    print(f"[OK] {caveat_dst.relative_to(ROOT)} ({caveat_dst.stat().st_size / 1024:.1f} KB)")
+
     manifest_items = []
     showcase_cards = []
+    first_showcase_font: tuple[str, str, str] | None = None
+    first_showcase_poster = ""
 
     for item in items:
         slug = item["slug"]
@@ -427,27 +776,73 @@ def build_from_catalog(catalog_path: Path) -> None:
             font_id = "lxgw-wenkai"
         card_cfg = dict(item["card"])
         page_cfg = dict(item.get("page", {}))
+        hint_text = page_cfg.get("hintText", "轻点卡片翻开内页 · 左右拖动翻看背面 · 移动光标感受烫金反光")
         single_spec = {
             "title": item.get("title", card_cfg.get("name", slug)),
             "description": item.get("summary", "ESMORANG 3D 互动电子贺卡"),
             "lang": "zh-CN",
             "page": {
                 "hint": True,
-                "hintText": page_cfg.get("hintText", "轻点卡片翻开内页 · 左右拖动翻看背面 · 移动光标感受烫金反光"),
+                "hintText": hint_text,
                 "turnOver": True,
                 **{k: v for k, v in page_cfg.items() if k != "hintText"},
             },
             **card_cfg,
         }
-        out_html = SITE_CARDS_DIR / f"{slug}.html"
-        run_make_card(make_card_py, single_spec, out_html, catalog_path.parent, font_id=font_id)
+        validate_card_spec(make_card_py, single_spec, f"{slug}.html", catalog_path.parent)
 
         src_img = STUDIO_DIR / card_cfg["image"]
-        thumb_path = SITE_THUMBS_DIR / f"{slug}.jpg"
-        generate_thumbnail(src_img, thumb_path)
+        artwork_dst = SITE_CARD_ARTWORKS_DIR / f"{slug}.webp"
+        generate_card_artwork_webp(src_img, artwork_dst)
+        artwork_url = f"/cards/assets/artworks/{slug}.webp"
+
+        thumb_webp = SITE_THUMBS_DIR / f"{slug}.webp"
+        generate_thumbnail(src_img, thumb_webp)
+        thumb_url = f"/assets/thumbs/{slug}.webp"
+
+        # Subset per-card CJK font into external cacheable WOFF2
+        font_meta = FONT_REGISTRY[font_id]
+        font_chars = extract_cjk_chars(single_spec)
+        card_font_dst = SITE_CARD_FONTS_DIR / f"{slug}.woff2"
+        font_bytes = subset_font_to_woff2(Path(font_meta["file"]), font_chars, card_font_dst)  # type: ignore[arg-type]
+        card_font_url = f"/cards/assets/fonts/{slug}.woff2"
+        print(f"[OK] {card_font_dst.relative_to(ROOT)} ({len(font_chars)} glyphs, {len(font_bytes) / 1024:.1f} KB)")
+
+        typo_meta = build_typography_meta(single_spec, font_id, font_url=card_font_url)
+        ext_card = {
+            **card_cfg,
+            "image": artwork_url,
+            "thumb": thumb_url,
+            "typography": typo_meta,
+        }
+        ext_page = {
+            "hint": True,
+            "hintText": hint_text,
+            "turnOver": True,
+            "typography": typo_meta,
+            **{k: v for k, v in page_cfg.items() if k != "hintText"},
+        }
+        out_html = SITE_CARDS_DIR / f"{slug}.html"
+        build_external_card_html(
+            skill_assets_dir,
+            out_html,
+            title=str(single_spec["title"]),
+            description=str(single_spec["description"]),
+            hint=hint_text,
+            cards_data=[ext_card],
+            page_cfg=ext_page,
+            initial_font_family=str(typo_meta["family"]),
+            initial_font_url=card_font_url,
+            initial_font_stack=str(typo_meta["stack"]),
+            poster_url=thumb_url,
+            renderer_version=renderer_version,
+        )
 
         if item.get("featured", True):
-            showcase_cards.append(card_cfg)
+            showcase_cards.append(ext_card)
+            if first_showcase_font is None:
+                first_showcase_font = (str(typo_meta["family"]), card_font_url, str(typo_meta["stack"]))
+                first_showcase_poster = thumb_url
 
         manifest_items.append(
             {
@@ -463,25 +858,36 @@ def build_from_catalog(catalog_path: Path) -> None:
                 "defaultMessage": card_cfg.get("message", ""),
                 "defaultSignature": (card_cfg.get("signature") or ["Made with care by", "ESMORANG"])[-1],
                 "standaloneUrl": f"/cards/{slug}.html",
-                "thumbnailUrl": f"/assets/thumbs/{slug}.jpg",
+                "artworkUrl": artwork_url,
+                "thumbnailUrl": thumb_url,
                 "featured": bool(item.get("featured", True)),
             }
         )
 
-    if showcase_cards:
-        showcase_spec = {
-            "title": data.get("showcaseTitle", "ESMORANG 3D 互动电子贺卡展厅"),
-            "description": "滑动感受烫金反光，轻点翻开手写祝福，点击底部切换不同主题。",
-            "lang": "zh-CN",
-            "page": {
-                "hint": True,
-                "hintText": "晃动或移动光标看烫金反光 · 点卡片翻开内页 · 拖动翻背面",
-                "turnOver": True,
-                "autoplay": False,
-            },
-            "cards": showcase_cards,
+    if showcase_cards and first_showcase_font:
+        showcase_hint = "晃动或移动光标看烫金反光 · 点卡片翻开内页 · 拖动翻背面"
+        showcase_page = {
+            "hint": True,
+            "hintText": showcase_hint,
+            "turnOver": True,
+            "autoplay": False,
+            "lazy": True,
+            "typography": showcase_cards[0]["typography"],
         }
-        run_make_card(make_card_py, showcase_spec, SITE_CARDS_DIR / "showcase.html", catalog_path.parent, font_id="lxgw-wenkai")
+        build_external_card_html(
+            skill_assets_dir,
+            SITE_CARDS_DIR / "showcase.html",
+            title=data.get("showcaseTitle", "ESMORANG 3D 互动电子贺卡展厅"),
+            description="滑动感受烫金反光，轻点翻开手写祝福，点击底部切换不同主题。",
+            hint=showcase_hint,
+            cards_data=showcase_cards,
+            page_cfg=showcase_page,
+            initial_font_family=first_showcase_font[0],
+            initial_font_url=first_showcase_font[1],
+            initial_font_stack=first_showcase_font[2],
+            poster_url=first_showcase_poster,
+            renderer_version=renderer_version,
+        )
 
     build_web_font_assets(items)
 
