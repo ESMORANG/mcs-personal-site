@@ -266,7 +266,7 @@
           <div class="panel-box">
             <h2>分享与互动</h2>
             <p class="panel-desc" id="tree-status-desc">
-              点击左侧圣诞树上的「+」空位或下方按钮即可挂上你的专属挂件与祝福；到解锁时间后点击挂件一起拆开。
+              点左侧树上「+」或下方按钮挂祝福，到点一起拆开。
             </p>
             <div class="tree-meta-row">
               <span>专属树号：<strong id="meta-tree-code">ESMO26</strong></span>
@@ -289,13 +289,11 @@
 
           <div class="panel-box">
             <h3>树上的祝福清单</h3>
-            <p class="panel-desc">未到拆开时间仅展示寄件人与挂件样式；点击任意条目可查看封存状态或拆信阅读。</p>
             <div id="ornament-feed" class="ornament-feed" aria-live="polite"></div>
           </div>
 
           <div class="panel-box">
             <h3>我创建/收藏的圣诞树</h3>
-            <p class="panel-desc">快捷切换你在本浏览器种下或访问过的圣诞树。</p>
             <div id="my-trees-list" class="my-trees-list"></div>
           </div>
         </aside>
@@ -306,7 +304,6 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <p>ESMORANG · 机器人工程、AI 工作流与个人工坊</p>
-      <p class="footer-note">个人圣诞祝福树 · 离线二维码与 Canvas 海报合成，支持接入 Cloudflare Worker 多人联机</p>
     </div>
   </footer>
 
@@ -383,7 +380,7 @@
       <div id="tree-invite-gate" class="tree-invite-gate">
         <p class="tree-gate-title">第 1 步：验证创建认证码</p>
         <p id="tree-invite-status" class="tree-gate-status">
-          创建并交付专属圣诞树需先验证认证码（一次性认证码一码种一棵，通用验证码可多次创建；好友扫码来挂祝福免验证码）。
+          种树需先验证认证码，好友来挂祝福无需验证码。
         </p>
         <form id="tree-invite-form" class="tree-invite-form">
           <input
@@ -415,7 +412,7 @@
           <input id="create-owner-name" type="text" maxlength="18" required placeholder="例如：ESMORANG / zhen" />
         </label>
         <div class="field">
-          <span>上传头像图片（推荐，支持 JPG / PNG / WebP，自动裁切圆形并同步到海报）</span>
+          <span>上传头像（可选）</span>
           <div class="avatar-upload-widget">
             <div id="create-avatar-preview" class="avatar-upload-preview">🎄</div>
             <div class="avatar-upload-controls">
@@ -489,7 +486,7 @@
         <canvas id="poster-canvas" width="1080" height="1920"></canvas>
       </div>
       <p class="panel-desc" style="text-align: center; margin-bottom: 12px;">
-        二维码完全离线生成，手机直接扫码即可打开当前圣诞树链接。
+        保存图片发给好友，扫码即可挂祝福。
       </p>
       <div class="modal-actions" style="justify-content: center;">
         <button type="button" class="btn btn-primary" id="btn-download-poster">下载高清海报 PNG</button>
@@ -506,7 +503,7 @@
         <button type="button" class="modal-close" data-close-modal="modal-manage" aria-label="关闭">×</button>
       </div>
       <div id="manage-auth-panel">
-        <p class="panel-desc">输入种树时生成的树主管理口令，可管理收件开关、调整拆开时间、阅读悄悄话、回复或移除挂件。</p>
+        <p class="panel-desc">输入树主管理口令，可管理祝福与调整设置。</p>
         <form id="manage-auth-form" class="modal-form">
           <label class="field">
             <span>树主管理口令</span>

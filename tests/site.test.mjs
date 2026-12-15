@@ -740,6 +740,9 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
   assert.equal(workshopHtml.includes('class="gallery-card"'), false, "个人工坊不应再出现 .gallery-card 大卡片");
   assert.ok(workshopHtml.includes('id="style-picker-grid"'), "定制台右侧 6 款封面缩略图选择器必须保留");
   assert.ok(workshopHtml.includes('id="invite-gate"') && workshopHtml.includes("邀请码免费体验"), "邀请码免费体验流程与文案口径必须保留");
+  for (const noisyPhrase of ["noindex", "8 位随机短码", "普通码用后即失效", "单文件完整自包含", "WOFF2 子集内嵌"]) {
+    assert.equal(workshopHtml.includes(noisyPhrase), false, `工坊页不应再向访客暴露内部实现口径或冗长说明: ${noisyPhrase}`);
+  }
   for (const expectedHref of [
     "https://linlinai.com/r/E08B8B",
     "https://linlinai.com/r/E08B8B/product/chatgpt",
