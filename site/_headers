@@ -60,19 +60,23 @@ https://:project.pages.dev/*
 /assets/fonts/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *
 
 /cards/assets/fonts/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *
 
 /cards/assets/greeting-card.js
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *
 
 # 7. Images, thumbnails, artworks, and SVG icons: 30 days + 7 days SWR
 /assets/thumbs/*
   ! Cache-Control
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+  Access-Control-Allow-Origin: *
 
 /assets/logo.svg
   ! Cache-Control
@@ -85,6 +89,7 @@ https://:project.pages.dev/*
 /cards/assets/artworks/*
   ! Cache-Control
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+  Access-Control-Allow-Origin: *
 
 /kb/assets/*
   ! Cache-Control

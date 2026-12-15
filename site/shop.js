@@ -109,6 +109,8 @@
     posterHideTimer = setTimeout(hideStagePoster, 2400);
   }
 
+  const ALLOWED_CARD_HOSTS = new Set(["cards.esmorang.dev", "card.esmorang.dev"]);
+
   function isSafeCardUrl(url) {
     if (typeof url !== "string") return false;
     const trimmed = url.trim();
@@ -116,7 +118,7 @@
     try {
       const u = new URL(trimmed);
       if (u.protocol !== "https:") return false;
-      if (u.hostname !== "card.esmorang.dev") return false;
+      if (!ALLOWED_CARD_HOSTS.has(u.hostname)) return false;
       if (u.username || u.password || u.port) return false;
       if (u.pathname.includes("..") || !/^\/[a-zA-Z0-9._/-]+$/.test(u.pathname)) return false;
       return true;
@@ -861,13 +863,20 @@
           return;
         }
 
-        saveHistoryItem({ slug: res.slug, cardUrl: res.cardUrl, ready: false });
+        const isInstantReady = res.orderStatus === "ready" || Boolean(res.instant);
+        saveHistoryItem({ slug: res.slug, cardUrl: res.cardUrl, ready: isInstantReady });
         showRecoveredBanner(res.cardUrl, "上次生成的贺卡链接：");
         if (generatedResult && generatedUrlInput) {
           generatedUrlInput.value = res.cardUrl;
           if (btnOpenGenerated) btnOpenGenerated.href = res.cardUrl;
-          if (generatedTitle) generatedTitle.textContent = "第 3 步：正在生成链接…";
-          if (generatedStatus) generatedStatus.textContent = "约 30 秒后生效，可先复制链接。";
+          if (isInstantReady) {
+            clearInterval(pollTimer);
+            if (generatedTitle) generatedTitle.textContent = "第 3 步：贺卡链接已就绪";
+            if (generatedStatus) generatedStatus.textContent = "已生效，可直接复制或打开分享。";
+          } else {
+            if (generatedTitle) generatedTitle.textContent = "第 3 步：正在生成链接…";
+            if (generatedStatus) generatedStatus.textContent = "正在完成生成，请稍候，可先复制链接。";
+          }
           generatedResult.hidden = false;
         }
 
@@ -876,7 +885,9 @@
           btnRedeemSubmit.disabled = false;
           btnRedeemSubmit.textContent = "再生成一张";
           if (inviteStatus) {
-            inviteStatus.textContent = "已提交生成，可继续制作下一张。";
+            inviteStatus.textContent = isInstantReady
+              ? "链接已生成，可继续制作下一张。"
+              : "已提交生成，可继续制作下一张。";
           }
         } else {
           // Single-use code is now consumed; return button to preview-only prompt so visitor can enter a new code
@@ -891,8 +902,12 @@
           }
         }
 
-        startOrderPolling(res.slug, res.pollToken, res.cardUrl);
-        ui.showToast("已提交，正在生成贺卡链接");
+        if (isInstantReady) {
+          ui.showToast("专属 3D 贺卡链接已生成，可直接打开！");
+        } else {
+          startOrderPolling(res.slug, res.pollToken, res.cardUrl);
+          ui.showToast("已提交，正在生成贺卡链接");
+        }
       } catch {
         btnRedeemSubmit.disabled = false;
         btnRedeemSubmit.textContent = "提交并生成我的独立贺卡链接";

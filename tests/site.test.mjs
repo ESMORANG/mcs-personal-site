@@ -642,7 +642,13 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
 
   // shop.js security helpers
   const shopJs = readUtf8("site/shop.js");
-  assert.ok(shopJs.includes("function isSafeCardUrl(") && shopJs.includes('u.hostname !== "card.esmorang.dev"'), "shop.js 必须严格校验 cardUrl 域名与协议");
+  assert.ok(
+    shopJs.includes("function isSafeCardUrl(") &&
+      shopJs.includes('"cards.esmorang.dev"') &&
+      shopJs.includes('"card.esmorang.dev"') &&
+      shopJs.includes("!ALLOWED_CARD_HOSTS.has(u.hostname)"),
+    "shop.js 必须严格校验 cardUrl 域名（仅限 cards.esmorang.dev / card.esmorang.dev）与协议"
+  );
   assert.ok(shopJs.includes("function isSafeFontMeta("), "shop.js 必须校验字体元数据防止 CSS 注入");
   assert.equal(shopJs.includes(', 1);'), false, "shop.js 不应使用无效的 replace 第 3 参数");
 
@@ -1396,4 +1402,29 @@ test("Cloudflare Pages 迁移配置：_headers 分层缓存合法、Pretty URLs 
   // 确认 GitHub Pages 热备回滚工作流完好保留
   const deployPagesYml = readUtf8(".github/workflows/deploy-pages.yml");
   assert.ok(deployPagesYml.includes("actions/deploy-pages@v4") && deployPagesYml.includes('path: "site"'), "GitHub Pages 热备部署工作流必须保留以支持快速回滚");
+});
+
+test("3D 贺卡即时发卡前端与跨域共享资源头回归：无 30 秒等待文案、ready 即刻展示、共享资源支持 card.esmorang.dev 跨域", () => {
+  const shopJs = readUtf8("site/shop.js");
+  assert.equal(shopJs.includes("约 30 秒后生效"), false, "shop.js 不应再提示「约 30 秒后生效」");
+  assert.ok(
+    shopJs.includes('res.orderStatus === "ready"') && shopJs.includes("已生效，可直接复制或打开分享。"),
+    "shop.js 应在后端返回 orderStatus=ready 时立即显示链接已生效而无需等待轮询"
+  );
+  const workshopHtml = readUtf8("site/workshop/index.html");
+  assert.ok(workshopHtml.includes('/shop.js?v=20261215c"'), "工坊页应引用最新版本号的 shop.js");
+
+  const headersRaw = readUtf8("site/_headers");
+  for (const route of [
+    "/assets/fonts/*",
+    "/cards/assets/fonts/*",
+    "/cards/assets/greeting-card.js",
+    "/assets/thumbs/*",
+    "/cards/assets/artworks/*",
+  ]) {
+    const escaped = route.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const blockRe = new RegExp(`^${escaped}\\r?\\n(?:[ \\t]+.+\\r?\\n?)+`, "m");
+    const match = headersRaw.match(blockRe);
+    assert.ok(match && match[0].includes("Access-Control-Allow-Origin: *"), `_headers 必须为 ${route} 配置 Access-Control-Allow-Origin: * 以支持 card.esmorang.dev 跨域加载`);
+  }
 });
