@@ -34,7 +34,7 @@ export function renderNotFoundPage(publicBase) {
 <body>
   <main class="card">
     <h1>🎄 没有找到这棵圣诞树</h1>
-    <p>请确认专属短码链接是否完整，或直接前往个人工坊种一棵属于自己的圣诞祝福树。</p>
+    <p>请检查链接是否完整，或去种一棵自己的圣诞树。</p>
     <a href="${escapeHtml(studioUrl)}">去种一棵我的圣诞树</a>
   </main>
 </body>
@@ -371,7 +371,6 @@ export function renderStandaloneTreePage({ tree, publicBase, deliveryBase }) {
         <button type="button" class="modal-close" data-close-modal="modal-manage" aria-label="关闭">×</button>
       </div>
       <div id="manage-auth-panel">
-        <p class="panel-desc">输入种树时保存的树主管理口令，可更换头像、调整拆开时间、阅读悄悄话、回复或移除挂件。</p>
         <form id="manage-auth-form" class="modal-form">
           <label class="field">
             <span>树主管理口令</span>
@@ -383,7 +382,7 @@ export function renderStandaloneTreePage({ tree, publicBase, deliveryBase }) {
         </form>
       </div>
       <div id="manage-controls-panel" hidden>
-        <p class="panel-desc" style="color: #1A6B41; font-weight: 600;">已验证树主身份！现在点击任意已拆开挂件可回复或删除。</p>
+        <p class="panel-desc" style="color: #1A6B41; font-weight: 600;">已验证，点已拆开挂件可回复或删除。</p>
         <form id="manage-settings-form" class="modal-form">
           <div class="field">
             <span>更换树主头像图片（可选）</span>

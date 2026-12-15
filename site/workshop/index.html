@@ -36,7 +36,6 @@
       <div class="container">
         <div class="workshop-intro-head">
           <div>
-            <p class="eyebrow-tag">个人工坊</p>
             <h1>ESMORANG 个人工坊</h1>
           </div>
           <nav class="workshop-quick-nav" aria-label="工坊板块快速跳转">
@@ -55,9 +54,6 @@
           <div>
             <p class="section-kicker">01 · ESMORANG 的 AI 工坊</p>
             <h2 id="ai-shop-heading">AI 工具充值个人店铺</h2>
-            <p class="section-desc">
-              点击卡片直达对应商品页自助下单，实时价格以店铺为准。
-            </p>
           </div>
           <div class="ai-shop-head-actions">
             <button
@@ -239,7 +235,7 @@
               <span class="gemini-explore-note">3 months to explore</span>
             </div>
             <div class="ai-mini-body">
-              <p>Gemini 4 系列 · 自有 Google 账号开通，开通须知与说明见商品页。</p>
+              <p>Gemini 4 系列 · 自有 Google 账号开通。</p>
               <div class="ai-mini-foot">
                 <span class="ai-mini-note">3 个月体验 · 实时报价见店铺</span>
                 <a
@@ -278,7 +274,7 @@
               </div>
             </div>
             <div class="ai-mini-body">
-              <p>账号点数充值，支持 250 点 / 500 点 / 1000 点等多档选择。</p>
+              <p>Codex 账号点数直充，多档可选。</p>
               <div class="ai-mini-foot">
                 <span class="ai-mini-note">多档点数 · 实时报价见店铺</span>
                 <a
@@ -318,7 +314,7 @@
             </div>
             <h3>个人圣诞祝福树</h3>
             <p>
-              种一棵自己的圣诞树，设置到点一起拆开；分享链接或海报，好友免注册即可挑挂件写祝福。
+              设置到点拆开，好友免注册即可挑挂件写祝福。
             </p>
             <div class="workshop-card-actions">
               <a class="btn btn-primary" href="/workshop/christmas-tree/">立即种树 / 去挂祝福</a>
@@ -332,7 +328,7 @@
             </div>
             <h3>3D 互动电子贺卡</h3>
             <p>
-              晃动可见烫金反光，轻点翻开手写内页；支持直接在线试玩，验证邀请码可生成专属分享链接。
+              晃动看烫金反光，轻点翻开内页；验证邀请码可生成分享链接。
             </p>
             <div class="workshop-card-actions">
               <a class="btn btn-secondary" href="#card-studio">进入 3D 定制台</a>
@@ -347,7 +343,7 @@
             </div>
             <h3>3D 星海照片圣诞树</h3>
             <p>
-              把本地相册照片挂上 3D 粒子圣诞树，支持聚拢与星海散开，照片仅在本地渲染不上传。
+              挂上本地照片变成 3D 粒子树，仅本地渲染不上传。
             </p>
             <div class="workshop-card-actions">
               <a class="btn btn-secondary" href="/tree.html">打开星海圣诞树</a>
@@ -396,7 +392,7 @@
             </form>
           </div>
           <div id="recovered-link-box" class="recovered-link-box" hidden>
-            <span id="recovered-link-msg">你已经体验过啦，这是你上次生成的专属链接：</span>
+            <span id="recovered-link-msg">上次生成的贺卡链接：</span>
             <div class="link-copy-row">
               <input id="recovered-link-url" type="text" readonly aria-label="上次生成的贺卡链接" />
               <button type="button" class="btn btn-secondary" id="btn-copy-recovered">一键复制</button>
@@ -436,10 +432,6 @@
           <aside class="customizer-panel" aria-label="贺卡款式、字体与祝福语定制台">
             <div class="customizer-head">
               <h3>第 2 步：挑选款式、字体与祝福语</h3>
-            </div>
-
-            <div id="customizer-locked-notice" class="customizer-locked-notice">
-              <p class="locked-title">自由预览中 · 验证邀请码后可生成分享链接</p>
             </div>
 
             <form id="card-customizer-form" class="customizer-form">
@@ -510,14 +502,13 @@
             </form>
 
             <div id="generated-link-result" class="generated-link-result" hidden>
-              <p class="result-title" id="generated-result-title">第 3 步：你的专属 3D 贺卡独立链接已生成</p>
+              <p class="result-title" id="generated-result-title">第 3 步：专属链接已生成</p>
               <p class="result-progress" id="generated-result-status"></p>
               <div class="link-copy-row">
                 <input id="generated-link-url" type="text" readonly aria-label="生成的独立贺卡链接" />
                 <button type="button" class="btn btn-primary" id="btn-copy-generated">一键复制</button>
                 <a class="btn btn-secondary" id="btn-open-generated" href="#" target="_blank" rel="noopener noreferrer">打开查看</a>
               </div>
-              <p class="result-note">复制链接发给对方即可直接点开。</p>
             </div>
           </aside>
         </div>
@@ -529,8 +520,7 @@
       <div class="container">
         <div class="workshop-closing-bar">
           <div class="workshop-closing-copy">
-            <h2>想看实操笔记与配置教程？</h2>
-            <p>网络环境配置、AI 工作流与机器人工程笔记都在知识宝库。</p>
+            <h2>更多实操教程在知识宝库</h2>
           </div>
           <div class="workshop-closing-actions">
             <a class="btn btn-primary" href="/kb/">前往知识宝库</a>
@@ -549,6 +539,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/app.js?v=20261214f"></script>
-  <script src="/shop.js?v=20261214h"></script>
+  <script src="/shop.js?v=20261214i"></script>
 </body>
 </html>

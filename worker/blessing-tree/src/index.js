@@ -393,7 +393,7 @@ export class InviteRegistryDO {
           reusable: true,
           alreadyRedeemed: false,
           verifyToken,
-          message: "通用验证码验证通过！你可以创建并交付专属圣诞祝福树（可多次创建）。",
+          message: "验证通过，填写下方信息即可种树。",
         });
       }
 
@@ -409,7 +409,7 @@ export class InviteRegistryDO {
           alreadyRedeemed: true,
           treeCode: rec.treeCode,
           treeUrl: rec.treeUrl,
-          message: "该一次性认证码已兑换，已为你找回上次种下的专属圣诞树链接。",
+          message: "该认证码已使用，已为你找回上次的链接。",
         });
       }
 
@@ -419,7 +419,7 @@ export class InviteRegistryDO {
         reusable: false,
         alreadyRedeemed: false,
         verifyToken,
-        message: "一次性认证码验证通过！提交种树后此码将自动核销失效。",
+        message: "验证通过，填写下方信息即可种树。",
       });
     }
 
@@ -459,7 +459,7 @@ export class InviteRegistryDO {
           alreadyRedeemed: true,
           treeCode: rec.treeCode,
           treeUrl: rec.treeUrl,
-          message: "该一次性认证码已被使用，已为你找回上次生成的圣诞树链接。",
+          message: "该认证码已使用，已为你找回上次的链接。",
         }, 409);
       }
       if (rec.pending && Date.now() - rec.pendingAt < 30000) {
@@ -642,7 +642,7 @@ export class TreeRoomDO {
       const ownerAvatar = rawAvatar ? firstGrapheme(rawAvatar, "🎄") : firstGrapheme(ownerName, "🎄");
       const ownerAvatarDataUrl = sanitizeAvatarDataUrl(body.ownerAvatarDataUrl);
       if (ownerAvatarDataUrl === null) {
-        return jsonResponse({ ok: false, message: "头像图片格式或体积无效（仅支持 JPG/PNG/WebP 且压缩后 48KB 内）" }, 400);
+        return jsonResponse({ ok: false, message: "头像格式或体积不合要求，请换一张图片" }, 400);
       }
       const title = sanitizeText(body.title, 28) || "来给我的圣诞树挂个祝福吧";
       const theme = VALID_THEMES.has(body.theme) ? body.theme : "twilight-lake";

@@ -180,7 +180,7 @@
     if (!recoveredBox || !recoveredUrlInput || !btnOpenRecovered) return;
     if (!isSafeCardUrl(cardUrl)) return;
     if (recoveredMsg) {
-      recoveredMsg.textContent = customMsg || "这是你上次生成的专属独立链接（输入其他普通码或通用码可继续制作新贺卡）：";
+      recoveredMsg.textContent = customMsg || "上次生成的贺卡链接：";
     }
     recoveredUrlInput.value = cardUrl;
     btnOpenRecovered.href = cardUrl;
@@ -594,21 +594,21 @@
           clearInterval(pollTimer);
           const candidateUrl = st.cardUrl || cardUrl;
           const readyUrl = isSafeCardUrl(candidateUrl) ? candidateUrl : (isSafeCardUrl(cardUrl) ? cardUrl : "");
-          if (generatedTitle) generatedTitle.textContent = "第 3 步：你的专属 3D 贺卡独立链接已正式上线！";
-          if (generatedStatus) generatedStatus.textContent = "构建与发布已完成，可直接复制或点开链接发给收信人。";
+          if (generatedTitle) generatedTitle.textContent = "第 3 步：贺卡链接已就绪";
+          if (generatedStatus) generatedStatus.textContent = "已可复制或打开分享。";
           if (readyUrl) {
             if (btnOpenGenerated) btnOpenGenerated.href = readyUrl;
             if (generatedUrlInput) generatedUrlInput.value = readyUrl;
             saveHistoryItem({ slug, cardUrl: readyUrl, ready: true });
-            showRecoveredBanner(readyUrl, "最近生成的专属链接（输入新邀请码或通用码可继续制作）：");
+            showRecoveredBanner(readyUrl, "上次生成的贺卡链接：");
           }
-          ui.showToast("你的专属 3D 贺卡已发布上线！");
+          ui.showToast("专属 3D 贺卡已就绪！");
         } else if (st.ok && st.orderStatus === "failed") {
           clearInterval(pollTimer);
-          if (generatedStatus) generatedStatus.textContent = `发布遇到问题：${st.errorMsg || "请稍后重试或联系 ESMORANG"}`;
+          if (generatedStatus) generatedStatus.textContent = `生成失败：${st.errorMsg || "请稍后重试"}`;
         } else if (attempts >= 24) {
           clearInterval(pollTimer);
-          if (generatedStatus) generatedStatus.textContent = "页面仍在后台部署收尾（通常约 35 秒），你可以先复制链接，稍等几秒打开。";
+          if (generatedStatus) generatedStatus.textContent = "正在收尾，可先复制链接，稍等几秒打开。";
         }
       } catch {}
     }, 3000);
@@ -746,7 +746,7 @@
       uploadedPhotoName = "";
       if (custPhoto) custPhoto.value = "";
       btnClearPhoto.hidden = true;
-      if (custPhotoHint) custPhotoHint.textContent = "留空则使用上面选中的原创插画封面";
+      if (custPhotoHint) custPhotoHint.textContent = "";
       renderLiveCustomPreview(false);
     });
   }
@@ -784,8 +784,8 @@
             inviteStatus.textContent = "该邀请码已使用过，下方为你上次生成的专属链接。";
           }
           saveHistoryItem({ slug: res.slug || "", cardUrl: res.cardUrl, ready: res.orderStatus === "ready" });
-          showRecoveredBanner(res.cardUrl, "你已经体验过啦！这是该邀请码上次生成的专属独立链接：");
-          ui.showToast("你已经体验过啦，已为你找回上次生成的链接");
+          showRecoveredBanner(res.cardUrl, "该邀请码上次生成的链接：");
+          ui.showToast("已为你找回上次生成的链接");
           return;
         }
 
@@ -793,15 +793,11 @@
         verifiedToken = res.verifyToken || "";
         verifiedReusable = Boolean(res.reusable);
         if (inviteStatus) {
-          inviteStatus.textContent =
-            res.message ||
-            (verifiedReusable
-              ? "验证通过！现在可以定制并生成专属贺卡链接。"
-              : "验证通过！挑选款式、填写祝福语后即可生成分享链接。");
+          inviteStatus.textContent = res.message || "验证通过，填写下方信息即可生成分享链接。";
         }
         unlockCustomizer();
         renderLiveCustomPreview(false);
-        ui.showToast("邀请码验证通过，定制台已解锁！");
+        ui.showToast("验证通过，可以生成链接啦");
       } catch {
         ui.showToast("校验服务暂时不可达，请稍后再试");
       } finally {
@@ -819,17 +815,17 @@
         const gateEl = document.getElementById("invite-gate");
         if (gateEl) gateEl.scrollIntoView({ behavior: "smooth", block: "center" });
         if (inviteInput) inviteInput.focus();
-        ui.showToast("请先在第 1 步验证邀请码，即可生成专属独立链接");
+        ui.showToast("请先在第 1 步验证邀请码");
         return;
       }
       const msgVal = (custMessage ? custMessage.value : "").trim();
       if (!msgVal) {
-        ui.showToast("请先写下想送出的祝福语");
+        ui.showToast("请先写下祝福语");
         return;
       }
 
       btnRedeemSubmit.disabled = true;
-      btnRedeemSubmit.textContent = "正在提交并分配独立短码…";
+      btnRedeemSubmit.textContent = "正在生成链接…";
       try {
         const res = await INVITE_ADAPTER.redeemAndGenerate({
           code: verifiedInviteCode,
@@ -845,7 +841,7 @@
         if (!res.ok) {
           if (res.alreadyRedeemed && isSafeCardUrl(res.cardUrl)) {
             saveHistoryItem({ slug: res.slug || "", cardUrl: res.cardUrl, ready: true });
-            showRecoveredBanner(res.cardUrl, "该邀请码已使用过，这是对应的专属链接：");
+            showRecoveredBanner(res.cardUrl, "该邀请码已使用，上次生成的链接：");
             lockCustomizer();
           } else {
             btnRedeemSubmit.disabled = false;
@@ -863,21 +859,21 @@
         }
 
         saveHistoryItem({ slug: res.slug, cardUrl: res.cardUrl, ready: false });
-        showRecoveredBanner(res.cardUrl, "最近生成的专属链接（输入新邀请码或通用码可继续制作）：");
+        showRecoveredBanner(res.cardUrl, "上次生成的贺卡链接：");
         if (generatedResult && generatedUrlInput) {
           generatedUrlInput.value = res.cardUrl;
           if (btnOpenGenerated) btnOpenGenerated.href = res.cardUrl;
-          if (generatedTitle) generatedTitle.textContent = "第 3 步：正在为你生成专属 3D 贺卡链接…";
-          if (generatedStatus) generatedStatus.textContent = "约 25–45 秒后会自动部署至独立交付域（可先一键复制链接保存）。";
+          if (generatedTitle) generatedTitle.textContent = "第 3 步：正在生成链接…";
+          if (generatedStatus) generatedStatus.textContent = "约 30 秒后生效，可先复制链接。";
           generatedResult.hidden = false;
         }
 
         if (res.reusable) {
           // Universal code remains valid; allow crafting another card right away
           btnRedeemSubmit.disabled = false;
-          btnRedeemSubmit.textContent = "用当前通用码再生成一张";
+          btnRedeemSubmit.textContent = "再生成一张";
           if (inviteStatus) {
-            inviteStatus.textContent = "已提交生成！可继续修改祝福语再制作下一张。";
+            inviteStatus.textContent = "已提交生成，可继续制作下一张。";
           }
         } else {
           // Single-use code is now consumed; return button to preview-only prompt so visitor can enter a new code
@@ -888,12 +884,12 @@
           btnRedeemSubmit.disabled = false;
           btnRedeemSubmit.textContent = "输入新邀请码再生成一张";
           if (inviteStatus) {
-            inviteStatus.textContent = "当前邀请码已使用；如有新邀请码可继续输入体验。";
+            inviteStatus.textContent = "当前邀请码已使用，换新码可继续制作。";
           }
         }
 
         startOrderPolling(res.slug, res.pollToken, res.cardUrl);
-        ui.showToast("已提交生成！正在为你编译专属 3D 贺卡链接");
+        ui.showToast("已提交，正在生成贺卡链接");
       } catch {
         btnRedeemSubmit.disabled = false;
         btnRedeemSubmit.textContent = "提交并生成我的独立贺卡链接";
@@ -919,7 +915,7 @@
     if (history.length > 0) {
       showRecoveredBanner(
         history[0].cardUrl,
-        "你此前在本浏览器生成过专属贺卡（若持有新邀请码或通用码，输入即可继续制作）："
+        "上次生成的贺卡链接："
       );
     }
 

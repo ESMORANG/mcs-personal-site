@@ -951,3 +951,47 @@ test("知识宝库介绍文章不包含内部构建流程且目录与访客预�
     "welcome-and-roadmap.html 侧边目录应同步包含「后续文章预告」"
   );
 });
+
+test("全站文案精简回归：无内部实现细节、码失效规则或多余页脚副文案暴露给访客", () => {
+  const htmlPages = [
+    "site/index.html",
+    "site/workshop/index.html",
+    "site/workshop/christmas-tree/index.html",
+    "site/profile/index.html",
+    "site/kb/index.html",
+    "site/kb/welcome-and-roadmap.html",
+    "site/404.html",
+    "site/tree.html",
+  ];
+  for (const rel of htmlPages) {
+    const html = readUtf8(rel);
+    const body = (html.match(/<body[\s\S]*<\/body>/) || [html])[0];
+    assert.equal(body.includes("footer-note"), false, `${rel} 页脚不应再包含多余的 footer-note 副文案`);
+    for (const forbidden of ["noindex", "8 位随机短码", "普通码用后即失效", "一次性认证码", "通用验证码", "核销", "秒级交付", "独立交付域", "build_kb.py"]) {
+      assert.equal(body.includes(forbidden), false, `${rel} 正文不应暴露内部实现细节: ${forbidden}`);
+    }
+  }
+
+  for (const jsRel of [
+    "site/shop.js",
+    "site/workshop/christmas-tree/tree-wall.js",
+    "worker/blessing-tree/src/delivery-page.js",
+    "worker/blessing-tree/src/index.js",
+  ]) {
+    const code = readUtf8(jsRel);
+    for (const forbidden of [
+      "分配独立短码",
+      "自动部署至独立交付域",
+      "通用码可多次创建",
+      "一次性认证码",
+      "核销失效",
+      "核销认证码",
+      "秒级交付",
+      "部署 Worker 升级联机",
+      "专属短码链接",
+      "普通码或通用码",
+    ]) {
+      assert.equal(code.includes(forbidden), false, `${jsRel} 前端/接口文案不应暴露内部细节: ${forbidden}`);
+    }
+  }
+});

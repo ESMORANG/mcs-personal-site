@@ -265,10 +265,10 @@ let dragMoved = false;
 
 function setMorphState(expanded) {
   targetMorph = expanded ? 1 : 0;
-  btnMorph.textContent = expanded ? "握拳聚合 · 回到圣诞树" : "炸裂成星海照片墙";
+  btnMorph.textContent = expanded ? "聚合成圣诞树" : "炸裂成星海照片墙";
   hintText.textContent = expanded
-    ? "当前形态：星海回忆照片墙（点击任意一张拍立得可放大查看）"
-    : "当前形态：发光圣诞树（点击「炸裂成星海」或按空格键散开照片墙）";
+    ? "点任意照片放大查看"
+    : "按空格或点下方按钮切换星海";
 }
 
 btnMorph.addEventListener("click", () => setMorphState(targetMorph < 0.5));
@@ -360,10 +360,10 @@ photoUpload.addEventListener("change", (e) => {
   });
   if (accepted > 0) {
     statusText.textContent = skipped > 0
-      ? `已挂上 ${accepted} 张照片（跳过 ${skipped} 个非图片或超 15MB 文件）`
-      : `已挂上 ${accepted} 张你的照片！炸裂成星海即可点开放大`;
+      ? `已挂上 ${accepted} 张（跳过 ${skipped} 个无效文件）`
+      : `已挂上 ${accepted} 张照片`;
   } else {
-    statusText.textContent = "请选择 15MB 以内的 JPG / PNG 图片文件";
+    statusText.textContent = "请选择 15MB 以内的图片";
   }
   photoUpload.value = "";
 });
@@ -453,12 +453,12 @@ async function toggleGesture() {
     btnGesture.classList.remove("is-active");
     btnGesture.textContent = "开启 AI 手势控制";
     statusDot.classList.remove("is-live");
-    statusText.textContent = "已关闭摄像头，切回鼠标/触控模式";
+    statusText.textContent = "已切回触控模式";
     return;
   }
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    statusText.textContent = "当前浏览器不支持摄像头，可直接用按钮和拖动操作";
+    statusText.textContent = "当前浏览器不支持摄像头";
     return;
   }
 
@@ -489,10 +489,10 @@ async function toggleGesture() {
       // Open palm -> burst into starlight photo wall; closed fist -> gather into Christmas tree
       if (avgDist > 0.34) {
         setMorphState(true);
-        statusText.textContent = "检测到张开手掌 → 粒子炸裂成星海照片墙";
+        statusText.textContent = "张手 → 星海";
       } else if (avgDist < 0.22) {
         setMorphState(false);
-        statusText.textContent = "检测到握拳 → 粒子聚合成发光圣诞树";
+        statusText.textContent = "握拳 → 圣诞树";
       }
       // Hand horizontal motion subtly steers tree rotation
       targetRotY = (0.5 - wrist.x) * 4.2;
@@ -502,7 +502,7 @@ async function toggleGesture() {
     btnGesture.classList.add("is-active");
     btnGesture.textContent = "关闭 AI 手势控制";
     statusDot.classList.add("is-live");
-    statusText.textContent = "手势已就绪：张手炸裂 · 握拳聚合 · 左右摆手旋转";
+    statusText.textContent = "手势已开启：张手散开 · 握拳聚合";
 
     const pump = async () => {
       if (!gestureActive) return;
@@ -519,7 +519,7 @@ async function toggleGesture() {
     }
     camPreview.style.display = "none";
     btnGesture.textContent = "开启 AI 手势控制";
-    statusText.textContent = "摄像头未授权或手势模型加载超时，可继续用按钮/触控与空格操作";
+    statusText.textContent = "摄像头未授权或加载失败，可继续手动操作";
   } finally {
     gestureLoading = false;
     btnGesture.disabled = false;

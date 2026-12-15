@@ -446,7 +446,6 @@ def build() -> None:
     index_body = f"""<main>
     <section class="page-intro">
       <div class="container">
-        <p class="eyebrow-tag">知识宝库</p>
         <h1>ESMORANG 知识宝库</h1>
         <p class="page-lead">
           亲手跑通的实操教程与踩坑笔记。
@@ -462,7 +461,7 @@ def build() -> None:
           </div>
           <label class="kb-search-box">
             <span class="sr-only-select">搜索教程</span>
-            <input id="kb-search-input" type="search" placeholder="搜索标题、关键词或标签（如：住宅IP）" aria-label="搜索知识宝库教程" />
+            <input id="kb-search-input" type="search" placeholder="搜索教程（如：住宅IP）" aria-label="搜索知识宝库教程" />
           </label>
         </div>
 

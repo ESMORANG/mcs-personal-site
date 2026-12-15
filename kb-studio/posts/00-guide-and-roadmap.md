@@ -5,7 +5,7 @@ category: 实践索引
 tags: 目录, 实践教程, 住宅IP, 工程笔记
 date: 2026-12-14
 updated: 2026-12-14
-summary: 这里用于长期沉淀 ESMORANG 亲手跑通的实践教程与避坑手册，按步骤记录环境、配置与验证方式，持续更新中。
+summary: ESMORANG 亲手跑通的实操教程与避坑目录，持续更新。
 status: 已发布
 ---
 

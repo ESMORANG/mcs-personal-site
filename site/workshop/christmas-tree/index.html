@@ -38,7 +38,7 @@
       <div class="blessing-topbar">
         <div class="blessing-topbar-left">
           <a class="back-link" href="/workshop/">← 返回个人工坊</a>
-          <span id="tree-mode-pill" class="mode-pill is-local" title="检测到后端 API 时自动启用多人联机，否则使用本机演示存储">
+          <span id="tree-mode-pill" class="mode-pill is-local" title="联机状态">
             正在初始化…
           </span>
         </div>
@@ -266,7 +266,7 @@
           <div class="panel-box">
             <h2>分享与互动</h2>
             <p class="panel-desc" id="tree-status-desc">
-              点左侧树上「+」或下方按钮挂祝福，到点一起拆开。
+              点树上「+」或下方按钮挂祝福。
             </p>
             <div class="tree-meta-row">
               <span>专属树号：<strong id="meta-tree-code">ESMO26</strong></span>
@@ -282,7 +282,7 @@
 
             <!-- 本地模式体验辅助开关 -->
             <div id="demo-toggle-bar" class="demo-toggle-bar" hidden>
-              <span>本地演示快捷体验：</span>
+              <span>演示：</span>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-sim-unlock">模拟到点拆开效果</button>
             </div>
           </div>
@@ -380,7 +380,7 @@
       <div id="tree-invite-gate" class="tree-invite-gate">
         <p class="tree-gate-title">第 1 步：验证创建认证码</p>
         <p id="tree-invite-status" class="tree-gate-status">
-          种树需先验证认证码，好友来挂祝福无需验证码。
+          种树需验证认证码，挂祝福免验证。
         </p>
         <form id="tree-invite-form" class="tree-invite-form">
           <input
@@ -395,7 +395,7 @@
           <button type="submit" class="btn btn-primary btn-sm" id="btn-verify-tree-invite">验证认证码</button>
         </form>
         <div id="tree-recovered-box" class="created-secret-box" hidden style="margin-top: 10px;">
-          <p id="tree-recovered-msg" style="margin: 0 0 6px;">该一次性认证码已兑换过，已为你找回上次创建的圣诞树：</p>
+          <p id="tree-recovered-msg" style="margin: 0 0 6px;">上次创建的圣诞树：</p>
           <p style="margin: 0 0 8px;">树号：<code id="tree-recovered-code"></code></p>
           <div class="modal-actions" style="justify-content: flex-start;">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-recovered-tree">复制专属链接</button>
@@ -457,17 +457,17 @@
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-secondary" data-close-modal="modal-create">取消</button>
-          <button type="submit" class="btn btn-primary" id="btn-submit-create">验证认证码后种树交付</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-create">验证认证码后种树</button>
         </div>
       </form>
       <div id="create-result-box" class="created-secret-box" hidden style="margin-top: 14px;">
-        <p style="margin: 0 0 6px;"><strong>第 3 步：你的专属独立圣诞树网页已交付！请妥善保存：</strong></p>
+        <p style="margin: 0 0 6px;"><strong>第 3 步：圣诞树已种好，请保存以下信息：</strong></p>
         <p style="margin: 0 0 6px;">专属树号：<code id="created-code"></code> · 树主管理口令：<code id="created-passcode"></code></p>
         <div class="link-copy-row" style="margin-bottom: 10px;">
           <input id="created-url-input" type="text" readonly aria-label="专属独立圣诞树链接" />
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-created-secret">复制交付链接与口令</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-created-secret">复制链接与口令</button>
           <a class="btn btn-primary btn-sm" id="btn-open-created-standalone" href="#" target="_blank" rel="noopener noreferrer">打开专属独立网页</a>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-enter-created-tree">在工坊内查看</button>
         </div>
@@ -485,9 +485,6 @@
       <div class="poster-preview-wrap">
         <canvas id="poster-canvas" width="1080" height="1920"></canvas>
       </div>
-      <p class="panel-desc" style="text-align: center; margin-bottom: 12px;">
-        保存图片发给好友，扫码即可挂祝福。
-      </p>
       <div class="modal-actions" style="justify-content: center;">
         <button type="button" class="btn btn-primary" id="btn-download-poster">下载高清海报 PNG</button>
         <button type="button" class="btn btn-secondary" id="btn-copy-share-text">复制邀请文案 + 链接</button>
@@ -503,7 +500,6 @@
         <button type="button" class="modal-close" data-close-modal="modal-manage" aria-label="关闭">×</button>
       </div>
       <div id="manage-auth-panel">
-        <p class="panel-desc">输入树主管理口令，可管理祝福与调整设置。</p>
         <form id="manage-auth-form" class="modal-form">
           <label class="field">
             <span>树主管理口令</span>
@@ -515,7 +511,7 @@
         </form>
       </div>
       <div id="manage-controls-panel" hidden>
-        <p class="panel-desc" style="color: #1A6B41; font-weight: 600;">已验证树主身份！现在点击任意已拆开挂件可回复或删除。</p>
+        <p class="panel-desc" style="color: #1A6B41; font-weight: 600;">已验证，点已拆开挂件可回复或删除。</p>
         <form id="manage-settings-form" class="modal-form">
           <div class="field">
             <span>更换树主头像图片（可选）</span>
@@ -551,6 +547,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/app.js"></script>
   <script src="/workshop/christmas-tree/qr-lite.js"></script>
-  <script src="/workshop/christmas-tree/tree-wall.js?v=20261214g"></script>
+  <script src="/workshop/christmas-tree/tree-wall.js?v=20261214h"></script>
 </body>
 </html>

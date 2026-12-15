@@ -369,7 +369,7 @@
       if (!isLocalHost) {
         return {
           ok: false,
-          message: "认证码校验服务（tree-api.esmorang.dev）暂未连接，部署 Worker 后即可使用正式认证码交付",
+          message: "验证服务暂不可用，请稍后再试",
         };
       }
       if (clean === "LOCAL-DEV") {
@@ -378,10 +378,10 @@
           reusable: true,
           alreadyRedeemed: false,
           verifyToken: "local-dev-token",
-          message: "本地调试验证通过（仅 localhost 有效，线上统一走 Cloudflare Worker 核销真实认证码）",
+          message: "本地调试验证通过",
         };
       }
-      return { ok: false, message: "本地离线演示模式仅接受测试码 LOCAL-DEV；正式认证码需连接 Worker 后端校验" };
+      return { ok: false, message: "本地演示仅支持测试码 LOCAL-DEV" };
     },
 
     async getTree(code, ownerToken) {
@@ -399,7 +399,7 @@
       }
       const db = loadLocalDb();
       const tree = db[cleanCode];
-      if (!tree) return { ok: false, message: `本地未找到树号 ${cleanCode}，你可以直接种一棵新树或查看示例树 ESMO26` };
+      if (!tree) return { ok: false, message: `未找到树号 ${cleanCode}` };
       const unlocked = simulateUnlocked || Date.now() >= new Date(tree.unlockAt).getTime();
       const isOwner = Boolean(ownerToken && ownerToken === tree.ownerPasscode);
       return {
@@ -955,7 +955,7 @@
   function renderFeed() {
     if (!elFeed || !currentTree) return;
     if (currentTree.ornaments.length === 0) {
-      elFeed.innerHTML = `<p class="panel-desc" style="margin:0;">树上还没有祝福挂件，快点击左侧圣诞树上的「+」挂上第一份祝福吧！</p>`;
+      elFeed.innerHTML = `<p class="panel-desc" style="margin:0;">还没有祝福，点树上「+」挂第一份吧。</p>`;
       return;
     }
     elFeed.innerHTML = currentTree.ornaments
@@ -1033,7 +1033,7 @@
           <div class="sealed-big-icon">${meta.svg}</div>
           <h4 style="margin:0 0 6px;">来自「${escapeHtml(orn.senderName)}」的神秘祝福</h4>
           <p style="margin:0 0 8px;color:var(--muted);font-size:0.9rem;">
-            🔒 留言先保密，到 <strong>${escapeHtml(formatUnlockLabel(currentTree.unlockAt))}</strong> 才能拆开查看！
+            🔒 到 <strong>${escapeHtml(formatUnlockLabel(currentTree.unlockAt))}</strong> 拆开
           </p>
           <p style="margin:0;font-size:0.8rem;color:var(--muted);">挂上时间：${escapeHtml(createdStr)}</p>
         </div>`;
@@ -1045,7 +1045,7 @@
           <div class="sealed-big-icon">${meta.svg}</div>
           <h4 style="margin:0 0 6px;">来自「${escapeHtml(orn.senderName)}」的悄悄话</h4>
           <p style="margin:0;color:var(--muted);font-size:0.9rem;">
-            这条祝福勾选了「仅树主可见」，请树主点击右侧「树主管理」验证口令后拆开阅读。
+            仅树主可见，验证管理口令后查看。
           </p>
         </div>`;
       if (elViewOwnerActions) elViewOwnerActions.hidden = true;
@@ -1745,10 +1745,8 @@
     const unlocked = Boolean(verifiedInviteCode && verifiedInviteToken);
     if (btnSubmitCreate) {
       btnSubmitCreate.textContent = unlocked
-        ? verifiedInviteReusable
-          ? "立刻种下我的圣诞树（通用码可多次创建）"
-          : "立刻种下并交付我的圣诞树"
-        : "验证认证码后种树交付";
+        ? "立刻种下圣诞树"
+        : "验证认证码后种树";
     }
     if (elTreeInviteStatus) {
       elTreeInviteStatus.classList.toggle("is-verified", unlocked);
@@ -1758,7 +1756,7 @@
   function showRecoveredTree(treeCode, treeUrl, msg) {
     const safeUrl = isSafeTreeUrl(treeUrl) ? treeUrl : getShareUrl(treeCode);
     recoveredTreeInfo = { code: treeCode, url: safeUrl };
-    if (elTreeRecoveredMsg) elTreeRecoveredMsg.textContent = msg || "该一次性认证码已兑换过，已为你找回上次创建的圣诞树：";
+    if (elTreeRecoveredMsg) elTreeRecoveredMsg.textContent = msg || "上次创建的圣诞树：";
     if (elTreeRecoveredCode) elTreeRecoveredCode.textContent = treeCode;
     if (elTreeRecoveredBox) elTreeRecoveredBox.hidden = false;
   }
@@ -1801,9 +1799,9 @@
           verifiedInviteToken = "";
           verifiedInviteReusable = false;
           if (elTreeInviteStatus) {
-            elTreeInviteStatus.textContent = res.message || "该一次性认证码已兑换，下方为你上次创建的圣诞树链接。";
+            elTreeInviteStatus.textContent = res.message || "该认证码已使用，下方为上次创建的链接。";
           }
-          showRecoveredTree(res.treeCode, res.treeUrl, "该一次性认证码已兑换过，已为你找回上次创建的专属圣诞树：");
+          showRecoveredTree(res.treeCode, res.treeUrl, "上次创建的圣诞树：");
           updateCreateGateUI();
           ui.showToast("已为你找回上次创建的圣诞树链接");
           return;
@@ -1813,14 +1811,10 @@
         verifiedInviteReusable = Boolean(res.reusable);
         if (elTreeRecoveredBox) elTreeRecoveredBox.hidden = true;
         if (elTreeInviteStatus) {
-          elTreeInviteStatus.textContent =
-            res.message ||
-            (verifiedInviteReusable
-              ? "通用验证码验证通过！你可以在下方创建并交付专属圣诞祝福树。"
-              : "一次性认证码验证通过！种树交付后此码将自动核销失效。");
+          elTreeInviteStatus.textContent = res.message || "验证通过，填写下方信息即可种树。";
         }
         updateCreateGateUI();
-        ui.showToast("认证码验证通过，可以种树交付啦！");
+        ui.showToast("验证通过，可以种树啦");
       } catch {
         ui.showToast("校验服务暂时不可达，请稍后再试");
       } finally {
@@ -1920,7 +1914,7 @@
       e.preventDefault();
       if (!verifiedInviteCode || !verifiedInviteToken) {
         if (elTreeInviteInput) elTreeInviteInput.focus();
-        ui.showToast("请先在第 1 步验证认证码，验证通过后即可种树交付");
+        ui.showToast("请先在第 1 步验证认证码");
         return;
       }
       const ownerName = (elCreateOwnerName?.value || "").trim();
@@ -1943,7 +1937,7 @@
 
       if (btnSubmitCreate) {
         btnSubmitCreate.disabled = true;
-        btnSubmitCreate.textContent = "正在核销认证码并创建专属网页…";
+        btnSubmitCreate.textContent = "正在种树…";
       }
       try {
         const res = await TREE_API_ADAPTER.createTree({
@@ -1959,7 +1953,7 @@
         });
         if (!res.ok) {
           if (res.alreadyRedeemed && res.treeCode) {
-            showRecoveredTree(res.treeCode, res.treeUrl, "该一次性认证码已被兑换，这是对应的专属圣诞树链接：");
+            showRecoveredTree(res.treeCode, res.treeUrl, "该认证码已使用，上次创建的链接：");
             verifiedInviteCode = "";
             verifiedInviteToken = "";
             verifiedInviteReusable = false;
@@ -1982,11 +1976,11 @@
           verifiedInviteToken = "";
           verifiedInviteReusable = false;
           if (elTreeInviteStatus) {
-            elTreeInviteStatus.textContent = "当前一次性认证码已核销交付；若还需再种一棵树，请在上方输入新的认证码或通用验证码。";
+            elTreeInviteStatus.textContent = "圣诞树已种好，如需再种请更换认证码。";
           }
         }
         updateCreateGateUI();
-        ui.showToast("你的专属独立圣诞树网页已秒级交付！");
+        ui.showToast("圣诞树已种好！");
       } catch {
         ui.showToast("网络请求失败，请稍后重试");
       } finally {
@@ -2146,7 +2140,7 @@
       e.preventDefault();
       const target = lookupInput.value.trim().toUpperCase();
       if (!target) {
-        ui.showToast("请输入 6 位树号");
+        ui.showToast("请输入树号");
         return;
       }
       const ok = await loadTree(target);
@@ -2190,10 +2184,10 @@
 
     if (elModePill) {
       if (backendMode === "remote") {
-        elModePill.textContent = "🟢 多人联机模式 · 服务端定时封存";
+        elModePill.textContent = "🟢 在线模式";
         elModePill.className = "mode-pill is-online";
       } else {
-        elModePill.textContent = "🟡 本地演示模式 · 支持部署 Worker 升级联机";
+        elModePill.textContent = "🟡 本地演示";
         elModePill.className = "mode-pill is-local";
       }
     }
