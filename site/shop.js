@@ -237,8 +237,11 @@
       return data;
     },
     async fetchOrderStatus(slug, token) {
-      const url = `${CARD_API_BASE}/api/order/status?slug=${encodeURIComponent(slug)}&token=${encodeURIComponent(token)}`;
-      const res = await fetch(url, { cache: "no-store" });
+      const url = `${CARD_API_BASE}/api/order/status?slug=${encodeURIComponent(slug)}`;
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { "X-Poll-Token": String(token || "") },
+      });
       return res.json();
     },
   };
@@ -445,7 +448,7 @@
       if (uploadedPhotoDataUrl) {
         patchedHtml = patchedHtml.replace(
           /(<div class="gc-poster"[^>]*><img src=")([^"]*)(")/,
-          () => `$1${uploadedPhotoDataUrl}$3`
+          (_, p1, _p2, p3) => `${p1}${uploadedPhotoDataUrl}${p3}`
         );
       }
       patchedHtml = injectBaseHref(patchedHtml);

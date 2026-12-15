@@ -412,7 +412,11 @@ let gestureActive = false;
 let camStream = null;
 let handsInstance = null;
 
-function loadScript(src, timeoutMs = 12000) {
+const MEDIAPIPE_HANDS_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240";
+const MEDIAPIPE_HANDS_SCRIPT_URL = `${MEDIAPIPE_HANDS_BASE}/hands.js`;
+const MEDIAPIPE_HANDS_SCRIPT_SRI = "sha384-oHwoZ9HyKv5ark5VOH+XWdbNfmhYtptAOBuV8plz6mAfXvTA6d8fULuYllWouEK2";
+
+function loadScript(src, { timeoutMs = 12000, integrity = "" } = {}) {
   return new Promise((resolve, reject) => {
     if (document.querySelector(`script[src="${src}"]`)) return resolve();
     const s = document.createElement("script");
@@ -425,6 +429,8 @@ function loadScript(src, timeoutMs = 12000) {
     }, timeoutMs);
     s.src = src;
     s.crossOrigin = "anonymous";
+    s.referrerPolicy = "no-referrer";
+    if (integrity) s.integrity = integrity;
     s.onload = () => {
       if (settled) return;
       settled = true;
@@ -466,14 +472,14 @@ async function toggleGesture() {
   btnGesture.disabled = true;
   btnGesture.textContent = "正在加载手势模型…";
   try {
-    await loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js");
+    await loadScript(MEDIAPIPE_HANDS_SCRIPT_URL, { integrity: MEDIAPIPE_HANDS_SCRIPT_SRI });
     camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: "user" } });
     camPreview.srcObject = camStream;
     await camPreview.play();
     camPreview.style.display = "block";
 
     handsInstance = new window.Hands({
-      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`,
+      locateFile: (file) => `${MEDIAPIPE_HANDS_BASE}/${file}`,
     });
     handsInstance.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
     handsInstance.onResults((results) => {

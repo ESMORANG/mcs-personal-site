@@ -4890,7 +4890,7 @@ function __gcApplyTypo(ty){
   const next=Object.assign({},def,ty||{});
   window.__gcTypo=next;
   tf=next.stack;
-  if(next.fontUrl&&!__gcLoadedFonts.has(next.fontUrl)){
+  if(next.fontUrl&&!__gcLoadedFonts.has(next.fontUrl)&&/^[A-Za-z0-9 _-]+$/.test(String(next.family||""))&&/^\/(?:cards\/assets\/fonts|assets\/fonts\/preview)\/[a-zA-Z0-9._-]+\.woff2$/.test(String(next.fontUrl))){
     __gcLoadedFonts.add(next.fontUrl);
     const st=document.createElement("style");
     st.textContent=`@font-face { font-family: '${next.family}'; font-style: normal; font-weight: 400 700; font-display: block; src: url('${next.fontUrl}') format('woff2'); }`;

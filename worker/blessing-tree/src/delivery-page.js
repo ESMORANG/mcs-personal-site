@@ -88,11 +88,8 @@ export function renderStandaloneTreePage({ tree, publicBase, deliveryBase }) {
   <meta property="og:title" content="${pageTitle}" />
   <meta property="og:description" content="留言先保密，到点才能拆开。点开链接即可给 ${ownerName} 的圣诞树挂上挂件与祝福。" />
   <link rel="icon" type="image/svg+xml" href="${escapeHtml(publicBase)}/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="${escapeHtml(publicBase)}/styles.css" />
-  <link rel="stylesheet" href="${escapeHtml(publicBase)}/workshop/christmas-tree/tree-wall.css" />
+  <link rel="stylesheet" href="${escapeHtml(publicBase)}/styles.css?v=20261215a" />
+  <link rel="stylesheet" href="${escapeHtml(publicBase)}/workshop/christmas-tree/tree-wall.css?v=20261215a" />
 </head>
 <body class="standalone-tree-body" data-theme="${theme}">
   <main class="standalone-shell">
@@ -419,7 +416,7 @@ export function renderStandaloneTreePage({ tree, publicBase, deliveryBase }) {
   <script id="tree-standalone-config" type="application/json">${standaloneConfig}</script>
   <script src="${escapeHtml(publicBase)}/app.js"></script>
   <script src="${escapeHtml(publicBase)}/workshop/christmas-tree/qr-lite.js"></script>
-  <script src="${escapeHtml(publicBase)}/workshop/christmas-tree/tree-wall.js"></script>
+  <script src="${escapeHtml(publicBase)}/workshop/christmas-tree/tree-wall.js?v=20261215b"></script>
 </body>
 </html>`;
 }

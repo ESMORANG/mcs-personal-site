@@ -462,7 +462,7 @@ function __gcApplyTypo(ty){
   const next=Object.assign({},def,ty||{});
   window.__gcTypo=next;
   tf=next.stack;
-  if(next.fontUrl&&!__gcLoadedFonts.has(next.fontUrl)){
+  if(next.fontUrl&&!__gcLoadedFonts.has(next.fontUrl)&&/^[A-Za-z0-9 _-]+$/.test(String(next.family||""))&&/^\/(?:cards\/assets\/fonts|assets\/fonts\/preview)\/[a-zA-Z0-9._-]+\.woff2$/.test(String(next.fontUrl))){
     __gcLoadedFonts.add(next.fontUrl);
     const st=document.createElement("style");
     st.textContent=`@font-face { font-family: '${next.family}'; font-style: normal; font-weight: 400 700; font-display: block; src: url('${next.fontUrl}') format('woff2'); }`;
@@ -664,8 +664,30 @@ def build_external_card_html(
     data = {"page": page_cfg, "cards": cards_data}
     json_payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
 
+    card_csp = (
+        "default-src 'self' https://esmorang.dev; "
+        "base-uri 'self' https://esmorang.dev; "
+        "form-action 'none'; "
+        "object-src 'none'; "
+        "img-src 'self' https://esmorang.dev data: blob:; "
+        "style-src 'self' 'unsafe-inline' https://esmorang.dev; "
+        "font-src 'self' https://esmorang.dev data:; "
+        "script-src 'self' https://esmorang.dev; "
+        "connect-src 'self' https://esmorang.dev data: blob:;"
+    )
+    security_metas = (
+        '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+        '<meta name="referrer" content="strict-origin-when-cross-origin">\n'
+        f'<meta http-equiv="Content-Security-Policy" content="{card_csp}">'
+    )
+
     out = (
         template.replace("__LANG__", "zh-CN")
+        .replace(
+            '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+            security_metas,
+            1,
+        )
         .replace("__TITLE__", html_lib.escape(title))
         .replace("__DESCRIPTION__", html_lib.escape(description))
         .replace("__HINT__", html_lib.escape(hint))

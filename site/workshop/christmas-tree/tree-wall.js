@@ -429,7 +429,7 @@
               sealed: !unlocked,
               lockedPrivate: unlocked && o.privateToOwner && !isOwner,
               message: canRead ? o.message : null,
-              ownerReply: unlocked ? o.ownerReply || "" : "",
+              ownerReply: canRead ? o.ownerReply || "" : "",
             };
           }),
         },

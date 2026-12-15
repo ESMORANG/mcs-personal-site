@@ -31,7 +31,7 @@ const LIMIT_TREE_WRITE_BYTES = 96 * 1024;
 const LIMIT_ADMIN_SEED_BYTES = 256 * 1024;
 const LIMIT_ADMIN_SMALL_BYTES = 16 * 1024;
 
-// Brute-force rate-limit windows
+// Brute-force rate-limit windows (all persisted in Durable Objects)
 const INVITE_RATE_WINDOW_MS = 5 * 60 * 1000;
 const INVITE_RATE_MAX_ATTEMPTS = 12;
 const OWNER_AUTH_WINDOW_MS = 10 * 60 * 1000;
@@ -39,7 +39,39 @@ const OWNER_AUTH_MAX_FAILS = 8;
 const ADMIN_AUTH_WINDOW_MS = 5 * 60 * 1000;
 const ADMIN_AUTH_MAX_FAILS = 10;
 
-const adminFailState = new Map();
+export function normalizeRateLimitIp(rawIp) {
+  let ip = String(rawIp || "").trim();
+  if (!ip) return "unknown";
+  if (ip.startsWith("[") && ip.endsWith("]")) ip = ip.slice(1, -1);
+  const zoneIdx = ip.indexOf("%");
+  if (zoneIdx !== -1) ip = ip.slice(0, zoneIdx);
+  if (!ip.includes(":")) return ip.slice(0, 64);
+
+  const lower = ip.toLowerCase();
+  const mappedV4 = lower.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (mappedV4) return mappedV4[1];
+
+  // Expand IPv6 into 8 16-bit hextets and group by /64 prefix to prevent /64 rotation bypass
+  const dblIdx = lower.indexOf("::");
+  let groups = [];
+  if (dblIdx !== -1) {
+    if (lower.indexOf("::", dblIdx + 2) !== -1) return lower.slice(0, 64);
+    const leftRaw = lower.slice(0, dblIdx);
+    const rightRaw = lower.slice(dblIdx + 2);
+    const left = leftRaw ? leftRaw.split(":") : [];
+    const right = rightRaw ? rightRaw.split(":") : [];
+    const fill = 8 - (left.length + right.length);
+    if (fill < 1) return lower.slice(0, 64);
+    groups = [...left, ...Array(fill).fill("0"), ...right];
+  } else {
+    groups = lower.split(":");
+  }
+  if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) {
+    return lower.slice(0, 64);
+  }
+  const prefix = groups.slice(0, 4).map((g) => g.padStart(4, "0")).join(":");
+  return `${prefix}::/64`;
+}
 
 export function sanitizeText(raw, maxLen, { multiline = false } = {}) {
   if (typeof raw !== "string") return "";
@@ -98,6 +130,10 @@ export function sanitizeAvatarDataUrl(raw) {
 }
 
 export async function readJsonBodyWithLimit(request, maxBytes) {
+  const contentType = (request.headers.get("Content-Type") || "").trim().toLowerCase();
+  if (!/^application\/json(?:\s*;|$)/.test(contentType)) {
+    return { ok: false, status: 415, message: "仅支持 application/json 请求" };
+  }
   const contentLen = request.headers.get("Content-Length");
   if (contentLen !== null) {
     const declared = Number(contentLen);
@@ -176,6 +212,12 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
+export async function timingSafeSecretEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || !a || !b) return false;
+  const [ha, hb] = await Promise.all([sha256Hex(a), sha256Hex(b)]);
+  return timingSafeEqual(ha, hb);
+}
+
 async function hmacSha256Hex(secret, message) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -236,6 +278,7 @@ function jsonResponse(payload, status = 200, corsHeaders = {}, { headOnly = fals
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
       ...corsHeaders,
     },
   });
@@ -277,7 +320,7 @@ export class InviteRegistryDO {
   }
 
   async checkAndRecordRateLimit(clientIp) {
-    const ip = String(clientIp || "unknown").slice(0, 64);
+    const ip = normalizeRateLimitIp(clientIp);
     const now = Date.now();
     const map = (await this.state.storage.get("inviteRateMap")) || {};
     // Opportunistically prune expired IP buckets to bound storage growth
@@ -301,9 +344,48 @@ export class InviteRegistryDO {
     return true;
   }
 
+  async checkAdminAuthRateLimit(clientIp, matched) {
+    const ip = normalizeRateLimitIp(clientIp);
+    const now = Date.now();
+    const failMap = (await this.state.storage.get("adminAuthFails")) || {};
+    for (const k of Object.keys(failMap)) {
+      if (!Array.isArray(failMap[k])) {
+        delete failMap[k];
+        continue;
+      }
+      failMap[k] = failMap[k].filter((t) => now - t < ADMIN_AUTH_WINDOW_MS);
+      if (failMap[k].length === 0) delete failMap[k];
+    }
+    const fails = failMap[ip] || [];
+    if (fails.length >= ADMIN_AUTH_MAX_FAILS) {
+      await this.state.storage.put("adminAuthFails", failMap);
+      return { authorized: false, limited: true };
+    }
+    if (!matched) {
+      fails.push(now);
+      failMap[ip] = fails;
+      await this.state.storage.put("adminAuthFails", failMap);
+      return { authorized: false, limited: false };
+    }
+    if (failMap[ip]) {
+      delete failMap[ip];
+      await this.state.storage.put("adminAuthFails", failMap);
+    }
+    return { authorized: true, limited: false };
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const method = request.method.toUpperCase();
+
+    // POST /internal/admin-auth (persisted cross-edge brute-force protection for admin endpoints)
+    if (method === "POST" && url.pathname === "/internal/admin-auth") {
+      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      const body = await request.json().catch(() => null);
+      const matched = Boolean(body && body.matched === true);
+      const result = await this.checkAdminAuthRateLimit(clientIp, matched);
+      return jsonResponse({ ok: result.authorized, ...result });
+    }
 
     // POST /internal/seed (admin-authenticated in Worker entry)
     if (method === "POST" && url.pathname === "/internal/seed") {
@@ -521,7 +603,7 @@ export class TreeRoomDO {
   async verifyOwnerRequest(request, tree) {
     const token = (request.headers.get("X-Owner-Token") || "").trim();
     if (!token) return { supplied: false, isOwner: false, limited: false };
-    const clientIp = String(request.headers.get("CF-Connecting-IP") || "unknown").slice(0, 64);
+    const clientIp = normalizeRateLimitIp(request.headers.get("CF-Connecting-IP") || "unknown");
     const now = Date.now();
     const failMap = (await this.state.storage.get("ownerAuthFails")) || {};
     for (const k of Object.keys(failMap)) {
@@ -553,7 +635,7 @@ export class TreeRoomDO {
   }
 
   async checkOrnamentRateLimit(clientIp) {
-    const ip = String(clientIp || "unknown").slice(0, 64);
+    const ip = normalizeRateLimitIp(clientIp);
     const now = Date.now();
     const writeMap = (await this.state.storage.get("ornamentRateMap")) || {};
     for (const k of Object.keys(writeMap)) {
@@ -586,7 +668,7 @@ export class TreeRoomDO {
         sealed: !unlocked,
         lockedPrivate: unlocked && Boolean(o.privateToOwner) && !isOwner,
         message: canRead ? o.message : null,
-        ownerReply: unlocked ? o.ownerReply || "" : "",
+        ownerReply: canRead ? o.ownerReply || "" : "",
       };
     });
 
@@ -825,29 +907,20 @@ function getInviteStub(env) {
   return env.INVITE_REGISTRY.get(env.INVITE_REGISTRY.idFromName("global"));
 }
 
-function checkAdminAuth(request, env) {
-  const clientIp = String(request.headers.get("CF-Connecting-IP") || "unknown").slice(0, 64);
-  const now = Date.now();
-  const prev = (adminFailState.get(clientIp) || []).filter((t) => now - t < ADMIN_AUTH_WINDOW_MS);
-  if (prev.length >= ADMIN_AUTH_MAX_FAILS) {
-    adminFailState.set(clientIp, prev);
-    return { authorized: false, limited: true };
-  }
+async function checkAdminAuth(request, env, clientIp) {
   const expected = env.ADMIN_SECRET || "";
   const provided = request.headers.get("X-Admin-Secret") || "";
-  const ok = Boolean(expected && provided && timingSafeEqual(provided, expected));
-  if (!ok) {
-    prev.push(now);
-    adminFailState.set(clientIp, prev);
-    if (adminFailState.size > 500) {
-      for (const [k, v] of adminFailState.entries()) {
-        if (!v.some((t) => now - t < ADMIN_AUTH_WINDOW_MS)) adminFailState.delete(k);
-      }
-    }
-    return { authorized: false, limited: false };
-  }
-  adminFailState.delete(clientIp);
-  return { authorized: true, limited: false };
+  const matched = await timingSafeSecretEqual(provided, expected);
+  const res = await getInviteStub(env).fetch("https://invite.internal/internal/admin-auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": clientIp },
+    body: JSON.stringify({ matched }),
+  });
+  const data = await safeJson(res);
+  return {
+    authorized: Boolean(data.authorized),
+    limited: Boolean(data.limited),
+  };
 }
 
 export default {
@@ -861,6 +934,10 @@ export default {
         return new Response(null, { status: 403, headers: { Vary: "Origin" } });
       }
       return new Response(null, { status: 204, headers: cors });
+    }
+
+    if (method !== "GET" && method !== "HEAD" && corsCtx.origin && !corsCtx.originAllowed) {
+      return jsonResponse({ ok: false, message: "请求来源不被允许" }, 403, { Vary: "Origin" });
     }
 
     try {
@@ -878,7 +955,7 @@ export default {
 
       // Admin endpoints for seeding hashed invite codes & inspecting stats
       if (url.pathname === "/api/admin/invites/seed" && method === "POST") {
-        const auth = checkAdminAuth(request, env);
+        const auth = await checkAdminAuth(request, env, clientIp);
         if (auth.limited) return jsonResponse({ ok: false, message: "管理员鉴权失败次数过多，请稍后再试" }, 429, cors);
         if (!auth.authorized) return jsonResponse({ ok: false, message: "管理员鉴权失败" }, 403, cors);
         const parsed = await readJsonBodyWithLimit(request, LIMIT_ADMIN_SEED_BYTES);
@@ -892,7 +969,7 @@ export default {
       }
 
       if (url.pathname === "/api/admin/invites/stats" && method === "GET") {
-        const auth = checkAdminAuth(request, env);
+        const auth = await checkAdminAuth(request, env, clientIp);
         if (auth.limited) return jsonResponse({ ok: false, message: "管理员鉴权失败次数过多，请稍后再试" }, 429, cors);
         if (!auth.authorized) return jsonResponse({ ok: false, message: "管理员鉴权失败" }, 403, cors);
         const res = await getInviteStub(env).fetch("https://invite.internal/internal/stats");
@@ -901,7 +978,7 @@ export default {
 
       // Admin idempotent seed for default showcase tree (e.g. ESMO26)
       if (url.pathname === "/api/admin/trees/seed-demo" && method === "POST") {
-        const auth = checkAdminAuth(request, env);
+        const auth = await checkAdminAuth(request, env, clientIp);
         if (auth.limited) return jsonResponse({ ok: false, message: "管理员鉴权失败次数过多，请稍后再试" }, 429, cors);
         if (!auth.authorized) return jsonResponse({ ok: false, message: "管理员鉴权失败" }, 403, cors);
         const parsed = await readJsonBodyWithLimit(request, LIMIT_ADMIN_SMALL_BYTES);
@@ -933,7 +1010,7 @@ export default {
       }
 
       if (url.pathname === "/api/admin/trees/rotate-owner" && method === "POST") {
-        const auth = checkAdminAuth(request, env);
+        const auth = await checkAdminAuth(request, env, clientIp);
         if (auth.limited) return jsonResponse({ ok: false, message: "管理员鉴权失败次数过多，请稍后再试" }, 429, cors);
         if (!auth.authorized) return jsonResponse({ ok: false, message: "管理员鉴权失败" }, 403, cors);
         const parsed = await readJsonBodyWithLimit(request, LIMIT_ADMIN_SMALL_BYTES);
@@ -1099,8 +1176,9 @@ export default {
           "Referrer-Policy": "strict-origin-when-cross-origin",
           "X-Content-Type-Options": "nosniff",
           "X-Frame-Options": "DENY",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
           "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-          "Content-Security-Policy": `default-src 'self' ${publicBase}; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob: ${publicBase}; style-src 'self' 'unsafe-inline' ${publicBase} https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' ${publicBase}; connect-src 'self' https://tree-api.esmorang.dev ${deliveryBase};`,
+          "Content-Security-Policy": `default-src 'self' ${publicBase}; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob: ${publicBase}; style-src 'self' 'unsafe-inline' ${publicBase}; font-src 'self' ${publicBase} data:; script-src 'self' ${publicBase}; connect-src 'self' https://tree-api.esmorang.dev ${deliveryBase};`,
         };
         if (!res.ok || !data.ok || !data.tree) {
           return new Response(method === "HEAD" ? null : renderNotFoundPage(publicBase), { status: 404, headers: htmlHeaders });

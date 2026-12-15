@@ -19,14 +19,27 @@ git diff --cached --name-only --diff-filter=ACMR --no-renames |
 while IFS= read -r FILE_PATH; do
   [ -n "$FILE_PATH" ] || continue
   BASE_NAME=${FILE_PATH##*/}
+  case "$FILE_PATH" in
+    .wrangler/*|*/.wrangler/*)
+      printf '%s\t%s\n' "$FILE_PATH" "Wrangler 本地缓存目录（可能含 Account ID / 个人邮箱）"
+      continue
+      ;;
+    site/cards/orders/*.html)
+      printf '%s\t%s\n' "$FILE_PATH" "客户个人订单 HTML（禁止提交到公开站点）"
+      continue
+      ;;
+  esac
   case "$BASE_NAME" in
     .env.example|.env.sample|.env.template|.env.dist)
       ;;
     .env|.env.*)
       printf '%s\t%s\n' "$FILE_PATH" "环境配置文件（禁止提交真实 .env）"
       ;;
-    config.local.json|vault.json)
-      printf '%s\t%s\n' "$FILE_PATH" "本机私有凭据配置文件"
+    config.local.json|vault.json|wrangler-account.json)
+      printf '%s\t%s\n' "$FILE_PATH" "本机私有凭据或账号配置文件"
+      ;;
+    *invites_registry*.json|*orders_registry*.json)
+      printf '%s\t%s\n' "$FILE_PATH" "私密邀请码或订单台账文件（禁止入公开仓库）"
       ;;
     *.pem|*.key|*.p12|*.pfx|*.keystore)
       printf '%s\t%s\n' "$FILE_PATH" "私钥或证书文件"

@@ -269,13 +269,22 @@ test("圣诞祝福树 Cloudflare Worker 服务端定时封存与树主权限校�
   const ownerData = await ownerRes.json();
   assert.equal(ownerData.tree.ornaments[1].message, "这是悄悄话", "树主验证后应能读取悄悄话");
 
-  // 5. Owner can reply and delete
+  // 5. Owner can reply and delete; private ornament's ownerReply MUST NOT leak to public visitors
   const replyRes = await room.fetch(new Request(`https://tree.internal/internal/ornaments/${orn2.id}/reply`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Owner-Token": created.ownerToken },
     body: JSON.stringify({ reply: "收到啦谢谢！" }),
   }));
   assert.equal(replyRes.status, 200);
+
+  const visitorAfterReply = await (await room.fetch(new Request("https://tree.internal/internal/get"))).json();
+  assert.equal(visitorAfterReply.tree.ornaments[1].message, null, "悄悄话正文不得对公开访客泄漏");
+  assert.equal(visitorAfterReply.tree.ornaments[1].ownerReply, "", "悄悄话的树主回复不得对公开访客泄漏");
+
+  const ownerAfterReply = await (await room.fetch(new Request("https://tree.internal/internal/get", {
+    headers: { "X-Owner-Token": created.ownerToken },
+  }))).json();
+  assert.equal(ownerAfterReply.tree.ornaments[1].ownerReply, "收到啦谢谢！", "树主本人应能看到自己对悄悄话的回复");
 
   const delRes = await room.fetch(new Request(`https://tree.internal/internal/ornaments/${orn2.id}`, {
     method: "DELETE",
@@ -1121,4 +1130,184 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
     /@media \(prefers-reduced-motion: reduce\)/.test(treeCss),
     "tree-wall.css 应尊重用户减少动态效果偏好"
   );
+});
+
+test("安全巡检高危+中危修复回归：悄悄话回复隔离、写接口 Content-Type/Origin、DO 持久化管理员限流、IPv6 /64、通用码强度、SRI/CSP 与去 Google Fonts", async () => {
+  const mod = await import("../worker/blessing-tree/src/index.js");
+  const { InviteRegistryDO, TreeRoomDO, normalizeRateLimitIp, timingSafeSecretEqual } = mod;
+  const worker = mod.default;
+  const { validateUniversalCodeStrength } = await import("../worker/blessing-tree/scripts/manage-invites.mjs");
+
+  const makeStorage = () => {
+    const map = new Map();
+    return {
+      _map: map,
+      async get(k) { return map.get(k); },
+      async put(k, v) { map.set(k, structuredClone(v)); },
+    };
+  };
+  const wrapStub = (doInstance) => ({
+    fetch: (input, init) =>
+      doInstance.fetch(
+        input instanceof Request
+          ? input
+          : new Request(input, init && init.body ? { ...init, duplex: "half" } : init)
+      ),
+  });
+
+  const env = {
+    ALLOWED_ORIGINS: "https://esmorang.dev,https://tree.esmorang.dev",
+    PUBLIC_SITE_BASE: "https://esmorang.dev",
+    DELIVERY_SITE_BASE: "https://tree.esmorang.dev",
+    INVITE_HMAC_SECRET: "sec-test-hmac-secret-0123456789abcdef",
+    ADMIN_SECRET: "sec-test-admin-secret-0123456789abcdef",
+  };
+  const inviteStorage = makeStorage();
+  const inviteDO = new InviteRegistryDO({ storage: inviteStorage }, env);
+  const rooms = new Map();
+  env.INVITE_REGISTRY = { idFromName: () => "global", get: () => wrapStub(inviteDO) };
+  env.TREE_ROOMS = {
+    idFromName: (name) => name,
+    get: (name) => {
+      if (!rooms.has(name)) rooms.set(name, new TreeRoomDO({ storage: makeStorage() }, env));
+      return wrapStub(rooms.get(name));
+    },
+  };
+
+  // 1. 高危：本地分支 tree-wall.js 同步以 canRead 限制 ownerReply
+  const wallJs = readUtf8("site/workshop/christmas-tree/tree-wall.js");
+  assert.ok(wallJs.includes('ownerReply: canRead ? o.ownerReply || "" : ""'), "tree-wall.js 本地模式必须按 canRead 过滤悄悄话回复");
+  assert.equal(wallJs.includes('ownerReply: unlocked ? o.ownerReply || "" : ""'), false, "tree-wall.js 不应再仅按 unlocked 暴露悄悄话回复");
+
+  // 2. 中危 ①：写接口强制 Content-Type: application/json 与合法 Origin
+  const textPlainVerify = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/invite/verify", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain", "CF-Connecting-IP": "198.51.100.10" },
+    body: JSON.stringify({ code: "ANY" }),
+  }), env);
+  assert.equal(textPlainVerify.status, 415, "非 application/json 的 POST verify 必须返回 415");
+
+  const crossOriginPost = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/trees/ESMO26/ornaments", {
+    method: "POST",
+    headers: {
+      Origin: "https://evil.example",
+      "Content-Type": "text/plain",
+      "CF-Connecting-IP": "198.51.100.11",
+    },
+    body: JSON.stringify({ message: "spam" }),
+  }), env);
+  assert.equal(crossOriginPost.status, 403, "非法 Origin 的跨站写请求必须直接返回 403");
+
+  const textPlainOrnament = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/trees/ESMO26/ornaments", {
+    method: "POST",
+    headers: {
+      Origin: "https://esmorang.dev",
+      "Content-Type": "text/plain",
+      "CF-Connecting-IP": "198.51.100.12",
+    },
+    body: JSON.stringify({ message: "spam" }),
+  }), env);
+  assert.equal(textPlainOrnament.status, 415, "挂祝福接口非 application/json 必须返回 415");
+
+  // 3. 中危 ②：管理员限流持久化在 InviteRegistryDO 中，且跨 IPv6 /64 生效 + 定长密钥比较
+  const workerSrc = readUtf8("worker/blessing-tree/src/index.js");
+  assert.equal(workerSrc.includes("const adminFailState = new Map"), false, "不得再使用进程内存 Map 存储管理员限流状态");
+  assert.equal(await timingSafeSecretEqual("short", "much-longer-secret"), false);
+  assert.equal(await timingSafeSecretEqual("same-secret-123", "same-secret-123"), true);
+
+  for (let i = 0; i < 10; i++) {
+    const r = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/admin/invites/stats", {
+      headers: {
+        "X-Admin-Secret": `bad-${i}`,
+        "CF-Connecting-IP": `2001:db8:cafe:0001::${(i + 1).toString(16)}`,
+      },
+    }), env);
+    assert.equal(r.status, 403);
+  }
+  assert.ok(inviteStorage._map.has("adminAuthFails"), "管理员鉴权失败计数必须持久化写入 InviteRegistryDO storage");
+  const lockedAdmin = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/admin/invites/stats", {
+    headers: {
+      "X-Admin-Secret": env.ADMIN_SECRET,
+      "CF-Connecting-IP": "2001:0db8:cafe:1:abcd::9999",
+    },
+  }), env);
+  assert.equal(lockedAdmin.status, 429, "同一 IPv6 /64 网段爆破管理员口令超限后必须触发 429 锁定");
+
+  // 4. 中危 ④：IPv6 /64 归并 & 通用码最小复杂度校验
+  assert.equal(normalizeRateLimitIp("2001:db8:abcd:1234::1"), "2001:0db8:abcd:1234::/64");
+  assert.equal(normalizeRateLimitIp("2001:0db8:abcd:1234:ffff:eeee:dddd:0002"), "2001:0db8:abcd:1234::/64");
+  assert.equal(normalizeRateLimitIp("::ffff:203.0.113.5"), "203.0.113.5");
+
+  let v6Hit429 = false;
+  for (let i = 0; i < 14; i++) {
+    const r = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/invite/verify", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": `2606:4700:1111:2222::${(i + 1).toString(16)}`,
+      },
+      body: JSON.stringify({ code: `ROTATE-${i}` }),
+    }), env);
+    if (r.status === 429) {
+      v6Hit429 = true;
+      break;
+    }
+  }
+  assert.equal(v6Hit429, true, "同一 IPv6 /64 内轮换主机地址请求 /api/invite/verify 必须合并限流触发 429");
+
+  assert.equal(validateUniversalCodeStrength("XMAS").ok, false, "过短通用码必须被拒绝");
+  assert.equal(validateUniversalCodeStrength("ABCDEFGHIJKL").ok, false, "纯字母通用码必须被拒绝");
+  assert.equal(validateUniversalCodeStrength("123456789012").ok, false, "纯数字通用码必须被拒绝");
+  assert.equal(validateUniversalCodeStrength("AAAA1111AAAA").ok, false, "字符种类过少的通用码必须被拒绝");
+  assert.equal(validateUniversalCodeStrength("XMAS-2026-K9M4").ok, true, "高强度字母+数字通用码应通过校验");
+
+  // 5. 中危 ③：pre-commit 敏感文件拦截补齐 .wrangler 与台账/订单路径
+  const hookScript = readUtf8("scripts/check-staged-secrets.sh");
+  assert.ok(hookScript.includes(".wrangler/*|*/.wrangler/*"), "check-staged-secrets.sh 必须拦截 .wrangler 目录");
+  assert.ok(hookScript.includes("wrangler-account.json"), "check-staged-secrets.sh 必须拦截 wrangler-account.json");
+  assert.ok(hookScript.includes("*invites_registry*.json|*orders_registry*.json"), "check-staged-secrets.sh 必须拦截台账 JSON");
+  assert.ok(hookScript.includes("site/cards/orders/*.html"), "check-staged-secrets.sh 必须拦截个人订单 HTML");
+
+  // 6. 中危 ⑤：shop.js 轮询改用 X-Poll-Token 请求头，不把 token 放 URL query，并修复 $1/$3 替换
+  const shopJs = readUtf8("site/shop.js");
+  assert.equal(shopJs.includes("&token="), false, "shop.js 轮询订单状态不得将 pollToken 放入 URL query");
+  assert.ok(shopJs.includes('"X-Poll-Token"'), "shop.js 应通过 X-Poll-Token 请求头传递 pollToken");
+  assert.equal(shopJs.includes("() => `$1${uploadedPhotoDataUrl}$3`"), false, "shop.js 上传照片预览不应使用错误的字面 $1/$3 回调");
+
+  // 7. 中危 ⑥：tree.js 外部脚本 SRI、tree.html 路径收窄、cards 独立页 CSP、tree 域清除 Google Fonts + HSTS
+  const treeJs = readUtf8("site/tree.js");
+  assert.ok(treeJs.includes("sha384-oHwoZ9HyKv5ark5VOH+XWdbNfmhYtptAOBuV8plz6mAfXvTA6d8fULuYllWouEK2"), "tree.js 必须为 MediaPipe hands.js 配置固定 SHA-384 SRI");
+  assert.ok(treeJs.includes("s.integrity = integrity"), "tree.js loadScript 必须应用 integrity 属性");
+  const treeHtml = readUtf8("site/tree.html");
+  assert.ok(treeHtml.includes("https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/"), "tree.html CSP 应将 jsDelivr 白名单收窄至固定 MediaPipe 版本路径");
+
+  const cardPages = [
+    "site/cards/christmas-vintage.html",
+    "site/cards/forest-botanical.html",
+    "site/cards/newyear-red-gold.html",
+    "site/cards/seaside-sunset.html",
+    "site/cards/spring-sakura.html",
+    "site/cards/starry-birthday.html",
+    "site/cards/showcase.html",
+  ];
+  for (const rel of cardPages) {
+    const html = readUtf8(rel);
+    assert.ok(html.includes('http-equiv="Content-Security-Policy"'), `${rel} 必须包含 CSP meta`);
+    assert.ok(html.includes('name="referrer"'), `${rel} 必须包含 referrer meta`);
+    const csp = (html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/) || [])[1] || "";
+    const scriptSrc = (csp.match(/script-src[^;]+/) || [""])[0];
+    assert.equal(scriptSrc.includes("'unsafe-inline'"), false, `${rel} script-src 不应包含 'unsafe-inline'`);
+    assert.ok(scriptSrc.includes("https://esmorang.dev"), `${rel} script-src 应包含 https://esmorang.dev 以兼容 sandbox iframe`);
+  }
+  const buildCardsPy = readUtf8("card-studio/build_cards.py");
+  assert.ok(buildCardsPy.includes('http-equiv="Content-Security-Policy"'), "build_cards.py 模板必须注入 CSP");
+
+  const deliveryPageSrc = readUtf8("worker/blessing-tree/src/delivery-page.js");
+  assert.equal(deliveryPageSrc.includes("fonts.googleapis.com"), false, "delivery-page.js 不应再请求 Google Fonts");
+  assert.equal(deliveryPageSrc.includes("fonts.gstatic.com"), false, "delivery-page.js 不应再引用 fonts.gstatic.com");
+  assert.equal(workerSrc.includes("fonts.googleapis.com"), false, "Worker 独立树页 CSP 不应再残留 fonts.googleapis.com");
+  assert.equal(workerSrc.includes("fonts.gstatic.com"), false, "Worker 独立树页 CSP 不应再残留 fonts.gstatic.com");
+
+  const healthRes = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/health"), env);
+  assert.ok((healthRes.headers.get("Strict-Transport-Security") || "").includes("max-age=31536000"), "tree-api 响应必须包含 HSTS");
 });

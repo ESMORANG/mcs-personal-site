@@ -67,6 +67,25 @@ function isInsideDir(targetPath, parentDir) {
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
 
+export function validateUniversalCodeStrength(code) {
+  const normalized = normalizeCode(code);
+  if (!normalized || normalized.length < 10 || normalized.length > 48) {
+    return { ok: false, message: "通用认证码长度需在 10 到 48 个字符之间。" };
+  }
+  if (!/^[A-Z0-9_-]+$/.test(normalized)) {
+    return { ok: false, message: "通用认证码仅允许字母、数字、连字符(-)和下划线(_)。" };
+  }
+  const hasLetter = /[A-Z]/.test(normalized);
+  const hasDigit = /[0-9]/.test(normalized);
+  if (!hasLetter || !hasDigit) {
+    return { ok: false, message: "通用认证码必须同时包含字母和数字，防止被轻易猜解。" };
+  }
+  if (new Set(normalized.replace(/[-_]/g, "")).size < 6) {
+    return { ok: false, message: "通用认证码至少包含 6 种不同字符，禁止使用重复或过弱口令。" };
+  }
+  return { ok: true, normalized };
+}
+
 function cmdGenerate(opts) {
   const universal = String(opts.universal || "").trim();
   const count = Number(opts.count ?? 25);
@@ -76,6 +95,11 @@ function cmdGenerate(opts) {
 
   if (!universal) {
     console.error("Error: --universal <CODE> is required.");
+    process.exit(1);
+  }
+  const strength = validateUniversalCodeStrength(universal);
+  if (!strength.ok) {
+    console.error(`Error: weak --universal code: ${strength.message}`);
     process.exit(1);
   }
   if (!Number.isInteger(count) || count < 1 || count > 500) {
@@ -189,17 +213,22 @@ async function cmdStats(opts) {
   console.log("Invite registry stats:", data);
 }
 
-const { cmd, opts } = parseArgs(process.argv);
-if (cmd === "generate") {
-  cmdGenerate(opts);
-} else if (cmd === "seed") {
-  await cmdSeed(opts);
-} else if (cmd === "stats") {
-  await cmdStats(opts);
-} else {
-  console.log("Usage (prefer setting TREE_ADMIN_SECRET env var over --admin-secret):");
-  console.log("  node worker/blessing-tree/scripts/manage-invites.mjs generate --universal <CODE> --count 25");
-  console.log("  TREE_ADMIN_SECRET=... node worker/blessing-tree/scripts/manage-invites.mjs seed --api https://tree-api.esmorang.dev");
-  console.log("  TREE_ADMIN_SECRET=... node worker/blessing-tree/scripts/manage-invites.mjs stats --api https://tree-api.esmorang.dev");
-  process.exit(cmd ? 1 : 0);
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  const { cmd, opts } = parseArgs(process.argv);
+  if (cmd === "generate") {
+    cmdGenerate(opts);
+  } else if (cmd === "seed") {
+    await cmdSeed(opts);
+  } else if (cmd === "stats") {
+    await cmdStats(opts);
+  } else {
+    console.log("Usage (prefer setting TREE_ADMIN_SECRET env var over --admin-secret):");
+    console.log("  node worker/blessing-tree/scripts/manage-invites.mjs generate --universal <CODE> --count 25");
+    console.log("  TREE_ADMIN_SECRET=... node worker/blessing-tree/scripts/manage-invites.mjs seed --api https://tree-api.esmorang.dev");
+    console.log("  TREE_ADMIN_SECRET=... node worker/blessing-tree/scripts/manage-invites.mjs stats --api https://tree-api.esmorang.dev");
+    process.exit(cmd ? 1 : 0);
+  }
 }
