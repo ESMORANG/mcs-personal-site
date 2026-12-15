@@ -626,8 +626,20 @@ export class TreeRoomDO {
       const ownerName = sanitizeText(body.ownerName, 18);
       if (!ownerName) return jsonResponse({ ok: false, message: "昵称不能为空" }, 400);
 
-      const avatarChars = Array.from(sanitizeText(body.ownerAvatar, 4));
-      const ownerAvatar = (avatarChars[0] || Array.from(ownerName)[0] || "🎄").toUpperCase();
+      const firstGrapheme = (text, fallback = "🎄") => {
+        const trimmed = String(text || "").trim();
+        if (!trimmed) return fallback;
+        let first = "";
+        if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+          const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+          const step = seg.segment(trimmed)[Symbol.iterator]().next();
+          if (!step.done && step.value && step.value.segment) first = step.value.segment;
+        }
+        if (!first) first = Array.from(trimmed)[0] || fallback;
+        return /^[a-z]$/.test(first) ? first.toUpperCase() : first;
+      };
+      const rawAvatar = sanitizeText(body.ownerAvatar, 12);
+      const ownerAvatar = rawAvatar ? firstGrapheme(rawAvatar, "🎄") : firstGrapheme(ownerName, "🎄");
       const ownerAvatarDataUrl = sanitizeAvatarDataUrl(body.ownerAvatarDataUrl);
       if (ownerAvatarDataUrl === null) {
         return jsonResponse({ ok: false, message: "头像图片格式或体积无效（仅支持 JPG/PNG/WebP 且压缩后 48KB 内）" }, 400);

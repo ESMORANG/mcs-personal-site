@@ -870,3 +870,58 @@ test("3D 贺卡性能与国内加载优化：舞台单卡懒加载、外置缓�
     assert.equal(content.includes("fonts.gstatic.com"), false, `${rel} 不应再请求 fonts.gstatic.com`);
   }
 });
+
+test("圣诞祝福树创建表单移除文字头像兜底输入框，默认取昵称首字（含中/英/Emoji）且与海报/树页一致", async () => {
+  const treeHtml = readUtf8("site/workshop/christmas-tree/index.html");
+  assert.equal(treeHtml.includes('id="create-owner-avatar"'), false, "创建表单不应再包含多余的 create-owner-avatar 输入框");
+  assert.equal(treeHtml.includes("文字头像兜底"), false, "创建表单不应再出现「文字头像兜底」文案");
+  assert.ok(treeHtml.includes('id="create-owner-name"'), "创建表单必须保留昵称输入框");
+  assert.ok(treeHtml.includes('id="create-avatar-file"') && treeHtml.includes('id="btn-clear-create-avatar"'), "头像上传与清除图片控件必须保留");
+  assert.ok(treeHtml.includes("不上传则默认使用昵称首字作为头像"), "头像说明文案应同步为默认使用昵称首字");
+
+  const wallJs = readUtf8("site/workshop/christmas-tree/tree-wall.js");
+  assert.equal(wallJs.includes("create-owner-avatar"), false, "tree-wall.js 不应再引用已移除的 create-owner-avatar");
+  assert.ok(wallJs.includes("function getFirstGrapheme(") && wallJs.includes("Intl.Segmenter"), "tree-wall.js 应使用 Intl.Segmenter 安全提取首字（兼容中/英/复合 Emoji）");
+  assert.ok(wallJs.includes('elCreateOwnerName.addEventListener("input", syncCreateAvatarFallback)'), "昵称输入变化时应实时更新头像首字预览");
+
+  // Verify Worker TreeRoomDO & standalone delivery page handle Chinese, English, single & compound Emoji
+  const { TreeRoomDO } = await import("../worker/blessing-tree/src/index.js");
+  const { renderStandaloneTreePage } = await import("../worker/blessing-tree/src/delivery-page.js");
+  const cases = [
+    ["莫让", "莫"],
+    ["alice", "A"],
+    ["🎄小明", "🎄"],
+    ["👩‍💻Alice", "👩‍💻"],
+    ["🇨🇳莫让", "🇨🇳"],
+  ];
+  for (const [ownerName, expectedAvatar] of cases) {
+    const store = new Map();
+    const room = new TreeRoomDO({
+      storage: {
+        async get(k) { return store.get(k); },
+        async put(k, v) { store.set(k, structuredClone(v)); },
+      },
+    }, {});
+    const res = await room.fetch(new Request("https://tree.internal/internal/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: "AVAT01",
+        ownerName,
+        unlockAt: "2026-12-24T20:00:00+08:00",
+      }),
+    }));
+    assert.equal(res.status, 201, `创建昵称 ${ownerName} 应成功`);
+    const data = await res.json();
+    assert.equal(data.tree.ownerAvatar, expectedAvatar, `昵称 ${ownerName} 服务端首字头像应为 ${expectedAvatar}`);
+    const deliveredHtml = renderStandaloneTreePage({
+      tree: data.tree,
+      publicBase: "https://esmorang.dev",
+      deliveryBase: "https://tree.esmorang.dev",
+    });
+    assert.ok(
+      deliveredHtml.includes(`<span id="stage-owner-avatar" class="owner-avatar">${expectedAvatar}</span>`),
+      `独立树页渲染昵称 ${ownerName} 时头像应为 ${expectedAvatar}`
+    );
+  }
+});

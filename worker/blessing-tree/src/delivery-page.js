@@ -41,10 +41,23 @@ export function renderNotFoundPage(publicBase) {
 </html>`;
 }
 
+function firstGrapheme(text, fallback = "🎄") {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return fallback;
+  let first = "";
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    const step = seg.segment(trimmed)[Symbol.iterator]().next();
+    if (!step.done && step.value && step.value.segment) first = step.value.segment;
+  }
+  if (!first) first = Array.from(trimmed)[0] || fallback;
+  return /^[a-z]$/.test(first) ? first.toUpperCase() : first;
+}
+
 export function renderStandaloneTreePage({ tree, publicBase, deliveryBase }) {
   const code = escapeHtml(tree.code);
   const ownerName = escapeHtml(tree.ownerName);
-  const ownerAvatar = escapeHtml(tree.ownerAvatar || tree.ownerName.slice(0, 1));
+  const ownerAvatar = escapeHtml(firstGrapheme(tree.ownerAvatar || tree.ownerName, "🎄"));
   const titleText = escapeHtml(tree.title || "来给我的圣诞树挂个祝福吧");
   const theme = escapeHtml(tree.theme || "twilight-lake");
   const pageTitle = `来给 ${ownerName} 的圣诞树挂个祝福吧`;

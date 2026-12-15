@@ -458,7 +458,7 @@
       const tree = {
         code,
         ownerName: payload.ownerName,
-        ownerAvatar: payload.ownerAvatar || payload.ownerName.slice(0, 1).toUpperCase(),
+        ownerAvatar: payload.ownerAvatar || getFirstGrapheme(payload.ownerName),
         ownerAvatarDataUrl: payload.ownerAvatarDataUrl || "",
         title: payload.title || "来给我的圣诞树挂个祝福吧",
         theme: payload.theme || "twilight-lake",
@@ -627,6 +627,7 @@
 
   const elCreateForm = document.getElementById("create-tree-form");
   const btnSubmitCreate = document.getElementById("btn-submit-create");
+  const elCreateOwnerName = document.getElementById("create-owner-name");
   const elCreateAvatarFile = document.getElementById("create-avatar-file");
   const elCreateAvatarPreview = document.getElementById("create-avatar-preview");
   const elCreateAvatarHint = document.getElementById("create-avatar-hint");
@@ -736,6 +737,23 @@
     });
   }
 
+  function getFirstGrapheme(text, fallback = "🎄") {
+    const trimmed = String(text || "").trim();
+    if (!trimmed) return fallback;
+    let first = "";
+    if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+      const step = seg.segment(trimmed)[Symbol.iterator]().next();
+      if (!step.done && step.value && step.value.segment) {
+        first = step.value.segment;
+      }
+    }
+    if (!first) {
+      first = Array.from(trimmed)[0] || fallback;
+    }
+    return /^[a-z]$/.test(first) ? first.toUpperCase() : first;
+  }
+
   function renderAvatarInto(el, dataUrl, fallbackText) {
     if (!el) return;
     el.textContent = "";
@@ -746,8 +764,7 @@
       img.alt = "头像";
       el.appendChild(img);
     } else {
-      const ch = Array.from(String(fallbackText || "🎄").trim())[0] || "🎄";
-      el.textContent = ch;
+      el.textContent = getFirstGrapheme(fallbackText, "🎄");
     }
   }
 
@@ -1255,8 +1272,8 @@
       ctx.fillStyle = "#F7E09E";
       ctx.fill();
       ctx.fillStyle = "#2A2216";
-      ctx.font = "700 30px 'Plus Jakarta Sans', sans-serif";
-      const avChar = Array.from(String(currentTree.ownerAvatar || ownerName))[0] || "🎄";
+      ctx.font = "700 30px -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
+      const avChar = getFirstGrapheme(currentTree.ownerAvatar || ownerName, "🎄");
       ctx.fillText(avChar, avX, avY + 2);
     }
     ctx.restore();
@@ -1836,18 +1853,29 @@
     });
   }
 
+  function syncCreateAvatarFallback() {
+    if (createAvatarDataUrl) return;
+    renderAvatarInto(elCreateAvatarPreview, "", getFirstGrapheme(elCreateOwnerName?.value, "🎄"));
+  }
+
+  if (elCreateOwnerName) {
+    elCreateOwnerName.addEventListener("input", syncCreateAvatarFallback);
+    syncCreateAvatarFallback();
+  }
+
   if (elCreateAvatarFile) {
     elCreateAvatarFile.addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       try {
         createAvatarDataUrl = await compressAvatarFile(file);
-        renderAvatarInto(elCreateAvatarPreview, createAvatarDataUrl, "🎄");
+        renderAvatarInto(elCreateAvatarPreview, createAvatarDataUrl, getFirstGrapheme(elCreateOwnerName?.value, "🎄"));
         if (btnClearCreateAvatar) btnClearCreateAvatar.hidden = false;
         if (elCreateAvatarHint) elCreateAvatarHint.textContent = `已加载头像：${file.name}`;
       } catch (err) {
         createAvatarDataUrl = "";
         elCreateAvatarFile.value = "";
+        syncCreateAvatarFallback();
         ui.showToast(err.message || "头像处理失败");
       }
     });
@@ -1858,9 +1886,8 @@
       createAvatarDataUrl = "";
       if (elCreateAvatarFile) elCreateAvatarFile.value = "";
       btnClearCreateAvatar.hidden = true;
-      if (elCreateAvatarHint) elCreateAvatarHint.textContent = "不上传则使用昵称首字或上方文字标识";
-      const fallback = (document.getElementById("create-owner-avatar")?.value || document.getElementById("create-owner-name")?.value || "🎄");
-      renderAvatarInto(elCreateAvatarPreview, "", fallback);
+      if (elCreateAvatarHint) elCreateAvatarHint.textContent = "不上传则默认使用昵称首字作为头像";
+      syncCreateAvatarFallback();
     });
   }
 
@@ -1896,10 +1923,9 @@
         ui.showToast("请先在第 1 步验证认证码，验证通过后即可种树交付");
         return;
       }
-      const ownerName = (document.getElementById("create-owner-name")?.value || "").trim();
+      const ownerName = (elCreateOwnerName?.value || "").trim();
       if (!ownerName) return;
-      const rawAvatar = (document.getElementById("create-owner-avatar")?.value || "").trim();
-      const ownerAvatar = (Array.from(rawAvatar)[0] || Array.from(ownerName)[0] || "🎄").toUpperCase();
+      const ownerAvatar = getFirstGrapheme(ownerName);
       const title = (document.getElementById("create-title")?.value || "").trim() || "来给我的圣诞树挂个祝福吧";
       const theme = document.getElementById("create-theme")?.value || "twilight-lake";
       const allowAnonymous = Boolean(document.getElementById("create-allow-anon")?.checked);
