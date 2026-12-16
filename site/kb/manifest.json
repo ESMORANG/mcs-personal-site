@@ -8,7 +8,7 @@
   "posts": [
     {
       "slug": "xuelian-pro-guide",
-      "title": "按分钟计费的纯净代理怎么选：雪莲Pro 注册、充值与两种客户端上手教程",
+      "title": "雪莲Pro 按分钟计费代理教程",
       "category": "网络与工具",
       "tags": [
         "雪莲Pro",
@@ -26,7 +26,7 @@
     },
     {
       "slug": "academic-report-deai-guide",
-      "title": "中文课程报告降 AIGC 率全流程（含开源脚本）：从 100% 压到 2.0% 的六阶段实操教程",
+      "title": "课程报告降AIGC率：100%到2.0%",
       "category": "AI 工作流",
       "tags": [
         "降AIGC",
@@ -44,7 +44,7 @@
     },
     {
       "slug": "welcome-and-roadmap",
-      "title": "知识宝库收录说明与实践教程目录",
+      "title": "知识宝库目录",
       "category": "实践索引",
       "tags": [
         "目录",
@@ -60,7 +60,7 @@
     },
     {
       "slug": "static-residential-ip-guide",
-      "title": "告别 ChatGPT 掉线重连与 AGY 地区拦截：静态住宅 IP 注册、配置与质量验收全流程",
+      "title": "静态住宅 IP 配置全流程",
       "category": "网络与工具",
       "tags": [
         "静态住宅IP",

@@ -1,5 +1,5 @@
 ---
-title: 按分钟计费的纯净代理怎么选：雪莲Pro 注册、充值与两种客户端上手教程
+title: 雪莲Pro 按分钟计费代理教程
 slug: xuelian-pro-guide
 category: 网络与工具
 tags: 雪莲Pro, 按分钟计费, 台湾家宽, CN2, Clash, 实践教程

@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self';" />
-  <title>中文课程报告降 AIGC 率全流程（含开源脚本）：从 100% 压到 2.0% 的六阶段实操教程 · 知识宝库 · ESMORANG</title>
+  <title>课程报告降AIGC率：100%到2.0% · 知识宝库 · ESMORANG</title>
   <meta name="description" content="记录我把一篇中文课程报告的 AIGC 检测率从初版 100% 一步步压到网易有道学术猹 2.0% 的完整过程，附四轮真实检测记录、脱敏版有道学术猹与腾讯朱雀报告原图、实测图表以及 MIT 开源的本地体检和纯黑高校排版脚本。" />
   <link rel="canonical" href="https://esmorang.dev/kb/academic-report-deai-guide.html" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://esmorang.dev/kb/academic-report-deai-guide.html" />
-  <meta property="og:title" content="中文课程报告降 AIGC 率全流程（含开源脚本）：从 100% 压到 2.0% 的六阶段实操教程 · 知识宝库 · ESMORANG" />
+  <meta property="og:title" content="课程报告降AIGC率：100%到2.0% · 知识宝库 · ESMORANG" />
   <meta property="og:description" content="记录我把一篇中文课程报告的 AIGC 检测率从初版 100% 一步步压到网易有道学术猹 2.0% 的完整过程，附四轮真实检测记录、脱敏版有道学术猹与腾讯朱雀报告原图、实测图表以及 MIT 开源的本地体检和纯黑高校排版脚本。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css?v=20261216a" />
@@ -35,7 +35,7 @@
     <section class="page-intro">
       <div class="container">
         <p class="kb-breadcrumb"><a href="/kb/">← 返回知识宝库</a> / <span>AI 工作流</span></p>
-        <h1>中文课程报告降 AIGC 率全流程（含开源脚本）：从 100% 压到 2.0% 的六阶段实操教程</h1>
+        <h1>课程报告降AIGC率：100%到2.0%</h1>
         <p class="page-lead">记录我把一篇中文课程报告的 AIGC 检测率从初版 100% 一步步压到网易有道学术猹 2.0% 的完整过程，附四轮真实检测记录、脱敏版有道学术猹与腾讯朱雀报告原图、实测图表以及 MIT 开源的本地体检和纯黑高校排版脚本。</p>
         <div class="kb-meta-bar">
           <span>发布：2026-12-15</span>
@@ -156,9 +156,9 @@ pip install torch transformers</code></pre></div>
 <p>不同平台的模型版本、阈值和语料库都在更新，同一份稿件在不同时间或不同网站测出来的结果本来就会有波动，不保证在所有平台都能复现 2.0%。如果后面涉及本科、硕士毕业论文或者期刊投稿，最终还是以学校或期刊官方指定系统结果和学术规范为准。</p>
 <p>配套的 <a href="https://github.com/ESMORANG/academic-report-deai" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> 和 <a href="/kb/assets/academic-report-deai/academic-report-deai-scripts.zip">站内打包 zip</a> 已经逐文件清理过本机路径和个人信息，按 <strong>MIT 协议</strong>开源，有需要的同学可以直接拿去改词表或者套自己的排版模板。</p>
           <nav class="kb-pager" aria-label="文章翻页">
-            <a class="btn btn-secondary btn-sm" href="/kb/welcome-and-roadmap.html">← 上一篇：知识宝库收录说明与实践教程目录</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/welcome-and-roadmap.html">← 上一篇：知识宝库目录</a>
             <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-            <a class="btn btn-secondary btn-sm" href="/kb/xuelian-pro-guide.html">下一篇：按分钟计费的纯净代理怎么选：雪莲Pro 注册、充值与两种客户端上手教程 →</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/xuelian-pro-guide.html">下一篇：雪莲Pro 按分钟计费代理教程 →</a>
           </nav>
         </article>
         <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#一-为什么整理这套流程">一、为什么整理这套流程</a></li><li class="toc-l2"><a href="#二-我的课程报告实测数据与四轮迭代记录">二、我的课程报告实测数据与四轮迭代记录</a></li><li class="toc-l3"><a href="#四轮检测记录总表-每轮改了什么-降了多少">四轮检测记录总表（每轮改了什么、降了多少）</a></li><li class="toc-l3"><a href="#每一轮到底改了什么-为什么有用">每一轮到底改了什么，为什么有用</a></li><li class="toc-l2"><a href="#三-六阶段实操-普通同学怎么照着跑">三、六阶段实操：普通同学怎么照着跑</a></li><li class="toc-l3"><a href="#阶段-1-先对齐边界-没对齐前不动笔">阶段 1：先对齐边界，没对齐前不动笔</a></li><li class="toc-l3"><a href="#阶段-2-先核实事实和配图-绝不编造">阶段 2：先核实事实和配图，绝不编造</a></li><li class="toc-l3"><a href="#阶段-3-按-双杀黄金文风-写正文">阶段 3：按「双杀黄金文风」写正文</a></li><li class="toc-l3"><a href="#阶段-4-送在线平台前-先在本地过两道体检">阶段 4：送在线平台前，先在本地过两道体检</a></li><li class="toc-l3"><a href="#阶段-5-纯黑高校传统排版">阶段 5：纯黑高校传统排版</a></li><li class="toc-l3"><a href="#阶段-6-免费平台交叉验证和锁绿改红">阶段 6：免费平台交叉验证和锁绿改红</a></li><li class="toc-l2"><a href="#四-开源脚本怎么下载-怎么跑">四、开源脚本怎么下载、怎么跑</a></li><li class="toc-l3"><a href="#1-获取工具包">1. 获取工具包</a></li><li class="toc-l3"><a href="#2-安装可选依赖">2. 安装可选依赖</a></li><li class="toc-l3"><a href="#3-跑第一道关-本地规则体检">3. 跑第一道关：本地规则体检</a></li><li class="toc-l3"><a href="#4-跑第二道关-本地离线神经网络逐段打分">4. 跑第二道关：本地离线神经网络逐段打分</a></li><li class="toc-l3"><a href="#5-一键生成纯黑高校传统排版-word">5. 一键生成纯黑高校传统排版 Word</a></li><li class="toc-l3"><a href="#6-windows-一键更新目录并导出-pdf">6. Windows 一键更新目录并导出 PDF</a></li><li class="toc-l2"><a href="#五-免费中文检测平台怎么选">五、免费中文检测平台怎么选</a></li><li class="toc-l2"><a href="#六-这四轮踩过最痛的-5-个坑">六、这四轮踩过最痛的 5 个坑</a></li><li class="toc-l2"><a href="#七-适用边界和开源说明">七、适用边界和开源说明</a></li></ul></aside>

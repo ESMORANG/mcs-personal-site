@@ -1729,3 +1729,24 @@ test("知识宝库全站表格移动端卡片化适配回归：所有表格单�
   const kbJs = readUtf8("site/kb/kb.js");
   assert.ok(kbJs.includes('td.setAttribute("data-label", headers[idx])'), "kb.js 应保留手写表格 data-label 自动补全兜底");
 });
+
+test("知识宝库全部文章标题精简且与列表卡片、文章页和 manifest 同步", () => {
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  const kbIndex = readUtf8("site/kb/index.html");
+  const expectedTitles = {
+    "xuelian-pro-guide": "雪莲Pro 按分钟计费代理教程",
+    "academic-report-deai-guide": "课程报告降AIGC率：100%到2.0%",
+    "static-residential-ip-guide": "静态住宅 IP 配置全流程",
+    "welcome-and-roadmap": "知识宝库目录",
+  };
+  for (const [slug, title] of Object.entries(expectedTitles)) {
+    const post = manifest.posts.find((p) => p.slug === slug);
+    assert.ok(post, `manifest 缺少 ${slug}`);
+    assert.equal(post.title, title, `${slug} manifest 标题应为精简版`);
+    assert.ok(title.length <= 22, `${slug} 标题过长: ${title}`);
+    assert.ok(kbIndex.includes(`<h2><a href="/kb/${slug}.html">${title}</a></h2>`), `列表页卡片应显示精简标题: ${title}`);
+    const pageHtml = readUtf8(`site/kb/${slug}.html`);
+    assert.ok(pageHtml.includes(`<h1>${title}</h1>`), `${slug}.html H1 应同步精简标题`);
+    assert.ok(pageHtml.includes(`<title>${title} · 知识宝库 · ESMORANG</title>`), `${slug}.html <title> 应同步精简标题`);
+  }
+});

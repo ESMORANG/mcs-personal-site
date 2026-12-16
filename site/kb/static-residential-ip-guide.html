@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self';" />
-  <title>告别 ChatGPT 掉线重连与 AGY 地区拦截：静态住宅 IP 注册、配置与质量验收全流程 · 知识宝库 · ESMORANG</title>
+  <title>静态住宅 IP 配置全流程 · 知识宝库 · ESMORANG</title>
   <meta name="description" content="记录从注册 PeakPassVPN、选购美西静态家宽 IP，到配置 Clash Verge Rev（TUN 模式）并用 ipkk.com 验收纯净度的完整实操，解决 ChatGPT 断线重连和 Antigravity 地区拦截问题。" />
   <link rel="canonical" href="https://esmorang.dev/kb/static-residential-ip-guide.html" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://esmorang.dev/kb/static-residential-ip-guide.html" />
-  <meta property="og:title" content="告别 ChatGPT 掉线重连与 AGY 地区拦截：静态住宅 IP 注册、配置与质量验收全流程 · 知识宝库 · ESMORANG" />
+  <meta property="og:title" content="静态住宅 IP 配置全流程 · 知识宝库 · ESMORANG" />
   <meta property="og:description" content="记录从注册 PeakPassVPN、选购美西静态家宽 IP，到配置 Clash Verge Rev（TUN 模式）并用 ipkk.com 验收纯净度的完整实操，解决 ChatGPT 断线重连和 Antigravity 地区拦截问题。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css?v=20261216a" />
@@ -35,7 +35,7 @@
     <section class="page-intro">
       <div class="container">
         <p class="kb-breadcrumb"><a href="/kb/">← 返回知识宝库</a> / <span>网络与工具</span></p>
-        <h1>告别 ChatGPT 掉线重连与 AGY 地区拦截：静态住宅 IP 注册、配置与质量验收全流程</h1>
+        <h1>静态住宅 IP 配置全流程</h1>
         <p class="page-lead">记录从注册 PeakPassVPN、选购美西静态家宽 IP，到配置 Clash Verge Rev（TUN 模式）并用 ipkk.com 验收纯净度的完整实操，解决 ChatGPT 断线重连和 Antigravity 地区拦截问题。</p>
         <div class="kb-meta-bar">
           <span>发布：2026-12-14</span>
@@ -124,7 +124,7 @@
           <nav class="kb-pager" aria-label="文章翻页">
             
             <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-            <a class="btn btn-secondary btn-sm" href="/kb/welcome-and-roadmap.html">下一篇：知识宝库收录说明与实践教程目录 →</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/welcome-and-roadmap.html">下一篇：知识宝库目录 →</a>
           </nav>
         </article>
         <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#一-为什么用-chatgpt-和-antigravity-agy-总是掉线或被拦">一、为什么用 ChatGPT 和 Antigravity (AGY) 总是掉线或被拦？</a></li><li class="toc-l2"><a href="#二-什么是静态住宅-ip">二、什么是静态住宅 IP？</a></li><li class="toc-l2"><a href="#三-平台注册与付款流程-peakpassvpn">三、平台注册与付款流程（PeakPassVPN）</a></li><li class="toc-l3"><a href="#第-1-步-打开邀请链接-点击-注册新账号">第 1 步：打开邀请链接，点击「注册新账号」</a></li><li class="toc-l3"><a href="#第-2-步-完成账号注册">第 2 步：完成账号注册</a></li><li class="toc-l3"><a href="#第-3-步-确认-1-余额到账-点击-查看套餐">第 3 步：确认 $1 余额到账，点击「查看套餐」</a></li><li class="toc-l3"><a href="#第-4-步-选择-basic-pass-套餐">第 4 步：选择 Basic Pass 套餐</a></li><li class="toc-l3"><a href="#第-5-步-选购-家宽-ip-并提交订单">第 5 步：选购「家宽 IP」并提交订单</a></li><li class="toc-l3"><a href="#第-6-步-抵扣余额并选择支付宝支付-首月-35">第 6 步：抵扣余额并选择支付宝支付（首月 ¥35）</a></li><li class="toc-l3"><a href="#第-7-步-支付宝扫码付款">第 7 步：支付宝扫码付款</a></li><li class="toc-l3"><a href="#第-8-步-进入-我的套餐">第 8 步：进入「我的套餐」</a></li><li class="toc-l2"><a href="#四-两种接入方式-官方客户端-vs-clash-verge-rev">四、两种接入方式：官方客户端 vs Clash Verge Rev</a></li><li class="toc-l3"><a href="#方式一-下载-ppvpn-官方客户端">方式一：下载 PPVPN 官方客户端</a></li><li class="toc-l3"><a href="#方式二-使用-clash-verge-rev-一键导入-推荐">方式二：使用 Clash Verge Rev 一键导入（推荐）</a></li><li class="toc-l2"><a href="#五-用-ipkk-com-验收节点质量">五、用 ipkk.com 验收节点质量</a></li></ul></aside>

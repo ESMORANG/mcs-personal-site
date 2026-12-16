@@ -1,5 +1,5 @@
 ---
-title: 告别 ChatGPT 掉线重连与 AGY 地区拦截：静态住宅 IP 注册、配置与质量验收全流程
+title: 静态住宅 IP 配置全流程
 slug: static-residential-ip-guide
 category: 网络与工具
 tags: 静态住宅IP, ChatGPT, Antigravity, Clash Verge, IP纯净度, 实践教程

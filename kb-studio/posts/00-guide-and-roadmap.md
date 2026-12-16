@@ -1,5 +1,5 @@
 ---
-title: 知识宝库收录说明与实践教程目录
+title: 知识宝库目录
 slug: welcome-and-roadmap
 category: 实践索引
 tags: 目录, 实践教程, 住宅IP, 工程笔记

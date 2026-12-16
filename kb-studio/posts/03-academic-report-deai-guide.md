@@ -1,5 +1,5 @@
 ---
-title: 中文课程报告降 AIGC 率全流程（含开源脚本）：从 100% 压到 2.0% 的六阶段实操教程
+title: 课程报告降AIGC率：100%到2.0%
 slug: academic-report-deai-guide
 category: AI 工作流
 tags: 降AIGC, 课程报告, 论文排版, Python脚本, 开源工具, 实践教程
