@@ -1115,8 +1115,8 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
   for (const rel of versionedPages) {
     const html = readUtf8(rel);
     assert.ok(
-      html.includes('/styles.css?v=20261216a"'),
-      `${rel} 应统一引用最新 styles.css?v=20261216a`
+      html.includes('/styles.css?v=20261216d"'),
+      `${rel} 应统一引用最新 styles.css?v=20261216d`
     );
   }
   assert.ok(
@@ -2099,4 +2099,80 @@ test("圣诞祝福树海报保存链路适配 iOS Safari / 手机内置浏览器
     assert.equal(events[1].download, "christmas-tree-ESMO26.png");
     assert.ok(toasts.some((t) => t.includes("已开始下载")));
   }
+});
+
+test("3D 贺卡定制台 iPad 横/竖屏与 Safari iframe 防裁切布局回归", () => {
+  const styles = readUtf8("site/styles.css");
+  const workshopHtml = readUtf8("site/workshop/index.html");
+  const buildCardsPy = readUtf8("card-studio/build_cards.py");
+  const rendererJs = readUtf8("site/cards/assets/greeting-card.js");
+
+  // 1. 外层舞台容器防 WebKit sticky + overflow:hidden 合成裁切，并绝对定位铺满 iframe + 动态视口高度
+  assert.ok(
+    /\.stage-shell\s*\{[\s\S]*?overflow:\s*clip;/.test(styles),
+    ".stage-shell 应使用 overflow: clip 避免 iPadOS Safari sticky+iframe 合成层裁切"
+  );
+  assert.ok(
+    /\.stage-viewport\s*\{[\s\S]*?flex:\s*none;[\s\S]*?100dvh/.test(styles),
+    ".stage-viewport 应使用 flex: none 与 100dvh 动态视口高度适配 Safari 地址栏"
+  );
+  assert.ok(
+    /\.stage-viewport iframe\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset:\s*0;[\s\S]*?width:\s*100%;[\s\S]*?height:\s*100%;/.test(styles),
+    ".stage-viewport iframe 应使用 position: absolute; inset: 0 避免 WebKit 百分比高度失效或裁切"
+  );
+  assert.ok(
+    /id="studio-stage-frame"[\s\S]*?scrolling="no"/.test(workshopHtml),
+    "定制台预览 iframe 应声明 scrolling=\"no\" 防止 iOS/iPadOS Safari 自动撑高或裁切"
+  );
+
+  // 2. iPad 横屏 (921px~1200px) 与 iPad 竖屏 (<=920px) 及手机端 (<=640px) 响应式规则完整
+  assert.ok(
+    /@media \(max-width:\s*1200px\) and \(min-width:\s*921px\)\s*\{[\s\S]*?\.stage-workspace\s*\{[\s\S]*?\.stage-viewport\s*\{[\s\S]*?100dvh/.test(styles),
+    "styles.css 应为 iPad 横屏 (921px~1200px) 提供均衡分栏与适配 100dvh 的预览框高度"
+  );
+  assert.ok(
+    /@media \(max-width:\s*920px\)\s*\{[\s\S]*?\.stage-viewport\s*\{[\s\S]*?height:\s*clamp\(580px,\s*74vw,\s*640px\);/.test(styles),
+    "styles.css 应在 iPad 竖屏 (<=920px) 下匹配卡片比例的预览区高度，避免卡片与提示文案重叠"
+  );
+  assert.ok(
+    /@media \(max-width:\s*920px\) and \(min-width:\s*641px\)\s*\{[\s\S]*?\.style-picker-grid\s*\{[\s\S]*?repeat\(6,/.test(styles),
+    "styles.css 应在 iPad 竖屏 (641px~920px) 将 6 款封面缩略图紧凑单行排布"
+  );
+  assert.ok(
+    /@media \(max-width:\s*640px\)\s*\{[\s\S]*?\.stage-viewport\s*\{[\s\S]*?height:\s*clamp\(460px,\s*128vw,\s*520px\);/.test(styles),
+    "styles.css 应在 <=640px 手机端保持完整不重叠的预览高度"
+  );
+
+  // 3. 贺卡页内部改用 position: absolute（规避 iOS/iPadOS iframe 内 position: fixed 裁切 Bug）且渲染器监听视口变化
+  const cardPages = [
+    "site/cards/christmas-vintage.html",
+    "site/cards/forest-botanical.html",
+    "site/cards/newyear-red-gold.html",
+    "site/cards/seaside-sunset.html",
+    "site/cards/spring-sakura.html",
+    "site/cards/starry-birthday.html",
+    "site/cards/showcase.html",
+  ];
+  for (const rel of cardPages) {
+    const html = readUtf8(rel);
+    assert.ok(
+      /\.gc\s*\{\s*position:\s*absolute;\s*inset:\s*0;\s*width:\s*100%;\s*height:\s*100%;/.test(html),
+      `${rel} 的 .gc 应使用 position: absolute; inset: 0 规避 iPad Safari iframe position: fixed 裁切`
+    );
+    assert.equal(
+      /\.gc\s*\{\s*position:\s*fixed;/.test(html),
+      false,
+      `${rel} 的 .gc 不应再使用 position: fixed`
+    );
+  }
+  assert.ok(
+    buildCardsPy.includes("position: absolute;") && buildCardsPy.includes("visualViewport"),
+    "build_cards.py 应固化卡片 iframe absolute 布局与 visualViewport resize 监听"
+  );
+  assert.ok(
+    rendererJs.includes("getBoundingClientRect()") &&
+      rendererJs.includes("orientationchange") &&
+      rendererJs.includes("visualViewport"),
+    "greeting-card.js 应在窗口/方向/visualViewport 变化时重算画布尺寸并同步 DPR"
+  );
 });

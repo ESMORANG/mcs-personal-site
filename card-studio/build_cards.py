@@ -445,6 +445,18 @@ def build_shared_renderer(skill_assets_dir: Path) -> str:
             "for(let g of Object.values(a))for(let w of g)l.has(gc(w))||l.set(gc(w),fx(t,e,o,w,s));",
             "for(let g of Object.values(a))for(let w of g)l.has(gc(w))||l.set(gc(w),fx(t,e,o,w,s,!!r.paint));",
         ),
+        (
+            "function ae(){let U=i.clientWidth||1,j=i.clientHeight||1;M.setSize(U,j,!1),v.setSize(U,j),",
+            "function ae(){let _r=i.getBoundingClientRect(),U=Math.max(1,Math.round(_r.width||i.clientWidth||window.innerWidth||1)),j=Math.max(1,Math.round(_r.height||i.clientHeight||window.innerHeight||1)),_pr=n?1:Math.min(window.devicePixelRatio||1,2);M.getPixelRatio()!==_pr&&(M.setPixelRatio(_pr),v.setPixelRatio(_pr)),M.setSize(U,j,!1),v.setSize(U,j),",
+        ),
+        (
+            "xe=new ResizeObserver(()=>xt.length&&ae());xe.observe(i);",
+            "_rz=()=>xt.length&&ae(),xe=new ResizeObserver(_rz);xe.observe(i),window.addEventListener(\"resize\",_rz),window.addEventListener(\"orientationchange\",_rz),window.visualViewport&&window.visualViewport.addEventListener(\"resize\",_rz);",
+        ),
+        (
+            "Ct=!0,cancelAnimationFrame(at),xe.disconnect(),",
+            "Ct=!0,cancelAnimationFrame(at),xe.disconnect(),window.removeEventListener(\"resize\",_rz),window.removeEventListener(\"orientationchange\",_rz),window.visualViewport&&window.visualViewport.removeEventListener(\"resize\",_rz),",
+        ),
     ]
     for old, new in replacements:
         if old not in js:
@@ -698,6 +710,16 @@ def build_external_card_html(
             '<p class="gc-loading">Opening the envelope…</p>',
             '<p class="gc-loading">Opening the envelope…</p>\n'
             f'  <div class="gc-poster" aria-hidden="true"><img src="{html_lib.escape(poster_url)}" alt="" decoding="async" fetchpriority="high"><span class="gc-poster-badge">正在展开 3D 贺卡…</span></div>',
+        )
+        .replace(
+            "html, body {\n  margin: 0;\n  height: 100%;\n  background: #ffffff;\n  color: var(--ink);\n}\n.gc {\n  position: fixed;\n  inset: 0;\n  overflow: hidden;",
+            "html, body {\n  margin: 0;\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  background: #ffffff;\n  color: var(--ink);\n}\nbody {\n  position: relative;\n}\n.gc {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  overflow: hidden;",
+            1,
+        )
+        .replace(
+            "@media (max-width: 720px) {\n  .gc-dock { padding: 5px; gap: 2px; bottom: max(16px, env(safe-area-inset-bottom)); }\n  .gc-hint { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px); }",
+            "@media (max-width: 720px) {\n  .gc-dock { padding: 5px; gap: 2px; bottom: max(14px, env(safe-area-inset-bottom)); }\n  .gc-hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px); width: max-content; font-size: 12px; line-height: 1.35; }",
+            1,
         )
         .replace("__CARD_DATA__", json_payload)
         .replace("<script>__RENDERER__</script>", f'<script defer src="/cards/assets/greeting-card.js?v={renderer_version}"></script>')

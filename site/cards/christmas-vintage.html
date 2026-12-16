@@ -65,13 +65,20 @@
 }
 html, body {
   margin: 0;
+  width: 100%;
   height: 100%;
+  overflow: hidden;
   background: #ffffff;
   color: var(--ink);
 }
+body {
+  position: relative;
+}
 .gc {
-  position: fixed;
+  position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   background: #ffffff;
   -webkit-user-select: none;
@@ -265,8 +272,8 @@ html, body {
 .gc[data-failed] .gc-canvas, .gc[data-failed] .gc-dock, .gc[data-failed] .gc-hint { display: none; }
 
 @media (max-width: 720px) {
-  .gc-dock { padding: 5px; gap: 2px; bottom: max(16px, env(safe-area-inset-bottom)); }
-  .gc-hint { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px); }
+  .gc-dock { padding: 5px; gap: 2px; bottom: max(14px, env(safe-area-inset-bottom)); }
+  .gc-hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px); width: max-content; font-size: 12px; line-height: 1.35; }
   .gc-thumb { width: 42px; height: 42px; padding: 4px; }
   .gc-tool { width: 40px; height: 40px; }
 }
@@ -303,6 +310,6 @@ html, body {
   </div>
 </main>
 <script id="card-data" type="application/json">{"page": {"hint": true, "hintText": "轻点卡片翻开内页 · 左右拖动翻看背面 · 移动光标感受烫金反光", "turnOver": true, "typography": {"fontId": "lxgw-wenkai", "family": "LXGW WenKai", "stack": "'LXGW WenKai', 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', 'Songti SC', serif", "sampleChar": "一", "lineHeight": 1.54, "letterSpacing": 0.05, "fontUrl": "/cards/assets/fonts/christmas-vintage.woff2"}}, "cards": [{"image": "/cards/assets/artworks/christmas-vintage.webp", "alt": "复古墨绿烫金冬青边框环绕雪夜暖灯木屋与弯月星空的贺卡插画", "name": "雪夜复古烫金 · 圣诞快乐", "shape": "portrait", "finish": "paint", "relief": 3, "foil": {"colour": "gold", "on": "colour", "pick": [216, 184, 102], "amount": 0.28, "border": false}, "paper": "#F7F2E8", "message": "见字如晤，圣诞快乐。\n\n这一年辛苦啦，\n愿冬夜的灯光和雪花，\n替我把所有温暖都送到你手里。\n\n新的一年，平安喜乐，\n我们都要慢慢变好。\n\n—— 你的名字", "messageAt": 0.48, "signature": ["Made with care by", "ESMORANG"], "effects": {"snow": {"count": 28}, "sparkle": {"count": 14}}, "thumb": "/assets/thumbs/christmas-vintage.webp", "typography": {"fontId": "lxgw-wenkai", "family": "LXGW WenKai", "stack": "'LXGW WenKai', 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', 'Songti SC', serif", "sampleChar": "一", "lineHeight": 1.54, "letterSpacing": 0.05, "fontUrl": "/cards/assets/fonts/christmas-vintage.woff2"}}]}</script>
-<script defer src="/cards/assets/greeting-card.js?v=879ee8eb"></script>
+<script defer src="/cards/assets/greeting-card.js?v=38c5ed08"></script>
 </body>
 </html>
