@@ -1469,9 +1469,11 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(geminiCard.includes('href="/workshop/gemini-3m/"'), "查看商品链接应指向 /workshop/gemini-3m/");
 
   const guideHtml = readUtf8("site/workshop/gemini-3m/index.html");
-  const tgUrl = "https://t.me/contact/1797411903:oyMuS_fCvt8aw0NC";
+  const tgUrl = "https://t.me/ESMORANG";
   assert.ok(guideHtml.includes('rel="canonical" href="https://esmorang.dev/workshop/gemini-3m/"'), "引导页 canonical 必须正确");
   assert.ok(guideHtml.includes(`href="${tgUrl}"`), "引导页必须包含可点击的 Telegram 客服链接");
+  assert.ok(guideHtml.includes(`data-copy-text="${tgUrl}"`), "引导页一键复制按钮应复制新 Telegram 链接");
+  assert.equal(guideHtml.includes("t.me/contact"), false, "引导页不应残留失效的 t.me/contact 链接");
   assert.ok(guideHtml.includes("68510766"), "引导页必须展示客服 QQ 号 68510766");
   const tgPos = guideHtml.indexOf(`href="${tgUrl}"`);
   const qqPos = guideHtml.indexOf("QQ：68510766");
