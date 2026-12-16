@@ -1469,18 +1469,24 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(geminiCard.includes('href="/workshop/gemini-3m/"'), "查看商品链接应指向 /workshop/gemini-3m/");
 
   const guideHtml = readUtf8("site/workshop/gemini-3m/index.html");
+  const tgUrl = "https://t.me/contact/1797411903:oyMuS_fCvt8aw0NC";
   assert.ok(guideHtml.includes('rel="canonical" href="https://esmorang.dev/workshop/gemini-3m/"'), "引导页 canonical 必须正确");
-  assert.ok(guideHtml.includes("68510766"), "引导页必须展示新客服 QQ 号 68510766");
+  assert.ok(guideHtml.includes(`href="${tgUrl}"`), "引导页必须包含可点击的 Telegram 客服链接");
+  assert.ok(guideHtml.includes("68510766"), "引导页必须展示客服 QQ 号 68510766");
+  const tgPos = guideHtml.indexOf(`href="${tgUrl}"`);
+  const qqPos = guideHtml.indexOf("QQ：68510766");
+  assert.ok(tgPos >= 0 && qqPos > tgPos, "引导页应优先展示 Telegram 客服联系方式，其次再展示 QQ 68510766");
   assert.equal(guideHtml.includes("2864096130"), false, "引导页不应再残留旧客服 QQ 号 2864096130");
   assert.ok(guideHtml.includes("¥38 / 3 个月"), "引导页必须醒目展示价格 ¥38 / 3 个月");
   assert.ok(guideHtml.includes("ESMORANG"), "引导页必须展示客服昵称 ESMORANG");
-  assert.ok(guideHtml.includes('data-copy-text="68510766"'), "引导页必须提供一键复制新 QQ 号按钮");
-  assert.ok(guideHtml.includes('data-copy-msg="已复制客服 QQ：68510766"'), "引导页复制提示文案应同步新 QQ 号");
+  assert.ok(guideHtml.includes('data-copy-text="68510766"'), "引导页必须提供一键复制 QQ 号按钮");
+  assert.ok(guideHtml.includes('data-copy-msg="已复制客服 QQ：68510766"'), "引导页复制提示文案应同步 QQ 号");
+  assert.ok(guideHtml.includes("加 Telegram 或 QQ 付款"), "下单步骤应同步为加 Telegram 或 QQ 付款拿卡密");
   assert.ok(guideHtml.includes('href="https://redeem.esmorang.dev/"'), "引导页必须提供 redeem.esmorang.dev 兑换站入口");
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.equal(guideHtml.includes("从原店铺下架"), false, "引导页标题下方导语不应再出现「从原店铺下架」字样");
-  assert.ok(guideHtml.includes("添加下方客服 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
-  assert.ok(guideHtml.includes('/styles.css?v=20261216b"'), "引导页应引用带最新版本号的 styles.css");
+  assert.ok(guideHtml.includes("添加下方客服 Telegram 或 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
+  assert.ok(guideHtml.includes('/styles.css?v=20261216c"'), "引导页应引用带最新版本号的 styles.css");
   assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
