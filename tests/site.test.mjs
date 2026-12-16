@@ -1627,10 +1627,17 @@ test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下�
     "Phrasly.AI",
     "100%",
     "77.2%",
+    "96 百分位",
+    "78.7 字",
     "62.6%",
+    "14.6 个百分点",
+    "-0.264",
+    "12 段过关",
     "2.0%",
     "197/8,881",
     "0/8 低风险",
+    "66.87%",
+    "33.13%",
     "yuchuantian/AIGC_detector_zhv3",
     "check_text_metrics.py",
     "local_neural_detect.py",
@@ -1646,6 +1653,20 @@ test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下�
     assert.ok(md.includes(required), `03-academic-report-deai-guide.md 缺少关键事实或入口: ${required}`);
     assert.ok(html.includes(required), `academic-report-deai-guide.html 缺少关键事实或入口: ${required}`);
   }
+
+  for (const imgRel of [
+    "/kb/assets/academic-report-deai/01-four-rounds-aigc-drop.png",
+    "/kb/assets/academic-report-deai/02-zhuque-report-real-summary.png",
+    "/kb/assets/academic-report-deai/03-six-stage-workflow.png",
+    "/kb/assets/academic-report-deai/04-double-kill-style-zone.png",
+    "/kb/assets/academic-report-deai/05-local-metrics-real-run.png",
+  ]) {
+    assert.ok(md.includes(imgRel), `03-academic-report-deai-guide.md 缺少配图引用: ${imgRel}`);
+    assert.ok(html.includes(`class="kb-zoomable" src="${imgRel}"`), `academic-report-deai-guide.html 应以灯箱图方式嵌入: ${imgRel}`);
+    const siteImg = path.join(ROOT, "site", imgRel.replace(/^\/+/, ""));
+    assert.ok(fs.existsSync(siteImg) && fs.statSync(siteImg).size > 20 * 1024, `站点配图不存在或异常偏小: ${imgRel}`);
+  }
+  assert.equal(html.includes("<figcaption>"), false, "降 AIGC 教程不应自动生成冗余小字图注");
 
   const mainHtml = (html.match(/<main[\s\S]*<\/main>/) || [html])[0];
   for (const forbidden of [
