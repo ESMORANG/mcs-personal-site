@@ -946,7 +946,8 @@ const CLIENT_SCRIPT = `
 })();
 `;
 
-export function renderSub3Page() {
+export function renderSub3Page({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
+  const safeShopUrl = String(shopUrl).replace(/"/g, "&quot;");
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -971,13 +972,13 @@ export function renderSub3Page() {
   <header class="topbar">
     <div class="topbar-accent"></div>
     <div class="topbar-inner">
-      <a class="brand" href="/sub3">
+      <a class="brand" href="/">
         <span class="brand-icon">${STAR_SVG}</span>
         <span class="brand-title">ESMORANG AI 自助核销中心</span>
         <span class="brand-badge"><span class="brand-dot"></span>Gemini 3个月全自动</span>
       </a>
       <div class="topbar-actions">
-        <a class="nav-btn nav-btn-primary" href="/" rel="noopener noreferrer">购买卡密</a>
+        <a class="nav-btn nav-btn-primary" href="${safeShopUrl}" target="_blank" rel="noopener noreferrer">购买卡密</a>
         <a class="nav-btn" href="/sub3-guide">图文教程</a>
         <button id="themeToggle" class="nav-btn icon-btn" type="button" aria-label="切换深色/浅色模式" title="切换深色/浅色模式">◐</button>
       </div>
@@ -1142,7 +1143,7 @@ export function renderSub3Page() {
                 <div id="cardCheckStatus" class="card-status" hidden></div>
                 <div class="step-foot">
                   <span>验证失败自动返还额度</span>
-                  <span>还没有卡密？<a href="/" style="color:var(--indigo-text);font-weight:700;">前往购买 ↗</a></span>
+                  <span>还没有卡密？<a href="${safeShopUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--indigo-text);font-weight:700;">前往购买 ↗</a></span>
                 </div>
               </div>
 

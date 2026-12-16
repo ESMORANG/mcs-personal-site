@@ -53,7 +53,7 @@ python -m http.server 8080 --directory site
 - **迁移前后一键验收脚本**：
   - 预览域全量验收：`node scripts/verify-pages-migration.mjs --base https://<project>.pages.dev`
   - 线上切换后全量验收（含 `www` 301 与 `card`/`tree`/`tree-api`/`card-api` 子域不受影响）：`node scripts/verify-pages-migration.mjs --base https://esmorang.dev --production`
-- **DNS 最小改动与独立子域边界（Cloudflare DNS，Name.com 无需改动）**：仅切换 `@`（`esmorang.dev`）与 `www`（`www.esmorang.dev`）两条记录；`card.esmorang.dev`（独立贺卡 GitHub Pages）、`card-api.esmorang.dev`、`tree.esmorang.dev`、`tree-api.esmorang.dev`、`hub.esmorang.dev`、`ai.esmorang.dev`（独立跳转 Worker）保持不变。
+- **DNS 最小改动与独立子域边界（Cloudflare DNS，Name.com 无需改动）**：仅切换 `@`（`esmorang.dev`）与 `www`（`www.esmorang.dev`）两条记录；`card.esmorang.dev`（独立贺卡 GitHub Pages）、`card-api.esmorang.dev`、`cards.esmorang.dev`、`tree.esmorang.dev`、`tree-api.esmorang.dev`、`hub.esmorang.dev`、`ai.esmorang.dev`（LinLin 店铺独立域 CNAME，DNS only）、`redeem.esmorang.dev`（独立卡密核销 Worker）保持各自独立。
 - **快速回滚路径（GitHub Pages 热备）**：`.github/workflows/deploy-pages.yml` 继续保持与 `main` 同步部署 `site/` 至 GitHub Pages 且保留自定义域配置；如需回滚，只需在 Cloudflare Pages 移除自定义域并将 Cloudflare DNS 恢复为 `@` 指向 4 条 GitHub Pages `A` 记录（`185.199.108.153`~`185.199.111.153`，DNS only）与 `www` `CNAME -> esmorang.github.io`（DNS only），数分钟内即可切回。
 
 ## 自动化测试、CI 门禁与维护规矩

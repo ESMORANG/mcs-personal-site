@@ -11,7 +11,8 @@ const STAR_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" ar
   <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="url(#gemStarGuide)"/>
 </svg>`;
 
-export function renderGuidePage() {
+export function renderGuidePage({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
+  const safeShopUrl = String(shopUrl).replace(/"/g, "&quot;");
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -36,15 +37,15 @@ export function renderGuidePage() {
   <header class="topbar">
     <div class="topbar-accent"></div>
     <div class="topbar-inner">
-      <a class="brand" href="/sub3">
+      <a class="brand" href="/">
         <span class="brand-icon">${STAR_SVG}</span>
         <span class="brand-title">Gemini 3个月会员代开教程</span>
         <span class="brand-badge"><span class="brand-dot"></span>SUB3 使用说明</span>
       </a>
       <div class="topbar-actions">
-        <a class="nav-btn" href="/" rel="noopener noreferrer">购买卡密</a>
+        <a class="nav-btn" href="${safeShopUrl}" target="_blank" rel="noopener noreferrer">购买卡密</a>
         <button id="themeToggle" class="nav-btn icon-btn" type="button" aria-label="切换深色/浅色模式" title="切换深色/浅色模式">◐</button>
-        <a class="nav-btn nav-btn-cta" href="/sub3">返回兑换页</a>
+        <a class="nav-btn nav-btn-cta" href="/">返回兑换页</a>
       </div>
     </div>
   </header>
@@ -170,7 +171,7 @@ export function renderGuidePage() {
         <h2>在兑换页提交 3 个月代开</h2>
       </div>
       <ol class="guide-ol">
-        <li>打开 <a href="/sub3">ai.esmorang.dev/sub3</a>，输入购买的 <strong>3 个月代开专用卡密</strong>（可点击「预检卡密」查看剩余次数，不消耗额度）。</li>
+        <li>打开 <a href="/">redeem.esmorang.dev</a>（或 <a href="/sub3">/sub3</a>），输入购买的 <strong>3 个月代开专用卡密</strong>（可点击「预检卡密」查看剩余次数，不消耗额度）。</li>
         <li>按提示填入 Google 账号邮箱、密码与 2FA 密钥（或 8 位备用码），点击「<strong>立即核销卡密 · 提交 3 个月代开</strong>」：</li>
       </ol>
       <div class="guide-table-wrap">
@@ -273,7 +274,7 @@ export function renderGuidePage() {
         </table>
       </div>
       <div style="margin-top:20px;display:flex;justify-content:center;">
-        <a class="submit-btn" style="max-width:340px;" href="/sub3">我已准备好，返回兑换页提交代开 →</a>
+        <a class="submit-btn" style="max-width:340px;" href="/">我已准备好，返回兑换页提交代开 →</a>
       </div>
     </section>
   </main>

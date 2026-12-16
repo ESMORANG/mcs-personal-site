@@ -784,24 +784,35 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
     assert.equal(workshopHtml.includes(noisyPhrase), false, `工坊页不应再向访客暴露内部实现口径或冗长说明: ${noisyPhrase}`);
   }
   for (const expectedHref of [
-    "https://linlinai.com/r/E08B8B",
-    "https://linlinai.com/r/E08B8B/product/chatgpt",
-    "https://linlinai.com/r/E08B8B/product/gemini-monthly",
-    "https://linlinai.com/r/E08B8B/product/gemini",
-    "https://linlinai.com/r/E08B8B/product/codex-credits",
+    "https://ai.esmorang.dev/",
+    "https://ai.esmorang.dev/product/chatgpt",
+    "https://ai.esmorang.dev/product/gemini-monthly",
+    "https://ai.esmorang.dev/product/gemini",
+    "https://ai.esmorang.dev/product/codex-credits",
+    "https://redeem.esmorang.dev/",
   ]) {
     assert.ok(
       workshopHtml.includes(`href="${expectedHref}"`),
-      `个人工坊必须包含店铺商品直达链接: ${expectedHref}`
+      `个人工坊必须包含自有域名店铺与核销入口链接: ${expectedHref}`
     );
   }
+  assert.equal(
+    workshopHtml.includes("linlinai.com/r/E08B8B"),
+    false,
+    "个人工坊店铺链接应统一切换为自有域名 ai.esmorang.dev"
+  );
+  assert.equal(
+    workshopHtml.includes("ai.esmorang.dev/sub3"),
+    false,
+    "个人工坊不应残留旧兑换地址 ai.esmorang.dev/sub3"
+  );
   const shopSection = workshopHtml.slice(idxShop, idxCatalog);
   assert.equal((shopSection.match(/class="ai-product-card"/g) || []).length, 2, "上排应展示 2 张主力叠层商品卡");
   assert.equal((shopSection.match(/class="ai-mini-card"/g) || []).length, 2, "下排应展示 2 张次级轻量商品卡");
   assert.equal(shopSection.includes("¥"), false, "AI 充值商品卡不应写死具体金额，统一以店铺实时报价为准");
   assert.ok(
-    workshopHtml.includes('data-copy-text="https://linlinai.com/r/E08B8B"'),
-    "个人工坊应提供一键复制店铺链接按钮"
+    workshopHtml.includes('data-copy-text="https://ai.esmorang.dev/"'),
+    "个人工坊应提供一键复制自有域名店铺链接按钮"
   );
   const appJs = readUtf8("site/app.js");
   assert.ok(

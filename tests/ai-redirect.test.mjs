@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import worker, {
   handleFetch,
+  resolveShopUrl,
   resolveTargetUrl,
 } from "../worker/ai-redirect/src/index.js";
 import { resolveUpstreamBase } from "../worker/ai-redirect/src/proxy.js";
@@ -13,16 +14,17 @@ import { resolveUpstreamBase } from "../worker/ai-redirect/src/proxy.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 
-test("ai-redirect wrangler.toml binds ai.esmorang.dev custom domain to target URL and upstream API", () => {
+test("ai-redirect wrangler.toml binds redeem.esmorang.dev (not ai.esmorang.dev) with shop URL and upstream API", () => {
   const wranglerToml = fs.readFileSync(
     path.join(rootDir, "worker/ai-redirect/wrangler.toml"),
     "utf8",
   );
-  assert.match(wranglerToml, /pattern\s*=\s*"ai\.esmorang\.dev"/);
+  assert.match(wranglerToml, /pattern\s*=\s*"redeem\.esmorang\.dev"/);
+  assert.doesNotMatch(wranglerToml, /pattern\s*=\s*"ai\.esmorang\.dev"/);
   assert.match(wranglerToml, /custom_domain\s*=\s*true/);
   assert.match(
     wranglerToml,
-    /TARGET_URL\s*=\s*"https:\/\/linlinai\.com\/r\/E08B8B"/,
+    /SHOP_URL\s*=\s*"https:\/\/ai\.esmorang\.dev\/"/,
   );
   assert.match(
     wranglerToml,
@@ -30,22 +32,68 @@ test("ai-redirect wrangler.toml binds ai.esmorang.dev custom domain to target UR
   );
 });
 
-test("ai-redirect returns 302 with no-store and noindex on root and unknown subpaths", async () => {
-  for (const url of [
-    "https://ai.esmorang.dev/",
-    "https://ai.esmorang.dev/any/path",
+test("redeem.esmorang.dev serves redemption center on root and /sub3, redirects unknown paths to root", async () => {
+  for (const pathUrl of [
+    "https://redeem.esmorang.dev/",
+    "https://redeem.esmorang.dev/sub3",
+    "https://redeem.esmorang.dev/sub3/",
   ]) {
-    const res = await worker.fetch(new Request(url, { method: "GET" }), {
-      TARGET_URL: "https://linlinai.com/r/E08B8B",
+    const res = await worker.fetch(new Request(pathUrl, { method: "GET" }), {
+      SHOP_URL: "https://ai.esmorang.dev/",
     });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type") || "", /^text\/html/);
+    assert.equal(res.headers.get("x-frame-options"), "DENY");
+    assert.match(
+      res.headers.get("content-security-policy") || "",
+      /connect-src 'self'/,
+    );
+    const html = await res.text();
+    assert.match(html, /ESMORANG AI 自助核销中心/);
+    assert.match(html, /Gemini Advanced/);
+    assert.match(html, /单个提交/);
+    assert.match(html, /批量提交/);
+    assert.match(html, /改用备用验证码/);
+    assert.match(html, /预检卡密/);
+    assert.match(html, /href="\/sub3-guide"/);
+    assert.match(html, /href="https:\/\/ai\.esmorang\.dev\/"/);
+    assert.doesNotMatch(html, /PassAI|passai\.vip|MuseAI|学生认证|\/admin|ai\.esmorang\.dev\/sub3/i);
+  }
+
+  // HEAD on root and /sub3 returns 200 with empty body
+  for (const headUrl of [
+    "https://redeem.esmorang.dev/",
+    "https://redeem.esmorang.dev/sub3",
+  ]) {
+    const headRes = await worker.fetch(new Request(headUrl, { method: "HEAD" }));
+    assert.equal(headRes.status, 200);
+    assert.equal(await headRes.text(), "");
+  }
+
+  // /redeem and unknown paths redirect cleanly to root; /guide redirects to /sub3-guide
+  for (const aliasUrl of [
+    "https://redeem.esmorang.dev/redeem",
+    "https://redeem.esmorang.dev/redeem/",
+    "https://redeem.esmorang.dev/any/unknown",
+  ]) {
+    const res = await worker.fetch(new Request(aliasUrl, { method: "GET" }));
     assert.equal(res.status, 302);
-    assert.equal(res.headers.get("location"), "https://linlinai.com/r/E08B8B");
+    assert.equal(res.headers.get("location"), "https://redeem.esmorang.dev/");
     assert.equal(res.headers.get("cache-control"), "no-store");
     assert.equal(res.headers.get("x-robots-tag"), "noindex, nofollow");
   }
+
+  const guideRedirect = await worker.fetch(
+    new Request("https://redeem.esmorang.dev/guide", { method: "GET" }),
+  );
+  assert.equal(guideRedirect.status, 302);
+  assert.equal(
+    guideRedirect.headers.get("location"),
+    "https://redeem.esmorang.dev/sub3-guide",
+  );
 });
 
-test("ai-redirect supports HEAD requests and forwards query parameters on root", async () => {
+test("legacy ai.esmorang.dev host keeps 302 redirect behavior with query forwarding if ever invoked", async () => {
   const res = await worker.fetch(
     new Request("https://ai.esmorang.dev/?utm_source=wechat", {
       method: "HEAD",
@@ -60,24 +108,31 @@ test("ai-redirect supports HEAD requests and forwards query parameters on root",
   assert.equal(await res.text(), "");
 });
 
-test("ai-redirect serves disallow-all robots.txt", async () => {
+test("redeem worker serves disallow-all robots.txt and rejects non-GET/HEAD on non-API routes", async () => {
   const res = await worker.fetch(
-    new Request("https://ai.esmorang.dev/robots.txt", { method: "GET" }),
+    new Request("https://redeem.esmorang.dev/robots.txt", { method: "GET" }),
   );
   assert.equal(res.status, 200);
   assert.match(res.headers.get("content-type") || "", /^text\/plain/);
   assert.equal(await res.text(), "User-agent: *\nDisallow: /\n");
-});
 
-test("ai-redirect rejects non-GET/HEAD methods on non-API routes with 405", async () => {
-  const res = await worker.fetch(
-    new Request("https://ai.esmorang.dev/", { method: "POST" }),
+  const methodRes = await worker.fetch(
+    new Request("https://redeem.esmorang.dev/", { method: "POST" }),
   );
-  assert.equal(res.status, 405);
-  assert.equal(res.headers.get("allow"), "GET, HEAD");
+  assert.equal(methodRes.status, 405);
+  assert.equal(methodRes.headers.get("allow"), "GET, HEAD");
 });
 
-test("resolveTargetUrl and resolveUpstreamBase fall back safely on invalid or non-https URLs", () => {
+test("resolveShopUrl, resolveTargetUrl, and resolveUpstreamBase fall back safely on invalid or non-https URLs", () => {
+  assert.equal(
+    resolveShopUrl("http://insecure.example"),
+    "https://ai.esmorang.dev/",
+  );
+  assert.equal(resolveShopUrl("not a valid url"), "https://ai.esmorang.dev/");
+  assert.equal(
+    resolveShopUrl("https://ai.esmorang.dev/"),
+    "https://ai.esmorang.dev/",
+  );
   assert.equal(
     resolveTargetUrl("https://ai.esmorang.dev/", "http://insecure.example"),
     "https://linlinai.com/r/E08B8B",
@@ -104,61 +159,19 @@ test("resolveTargetUrl and resolveUpstreamBase fall back safely on invalid or no
   );
 });
 
-test("ai-redirect serves self-branded /sub3 redemption page and redirects /redeem & /?tab=sub3", async () => {
-  for (const pathUrl of [
-    "https://ai.esmorang.dev/sub3",
-    "https://ai.esmorang.dev/sub3/",
-  ]) {
-    const res = await worker.fetch(new Request(pathUrl, { method: "GET" }));
-    assert.equal(res.status, 200);
-    assert.match(res.headers.get("content-type") || "", /^text\/html/);
-    assert.equal(res.headers.get("x-frame-options"), "DENY");
-    assert.match(
-      res.headers.get("content-security-policy") || "",
-      /connect-src 'self'/,
-    );
-    const html = await res.text();
-    assert.match(html, /ESMORANG AI 自助核销中心/);
-    assert.match(html, /Gemini Advanced/);
-    assert.match(html, /单个提交/);
-    assert.match(html, /批量提交/);
-    assert.match(html, /改用备用验证码/);
-    assert.match(html, /预检卡密/);
-    assert.match(html, /\/sub3-guide/);
-    // Ensure clean self-branding without third-party leaks
-    assert.doesNotMatch(html, /PassAI|passai\.vip|MuseAI|学生认证|\/admin/i);
-  }
-
-  // HEAD on /sub3 returns 200 with empty body
-  const headRes = await worker.fetch(
-    new Request("https://ai.esmorang.dev/sub3", { method: "HEAD" }),
-  );
-  assert.equal(headRes.status, 200);
-  assert.equal(await headRes.text(), "");
-
-  // /redeem and /?tab=sub3 redirect to /sub3
-  for (const aliasUrl of [
-    "https://ai.esmorang.dev/redeem",
-    "https://ai.esmorang.dev/redeem/",
-    "https://ai.esmorang.dev/?tab=sub3",
-  ]) {
-    const res = await worker.fetch(new Request(aliasUrl, { method: "GET" }));
-    assert.equal(res.status, 302);
-    assert.equal(res.headers.get("location"), "https://ai.esmorang.dev/sub3");
-  }
-});
-
-test("ai-redirect serves self-hosted /sub3-guide tutorial page without third-party branding", async () => {
+test("redeem.esmorang.dev serves self-hosted /sub3-guide tutorial page with updated domain links", async () => {
   const res = await worker.fetch(
-    new Request("https://ai.esmorang.dev/sub3-guide", { method: "GET" }),
+    new Request("https://redeem.esmorang.dev/sub3-guide", { method: "GET" }),
   );
   assert.equal(res.status, 200);
   const html = await res.text();
   assert.match(html, /4 步完成 Gemini Pro 3 个月激活/);
   assert.match(html, /关闭 Google 付款资料/);
   assert.match(html, /常见报错排查/);
-  assert.match(html, /href="\/sub3"/);
-  assert.doesNotMatch(html, /PassAI|passai\.vip/i);
+  assert.match(html, /href="\/"/);
+  assert.match(html, /redeem\.esmorang\.dev/);
+  assert.match(html, /href="https:\/\/ai\.esmorang\.dev\/"/);
+  assert.doesNotMatch(html, /PassAI|passai\.vip|ai\.esmorang\.dev\/sub3/i);
 });
 
 test("API proxy /api/orders forwards checkCard and realtimeStats with forced channel=sub3", async () => {
@@ -173,7 +186,7 @@ test("API proxy /api/orders forwards checkCard and realtimeStats with forced cha
 
   const resCheck = await handleFetch(
     new Request(
-      "https://ai.esmorang.dev/api/orders?checkCard=DEMO-CARD-0001&channel=other",
+      "https://redeem.esmorang.dev/api/orders?checkCard=DEMO-CARD-0001&channel=other",
     ),
     { UPSTREAM_API_BASE: "https://passai.vip" },
     mockFetch,
@@ -190,7 +203,7 @@ test("API proxy /api/orders forwards checkCard and realtimeStats with forced cha
   });
 
   const resStats = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/orders?realtimeStats=1"),
+    new Request("https://redeem.esmorang.dev/api/orders?realtimeStats=1"),
     { UPSTREAM_API_BASE: "https://passai.vip" },
     mockFetch,
   );
@@ -202,7 +215,7 @@ test("API proxy /api/orders forwards checkCard and realtimeStats with forced cha
 
   // Missing required params rejected with 400 without hitting upstream
   const resBad = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/orders"),
+    new Request("https://redeem.esmorang.dev/api/orders"),
     {},
     mockFetch,
   );
@@ -211,7 +224,7 @@ test("API proxy /api/orders forwards checkCard and realtimeStats with forced cha
 
   // POST rejected with 405
   const resMethod = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/orders", { method: "POST" }),
+    new Request("https://redeem.esmorang.dev/api/orders", { method: "POST" }),
     {},
     mockFetch,
   );
@@ -229,7 +242,7 @@ test("API proxy /api/geminipro GET validates mode, q, and orderIds", async () =>
   };
 
   const r1 = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/geminipro?mode=config"),
+    new Request("https://redeem.esmorang.dev/api/geminipro?mode=config"),
     {},
     mockFetch,
   );
@@ -237,7 +250,7 @@ test("API proxy /api/geminipro GET validates mode, q, and orderIds", async () =>
   assert.equal(calls[0], "https://passai.vip/api/geminipro?mode=config");
 
   const r2 = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/geminipro?q=SUB3-123"),
+    new Request("https://redeem.esmorang.dev/api/geminipro?q=SUB3-123"),
     {},
     mockFetch,
   );
@@ -246,7 +259,7 @@ test("API proxy /api/geminipro GET validates mode, q, and orderIds", async () =>
 
   const r3 = await handleFetch(
     new Request(
-      "https://ai.esmorang.dev/api/geminipro?orderIds=sub3_1,bad!id,sub3_2",
+      "https://redeem.esmorang.dev/api/geminipro?orderIds=sub3_1,bad!id,sub3_2",
     ),
     {},
     mockFetch,
@@ -258,14 +271,14 @@ test("API proxy /api/geminipro GET validates mode, q, and orderIds", async () =>
   );
 
   const rBadMode = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/geminipro?mode=admin"),
+    new Request("https://redeem.esmorang.dev/api/geminipro?mode=admin"),
     {},
     mockFetch,
   );
   assert.equal(rBadMode.status, 400);
 
   const rEmpty = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/geminipro"),
+    new Request("https://redeem.esmorang.dev/api/geminipro"),
     {},
     mockFetch,
   );
@@ -285,7 +298,7 @@ test("API proxy /api/geminipro POST allowlists submit_sub3 and cancel_sub3 field
 
   // Valid submit_sub3 strips untrusted extra keys
   const rSubmit = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/geminipro", {
+    new Request("https://redeem.esmorang.dev/api/geminipro", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -313,7 +326,7 @@ test("API proxy /api/geminipro POST allowlists submit_sub3 and cancel_sub3 field
 
   // Valid cancel_sub3
   const rCancel = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/geminipro", {
+    new Request("https://redeem.esmorang.dev/api/geminipro", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -334,7 +347,7 @@ test("API proxy /api/geminipro POST allowlists submit_sub3 and cancel_sub3 field
 
   // Unknown action rejected
   const rBadAction = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/geminipro", {
+    new Request("https://redeem.esmorang.dev/api/geminipro", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "delete_all" }),
@@ -346,7 +359,7 @@ test("API proxy /api/geminipro POST allowlists submit_sub3 and cancel_sub3 field
 
   // Missing required fields rejected
   const rMissing = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/geminipro", {
+    new Request("https://redeem.esmorang.dev/api/geminipro", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "submit_sub3", cardCode: "ONLY-CARD" }),
@@ -358,7 +371,7 @@ test("API proxy /api/geminipro POST allowlists submit_sub3 and cancel_sub3 field
 
   // Upstream network failure returns 502 JSON cleanly
   const rDown = await handleFetch(
-    new Request("https://ai.esmorang.dev/api/geminipro?mode=config"),
+    new Request("https://redeem.esmorang.dev/api/geminipro?mode=config"),
     {},
     async () => {
       throw new Error("socket hang up");

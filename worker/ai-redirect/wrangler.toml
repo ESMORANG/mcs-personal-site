@@ -3,9 +3,10 @@ main = "src/index.js"
 compatibility_date = "2026-06-01"
 
 routes = [
-  { pattern = "ai.esmorang.dev", custom_domain = true }
+  { pattern = "redeem.esmorang.dev", custom_domain = true }
 ]
 
 [vars]
+SHOP_URL = "https://ai.esmorang.dev/"
 TARGET_URL = "https://linlinai.com/r/E08B8B"
 UPSTREAM_API_BASE = "https://passai.vip"

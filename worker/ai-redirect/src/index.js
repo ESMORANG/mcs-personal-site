@@ -3,6 +3,7 @@ import { renderSub3Page } from "./sub3-page.js";
 import { renderGuidePage } from "./guide-page.js";
 
 const DEFAULT_TARGET_URL = "https://linlinai.com/r/E08B8B";
+const DEFAULT_SHOP_URL = "https://ai.esmorang.dev/";
 
 const HTML_CSP = [
   "default-src 'self'",
@@ -14,6 +15,18 @@ const HTML_CSP = [
   "base-uri 'self'",
   "form-action 'self'",
 ].join("; ");
+
+export function resolveShopUrl(configuredShopUrl) {
+  try {
+    const parsed = new URL(String(configuredShopUrl || DEFAULT_SHOP_URL).trim());
+    if (parsed.protocol !== "https:") {
+      return DEFAULT_SHOP_URL;
+    }
+    return parsed.toString();
+  } catch {
+    return DEFAULT_SHOP_URL;
+  }
+}
 
 export function resolveTargetUrl(requestUrl, configuredTarget) {
   let target;
@@ -100,24 +113,39 @@ export async function handleFetch(request, env = {}, fetchImpl = fetch) {
     });
   }
 
+  const shopUrl = resolveShopUrl(env?.SHOP_URL);
+  const isLegacyAiHost = incoming.hostname.toLowerCase() === "ai.esmorang.dev";
+
   // 3-month card redemption pages
   if (pathname === "/sub3" || pathname === "/sub3/") {
-    return htmlResponse(renderSub3Page(), method);
+    return htmlResponse(renderSub3Page({ shopUrl }), method);
   }
   if (pathname === "/sub3-guide" || pathname === "/sub3-guide/") {
-    return htmlResponse(renderGuidePage(), method);
+    return htmlResponse(renderGuidePage({ shopUrl }), method);
   }
-  if (
-    pathname === "/redeem" ||
-    pathname === "/redeem/" ||
-    (pathname === "/" && incoming.searchParams.get("tab") === "sub3")
-  ) {
-    return redirectResponse(new URL("/sub3", incoming.origin).toString());
+  if (pathname === "/guide" || pathname === "/guide/") {
+    return redirectResponse(new URL("/sub3-guide", incoming.origin).toString());
   }
 
-  // Preserve root and all other paths redirecting to the storefront
-  const destination = resolveTargetUrl(request.url, env?.TARGET_URL);
-  return redirectResponse(destination);
+  if (isLegacyAiHost) {
+    if (
+      pathname === "/redeem" ||
+      pathname === "/redeem/" ||
+      (pathname === "/" && incoming.searchParams.get("tab") === "sub3")
+    ) {
+      return redirectResponse(new URL("/sub3", incoming.origin).toString());
+    }
+    // Preserve legacy root/subpath redirect on ai.esmorang.dev during migration
+    const destination = resolveTargetUrl(request.url, env?.TARGET_URL);
+    return redirectResponse(destination);
+  }
+
+  // Dedicated redemption domain (redeem.esmorang.dev): root serves redemption center directly
+  if (pathname === "/") {
+    return htmlResponse(renderSub3Page({ shopUrl }), method);
+  }
+
+  return redirectResponse(new URL("/", incoming.origin).toString());
 }
 
 export default {
