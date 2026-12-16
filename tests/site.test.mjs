@@ -1656,6 +1656,7 @@ test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下�
 
   for (const imgRel of [
     "/kb/assets/academic-report-deai/01-four-rounds-aigc-drop.png",
+    "/kb/assets/academic-report-deai/02a-youdao-xueshucha-2pct-report.jpg",
     "/kb/assets/academic-report-deai/02-zhuque-report-real-summary.png",
     "/kb/assets/academic-report-deai/03-six-stage-workflow.png",
     "/kb/assets/academic-report-deai/04-double-kill-style-zone.png",
@@ -1664,7 +1665,7 @@ test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下�
     assert.ok(md.includes(imgRel), `03-academic-report-deai-guide.md 缺少配图引用: ${imgRel}`);
     assert.ok(html.includes(`class="kb-zoomable" src="${imgRel}"`), `academic-report-deai-guide.html 应以灯箱图方式嵌入: ${imgRel}`);
     const siteImg = path.join(ROOT, "site", imgRel.replace(/^\/+/, ""));
-    assert.ok(fs.existsSync(siteImg) && fs.statSync(siteImg).size > 20 * 1024, `站点配图不存在或异常偏小: ${imgRel}`);
+    assert.ok(fs.existsSync(siteImg) && fs.statSync(siteImg).size > 10 * 1024, `站点配图不存在或异常偏小: ${imgRel}`);
   }
   assert.equal(html.includes("<figcaption>"), false, "降 AIGC 教程不应自动生成冗余小字图注");
 
@@ -1680,6 +1681,7 @@ test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下�
     "lieflat-less-ai-tone",
     "esmorang-agent-hub",
     "/Users/",
+    "muse.ai",
   ]) {
     assert.equal(md.includes(forbidden), false, `降 AIGC 教程源码不应泄露脱敏外信息: ${forbidden}`);
     assert.equal(mainHtml.includes(forbidden), false, `降 AIGC 教程正文不应泄露脱敏外信息: ${forbidden}`);

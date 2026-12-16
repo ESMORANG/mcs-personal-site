@@ -6,12 +6,12 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self';" />
   <title>中文课程报告降 AIGC 率全流程（含开源脚本）：从 100% 压到 2.0% 的六阶段实操教程 · 知识宝库 · ESMORANG</title>
-  <meta name="description" content="完整分享并开源一套中文课程报告与学术写作降 AIGC 率的六阶段闭环流程：附我的课程报告四轮实测完整记录、脱敏版腾讯朱雀官方检测报告原图、实测数据对比图、双杀文风量化图解、本地体检实跑输出与纯黑高校传统 Word/PDF 排版开源脚本。" />
+  <meta name="description" content="完整分享并开源一套中文课程报告与学术写作降 AIGC 率的六阶段闭环流程：附我的课程报告四轮实测完整记录、脱敏版网易有道学术猹（2.0%）与腾讯朱雀（0%）官方检测报告原图、实测数据对比图、双杀文风量化图解、本地体检实跑输出与纯黑高校传统 Word/PDF 排版开源脚本。" />
   <link rel="canonical" href="https://esmorang.dev/kb/academic-report-deai-guide.html" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://esmorang.dev/kb/academic-report-deai-guide.html" />
   <meta property="og:title" content="中文课程报告降 AIGC 率全流程（含开源脚本）：从 100% 压到 2.0% 的六阶段实操教程 · 知识宝库 · ESMORANG" />
-  <meta property="og:description" content="完整分享并开源一套中文课程报告与学术写作降 AIGC 率的六阶段闭环流程：附我的课程报告四轮实测完整记录、脱敏版腾讯朱雀官方检测报告原图、实测数据对比图、双杀文风量化图解、本地体检实跑输出与纯黑高校传统 Word/PDF 排版开源脚本。" />
+  <meta property="og:description" content="完整分享并开源一套中文课程报告与学术写作降 AIGC 率的六阶段闭环流程：附我的课程报告四轮实测完整记录、脱敏版网易有道学术猹（2.0%）与腾讯朱雀（0%）官方检测报告原图、实测数据对比图、双杀文风量化图解、本地体检实跑输出与纯黑高校传统 Word/PDF 排版开源脚本。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css?v=20261215a" />
 </head>
@@ -36,7 +36,7 @@
       <div class="container">
         <p class="kb-breadcrumb"><a href="/kb/">← 返回知识宝库</a> / <span>AI 工作流</span></p>
         <h1>中文课程报告降 AIGC 率全流程（含开源脚本）：从 100% 压到 2.0% 的六阶段实操教程</h1>
-        <p class="page-lead">完整分享并开源一套中文课程报告与学术写作降 AIGC 率的六阶段闭环流程：附我的课程报告四轮实测完整记录、脱敏版腾讯朱雀官方检测报告原图、实测数据对比图、双杀文风量化图解、本地体检实跑输出与纯黑高校传统 Word/PDF 排版开源脚本。</p>
+        <p class="page-lead">完整分享并开源一套中文课程报告与学术写作降 AIGC 率的六阶段闭环流程：附我的课程报告四轮实测完整记录、脱敏版网易有道学术猹（2.0%）与腾讯朱雀（0%）官方检测报告原图、实测数据对比图、双杀文风量化图解、本地体检实跑输出与纯黑高校传统 Word/PDF 排版开源脚本。</p>
         <div class="kb-meta-bar">
           <span>发布：2026-12-15</span>
           <span>更新：2026-12-15</span>
@@ -71,10 +71,12 @@
 <h4 id="第-3-轮记录-paperrr-从-77-2-降至-62-6-同平台直降-14-6-个百分点">第 3 轮记录：PaperRR 从 77.2% 降至 62.6%（同平台直降 14.6 个百分点）</h4>
 <ul><li><strong>当时做法</strong>：不对内容做大拆大改，专门针对第 2 轮暴露出的硬形态下手——清零正文里的中英/中数半角空格、把 80 字以上的长逗号句按语义拆成短句、把过分口语化的词收回平实学术书面语。</li><li><strong>检测记录</strong>：同一平台 <strong>PaperRR 从 77.2% 降至 62.6%（-14.6 个百分点）</strong>；其中<strong>句段排版维度直接转为负贡献 <code>-0.264</code></strong>，<strong>12 个段落一次性过关</strong>。</li><li><strong>遗留问题</strong>：核对标红片段发现，标题与副标题还留着高频红词 <code>与</code> 和长破折号 <code>—</code>，少数概念段落还残留零星网文口语、且缺少具体年份/机构/文献实体锚点。</li></ul>
 <h4 id="第-4-轮记录-终版-网易有道学术猹-2-0-腾讯朱雀-ai-特征-0-本地体检-0-8">第 4 轮记录（终版）：网易有道学术猹 2.0% + 腾讯朱雀 AI 特征 0% + 本地体检 0/8</h4>
-<ul><li><strong>当时做法</strong>：把第 3 轮已过关的绿段彻底锁死一字不动，只针对剩余红段做「双杀黄金文风」收尾——全局清零长破折号 <code>—</code>/<code>——</code>、除专有名词外连同标题与图题统一将 <code>与</code> 改为 <code>和</code>、清零 AI 八股与网文俚语双禁区、每段补齐 2–3 个真实客观实体锚点，先过本地规则+离线神经网络双体检，再导出 <code>.docx</code> 多平台交叉验收。</li><li><strong>终版三方交叉记录</strong>：</li><li><strong>网易有道学术猹（全文 <code>.docx</code>）</strong>：AIGC 疑似度 <strong>2.0%</strong>（AI 显著字符仅 <strong>197 / 8,881</strong>）；</li><li><strong>本地规则体检</strong>：<strong>0/8 低风险（PASS）</strong>；</li><li><strong>腾讯朱雀 AI 检测助手（全文复检原图如下）</strong>：<strong>AI 特征 0%</strong>、<strong>人工特征 66.87%</strong>、<strong>疑似 AI 33.13%</strong>，全文 9 个检测片段 AIGC 值分布在 <code>0.2913</code>–<code>0.6663</code>，零红色高危 AI 特征段。</li></ul>
-<p>下图为终版课程报告在<strong>腾讯朱雀 AI 检测助手</strong>导出的官方检测报告首页原图（已裁剪掉顶部打印时间/编号与底部网址，不含任何正文内容或个人隐私信息，点击可放大查看）：</p>
+<ul><li><strong>当时做法</strong>：把第 3 轮已过关的绿段彻底锁死一字不动，只针对剩余红段做「双杀黄金文风」收尾——全局清零长破折号 <code>—</code>/<code>——</code>、除专有名词外连同标题与图题统一将 <code>与</code> 改为 <code>和</code>、清零 AI 八股与网文俚语双禁区、每段补齐 2–3 个真实客观实体锚点，先过本地规则+离线神经网络双体检，再导出 <code>.docx</code> 多平台交叉验收。</li><li><strong>终版三方交叉记录</strong>：</li><li><strong>网易有道学术猹（全文 <code>.docx</code>，实测报告原图如下）</strong>：AIGC 特征值 <strong>2.0%</strong>（AI 特征显著字符数 <strong>197</strong>，总字符数 <strong>8,881</strong>）；</li><li><strong>本地规则体检</strong>：<strong>0/8 低风险（PASS）</strong>；</li><li><strong>腾讯朱雀 AI 检测助手（全文复检原图如下）</strong>：<strong>AI 特征 0%</strong>、<strong>人工特征 66.87%</strong>、<strong>疑似 AI 33.13%</strong>，全文 9 个检测片段 AIGC 值分布在 <code>0.2913</code>–<code>0.6663</code>，零红色高危 AI 特征段。</li></ul>
+<p>下图为终版课程报告在<strong>网易有道学术猹</strong>导出的全文检测概览原图（已裁去篇名、姓名、课程名、报告编号与检测时间，仅保留全文检测统计指标，点击可放大查看）：</p>
+<figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/academic-report-deai/02a-youdao-xueshucha-2pct-report.jpg" alt="终版网易有道学术猹官方检测报告概览原图（AI 特征值 2.0%，197/8,881 字符，已裁剪脱敏）" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：终版网易有道学术猹官方检测报告概览原图（AI 特征值 2.0%，197/8,881 字符，已裁剪脱敏）" /></figure>
+<p>下图为同一终版课程报告在<strong>腾讯朱雀 AI 检测助手</strong>导出的官方检测报告首页原图（已裁剪掉顶部打印时间/编号与底部网址，不含任何正文内容或个人隐私信息，点击可放大查看）：</p>
 <figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/academic-report-deai/02-zhuque-report-real-summary.png" alt="终版腾讯朱雀官方检测报告首页统计摘要（已裁剪脱敏）" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：终版腾讯朱雀官方检测报告首页统计摘要（已裁剪脱敏）" /></figure>
-<blockquote><p>图源说明：上述腾讯朱雀报告图为实际导出的官方报告首页脱敏原图；前期 Phrasly.AI、PaperRR 与网易有道学术猹检测记录均按当时保存的真实逐轮数值整理为对比数据图与对照表，未编造任何模拟截图。</p></blockquote>
+<blockquote><p>图源说明：终版<strong>网易有道学术猹（2.0%）</strong>与<strong>腾讯朱雀（AI 特征 0%）</strong>两张报告图均为实际导出的官方报告脱敏原图；前期第 1–3 轮（Phrasly.AI / PaperRR）记录按当时留存的真实逐轮数值整理为对比数据图与对照表，未编造任何模拟截图。</p></blockquote>
 <hr />
 <h2 id="三-六阶段闭环-普通学生怎么一步步复刻">三、六阶段闭环：普通学生怎么一步步复刻</h2>
 <p>整套流程按顺序跑完就是 6 个阶段，核心思路是<strong>「写前对齐、写时控指标、本地先体检、在线交叉查、锁绿只改红」</strong>。先看全流程总图：</p>
@@ -145,7 +147,7 @@ pip install torch transformers</code></pre></div>
 <hr />
 <h2 id="五-免费中文检测平台怎么选">五、免费中文检测平台怎么选</h2>
 <p>不同平台的底层路线差别很大，<strong>不要只盯着某一个网站看</strong>。建议本地体检过关后，挑 <strong>2–3 个免费平台交叉印证</strong>（同时看重复率和 AIGC 率）：</p>
-<div class="kb-table-wrap"><table><thead><tr><th>平台</th><th>入口</th><th>特点与适用阶段</th></tr></thead><tbody><tr><td><strong>网易有道 · 学术猹</strong></td><td><a href="https://xueshucha.youdao.com" target="_blank" rel="noopener noreferrer">https://xueshucha.youdao.com</a></td><td>大厂出品、不收录文档，支持直接传 <code>.docx</code>，同时看重复率与 AIGC 率，偏中文学术语境；适合初稿成型与终版验收</td></tr><tr><td><strong>腾讯朱雀 AI 检测助手</strong></td><td><a href="https://matrix.tencent.com/ai-detect/ai_gen_txt" target="_blank" rel="noopener noreferrer">https://matrix.tencent.com/ai-detect/ai_gen_txt</a></td><td>免费次数较多，支持全文与分段报告（如上文第 4 轮实测原图），适合风格定调期抽检与终版交叉核验</td></tr><tr><td><strong>PaperYY</strong></td><td><a href="https://www.paperyy.com" target="_blank" rel="noopener noreferrer">https://www.paperyy.com</a></td><td>高校学生常用，通常提供每日免费体验额度，可同时排查重复率与基础 AIGC 疑似度</td></tr><tr><td><strong>PaperPass</strong></td><td><a href="https://www.paperpass.com" target="_blank" rel="noopener noreferrer">https://www.paperpass.com</a></td><td>老牌查重平台，中文学术语料广、口径偏严，适合与学术猹/朱雀交叉对照</td></tr><tr><td><strong>PaperOK</strong></td><td><a href="https://www.paperok.com" target="_blank" rel="noopener noreferrer">https://www.paperok.com</a></td><td>注册后常提供每日多篇免费额度，支持整篇 Word 上传</td></tr><tr><td><strong>PaperRR</strong></td><td><a href="https://paperrr.com" target="_blank" rel="noopener noreferrer">https://paperrr.com</a></td><td>会给出逐段五维诊断、逐词红绿高亮和空格/句长/标点分位图，非常适合做<strong>深度病因诊断</strong>（但对口语词和空格极敏感，需结合其他平台综合看）</td></tr></tbody></table></div>
+<div class="kb-table-wrap"><table><thead><tr><th>平台</th><th>入口</th><th>特点与适用阶段</th></tr></thead><tbody><tr><td><strong>网易有道 · 学术猹</strong></td><td><a href="https://xueshucha.youdao.com" target="_blank" rel="noopener noreferrer">https://xueshucha.youdao.com</a></td><td>大厂出品、不收录文档，支持直接传 <code>.docx</code>，同时看重复率与 AIGC 率（如上文第 4 轮实测 2.0% 原图），偏中文学术语境；适合初稿成型与终版验收</td></tr><tr><td><strong>腾讯朱雀 AI 检测助手</strong></td><td><a href="https://matrix.tencent.com/ai-detect/ai_gen_txt" target="_blank" rel="noopener noreferrer">https://matrix.tencent.com/ai-detect/ai_gen_txt</a></td><td>免费次数较多，支持全文与分段报告（如上文第 4 轮实测原图），适合风格定调期抽检与终版交叉核验</td></tr><tr><td><strong>PaperYY</strong></td><td><a href="https://www.paperyy.com" target="_blank" rel="noopener noreferrer">https://www.paperyy.com</a></td><td>高校学生常用，通常提供每日免费体验额度，可同时排查重复率与基础 AIGC 疑似度</td></tr><tr><td><strong>PaperPass</strong></td><td><a href="https://www.paperpass.com" target="_blank" rel="noopener noreferrer">https://www.paperpass.com</a></td><td>老牌查重平台，中文学术语料广、口径偏严，适合与学术猹/朱雀交叉对照</td></tr><tr><td><strong>PaperOK</strong></td><td><a href="https://www.paperok.com" target="_blank" rel="noopener noreferrer">https://www.paperok.com</a></td><td>注册后常提供每日多篇免费额度，支持整篇 Word 上传</td></tr><tr><td><strong>PaperRR</strong></td><td><a href="https://paperrr.com" target="_blank" rel="noopener noreferrer">https://paperrr.com</a></td><td>会给出逐段五维诊断、逐词红绿高亮和空格/句长/标点分位图，非常适合做<strong>深度病因诊断</strong>（但对口语词和空格极敏感，需结合其他平台综合看）</td></tr></tbody></table></div>
 <blockquote><p>提醒：各平台免费额度会随活动调整，以页面实时说明为准；上传前请务必确认<strong>不要勾选「收录/公开文档」</strong>，避免影响后续学校查重。</p></blockquote>
 <hr />
 <h2 id="六-实战里最容易踩的-5-个坑">六、实战里最容易踩的 5 个坑</h2>
