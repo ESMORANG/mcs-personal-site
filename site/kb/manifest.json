@@ -1,29 +1,10 @@
 {
-  "count": 4,
+  "count": 2,
   "categories": [
     "AI 工作流",
-    "实践索引",
-    "网络与工具"
+    "实践索引"
   ],
   "posts": [
-    {
-      "slug": "xuelian-pro-guide",
-      "title": "雪莲Pro 按分钟计费代理教程",
-      "category": "网络与工具",
-      "tags": [
-        "雪莲Pro",
-        "按分钟计费",
-        "台湾家宽",
-        "CN2",
-        "Clash",
-        "实践教程"
-      ],
-      "date": "2026-12-15",
-      "updated": "2026-12-16",
-      "summary": "分享我平时在用的按分钟计费代理雪莲Pro：不用不扣费、时长可暂停且不限流量，全节点走 CN2+9929+CMIN2 线路并带有台湾 Hinet 家宽节点，附邀请注册、小额充值到官方客户端和 Clash 一键导入的实操步骤。",
-      "status": "已发布",
-      "url": "/kb/xuelian-pro-guide.html"
-    },
     {
       "slug": "academic-report-deai-guide",
       "title": "课程报告降AIGC率：100%到2.0%",
@@ -49,32 +30,14 @@
       "tags": [
         "目录",
         "实践教程",
-        "住宅IP",
+        "AI工作流",
         "工程笔记"
       ],
       "date": "2026-12-14",
-      "updated": "2026-12-15",
+      "updated": "2026-12-16",
       "summary": "ESMORANG 亲手跑通的实操教程与避坑目录，持续更新。",
       "status": "已发布",
       "url": "/kb/welcome-and-roadmap.html"
-    },
-    {
-      "slug": "static-residential-ip-guide",
-      "title": "静态住宅 IP 配置全流程",
-      "category": "网络与工具",
-      "tags": [
-        "静态住宅IP",
-        "ChatGPT",
-        "Antigravity",
-        "Clash Verge",
-        "IP纯净度",
-        "实践教程"
-      ],
-      "date": "2026-12-14",
-      "updated": "2026-12-14",
-      "summary": "记录从注册 PeakPassVPN、选购美西静态家宽 IP，到配置 Clash Verge Rev（TUN 模式）并用 ipkk.com 验收纯净度的完整实操，解决 ChatGPT 断线重连和 Antigravity 地区拦截问题。",
-      "status": "已发布",
-      "url": "/kb/static-residential-ip-guide.html"
     }
   ]
 }

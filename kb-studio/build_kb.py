@@ -466,7 +466,7 @@ def build() -> None:
           </div>
           <label class="kb-search-box">
             <span class="sr-only-select">搜索教程</span>
-            <input id="kb-search-input" type="search" placeholder="搜索教程（如：住宅IP）" aria-label="搜索知识宝库教程" />
+            <input id="kb-search-input" type="search" placeholder="搜索教程（如：降AIGC）" aria-label="搜索知识宝库教程" />
           </label>
         </div>
 
@@ -480,7 +480,7 @@ def build() -> None:
 
     index_html = render_shell(
         title="知识宝库 · 实践教程与折腾记录 · ESMORANG",
-        description="ESMORANG 知识宝库：分享亲手验证过的实践教程，涵盖住宅 IP 配置、网络排错、AI 工作流与机器人工程笔记。",
+        description="ESMORANG 知识宝库：分享亲手验证过的实践教程，涵盖 AI 工作流、开源工具与机器人工程笔记。",
         canonical="https://esmorang.dev/kb/",
         body_html=index_body,
     )

@@ -156,13 +156,8 @@ test("知识宝库 manifest 与文章页面一致，且文章引用的本地配�
     }
   }
 
-  const ipGuideHtml = readUtf8("site/kb/static-residential-ip-guide.html");
-  assert.equal(ipGuideHtml.includes("01-ai-network-errors.svg"), false, "住宅 IP 教程不应再引用 AI 示意 SVG");
-  assert.equal(ipGuideHtml.includes("clash-verge-icon.svg"), false, "住宅 IP 教程不应再引用手绘 Clash SVG");
-  assert.ok(ipGuideHtml.includes("/kb/assets/static-residential-ip/01-chatgpt-reconnecting.png"), "住宅 IP 教程应包含 ChatGPT 重连真实截图");
-  assert.ok(ipGuideHtml.includes("/kb/assets/static-residential-ip/01-antigravity-region-blocked.png"), "住宅 IP 教程应包含 Antigravity 地区拦截真实截图");
-  assert.ok(ipGuideHtml.includes("/kb/assets/static-residential-ip/clash-verge-icon.png"), "住宅 IP 教程应包含 Clash Verge Rev 官方图标");
-  assert.equal(ipGuideHtml.includes("<figcaption>"), false, "未显式指定图注时不应自动生成冗余小字图注");
+  assert.ok(manifest.posts.some((p) => p.slug === "academic-report-deai-guide"), "kb/manifest.json 应保留降 AIGC 教程");
+  assert.ok(manifest.posts.some((p) => p.slug === "welcome-and-roadmap"), "kb/manifest.json 应保留知识宝库目录");
 });
 
 test("个人圣诞祝福树离线 QR 编码器生成合法矩阵与定位符", () => {
@@ -608,8 +603,8 @@ test("阶段 2 UI 回归：3D 贺卡居中构图、祝福树提交保持页码�
   assert.ok(wallJs.includes("await loadTree(currentCode, { targetPage })"), "提交新祝福后应停留在新挂件所在页");
 
   // 3. KB article lightbox markup & JS
-  const guideHtml = readUtf8("site/kb/static-residential-ip-guide.html");
-  assert.ok(guideHtml.includes('class="kb-zoomable"'), "知识宝库文章截图应启用 kb-zoomable 点击放大");
+  const guideHtml = readUtf8("site/kb/academic-report-deai-guide.html");
+  assert.ok(guideHtml.includes('class="kb-zoomable"'), "知识宝库文章配图应启用 kb-zoomable 点击放大");
   const kbJs = readUtf8("site/kb/kb.js");
   assert.ok(kbJs.includes('overlay.id = "kb-lightbox"'), "kb.js 应实现图片灯箱交互");
 });
@@ -621,8 +616,7 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
     "site/workshop/gemini-3m/index.html",
     "site/workshop/christmas-tree/index.html",
     "site/kb/index.html",
-    "site/kb/static-residential-ip-guide.html",
-    "site/kb/xuelian-pro-guide.html",
+    "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
     "site/profile/index.html",
     "site/shop/index.html",
@@ -929,8 +923,6 @@ test("3D 贺卡性能与国内加载优化：舞台单卡懒加载、外置缓�
     "site/workshop/christmas-tree/index.html",
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
-    "site/kb/static-residential-ip-guide.html",
-    "site/kb/xuelian-pro-guide.html",
     "site/kb/academic-report-deai-guide.html",
     "site/profile/index.html",
     "site/404.html",
@@ -1023,7 +1015,6 @@ test("全站文案精简回归：无内部实现细节、码失效规则或多�
     "site/profile/index.html",
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
-    "site/kb/xuelian-pro-guide.html",
     "site/kb/academic-report-deai-guide.html",
     "site/404.html",
     "site/tree.html",
@@ -1111,8 +1102,6 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
     "site/index.html",
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
-    "site/kb/static-residential-ip-guide.html",
-    "site/kb/xuelian-pro-guide.html",
     "site/kb/academic-report-deai-guide.html",
     "site/workshop/index.html",
     "site/profile/index.html",
@@ -1495,88 +1484,37 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
-test("知识宝库新增雪莲Pro教程：内容事实完整且列表、目录与站点地图同步登记", () => {
-  const md = readUtf8("kb-studio/posts/02-xuelian-pro-guide.md");
-  const html = readUtf8("site/kb/xuelian-pro-guide.html");
-  const kbIndex = readUtf8("site/kb/index.html");
-  const roadmapHtml = readUtf8("site/kb/welcome-and-roadmap.html");
+test("知识宝库已下架两篇代理/住宅IP教程：页面、源码、图片资产与全部索引已彻底移除", () => {
+  for (const removed of [
+    "kb-studio/posts/01-static-residential-ip-guide.md",
+    "kb-studio/posts/02-xuelian-pro-guide.md",
+    "site/kb/static-residential-ip-guide.html",
+    "site/kb/xuelian-pro-guide.html",
+    "kb-studio/assets/static-residential-ip",
+    "kb-studio/assets/xuelian-pro",
+    "site/kb/assets/static-residential-ip",
+    "site/kb/assets/xuelian-pro",
+  ]) {
+    assert.equal(fs.existsSync(path.join(ROOT, removed)), false, `已下架教程及资产不应残留: ${removed}`);
+  }
+
   const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
-  const sitemap = readUtf8("site/sitemap.xml");
+  const slugs = manifest.posts.map((p) => p.slug);
+  assert.deepEqual(slugs.sort(), ["academic-report-deai-guide", "welcome-and-roadmap"], "知识宝库清单应仅保留降AIGC教程与目录");
+  assert.equal(manifest.count, 2);
 
-  const inviteUrl = "https://xuelian.pro/#/login?type=reg&affcode=WVu8jE0f";
-  assert.ok(md.includes(inviteUrl) && html.includes("https://xuelian.pro/#/login?type=reg&amp;affcode=WVu8jE0f"), "文章必须包含雪莲Pro邀请链接");
-  for (const required of [
-    "邀请链接",
-    "邮箱",
-    "验证码",
-    "充值时长",
-    "充值市场",
-    "10 小时",
-    "310 小时",
-    "¥5",
-    "充得越久",
-    "单价越低",
-    "以页面实时显示为准",
-    "CN2+9929+CMIN2",
-    "新加坡 02",
-    "新加坡 Pulse",
-    "台湾 Hinet",
-    "家庭宽带",
-    "推荐理由之一",
-    "/kb/assets/xuelian-pro/01-register.jpg",
-    "/kb/assets/xuelian-pro/02-home-recharge-entry.jpg",
-    "/kb/assets/xuelian-pro/03-recharge-tiers.jpg",
-    "/kb/assets/xuelian-pro/04-subscription-nodes.jpg",
-    "日本 Pulse",
-    "日本 Max",
-    "日本 NRT",
-    "英国 01",
-    "亚洲、欧洲与美国地区",
-    "美国节点",
-    "官方客户端",
-    "Clash",
-    "一键订阅",
-    "按分钟计费",
-    "不用不扣费",
-    "时长可暂停",
-    "不限流量",
-    "3 台",
-    "自动",
-    "8 小时",
-    "11 月起",
-    "小额充值",
+  for (const rel of [
+    "site/kb/index.html",
+    "site/kb/welcome-and-roadmap.html",
+    "site/kb/academic-report-deai-guide.html",
+    "site/sitemap.xml",
+    "site/index.html",
   ]) {
-    assert.ok(md.includes(required), `02-xuelian-pro-guide.md 缺少关键事实: ${required}`);
-    assert.ok(html.includes(required), `xuelian-pro-guide.html 缺少关键事实: ${required}`);
+    const content = readUtf8(rel);
+    for (const forbidden of ["xuelian-pro-guide", "static-residential-ip-guide", "雪莲Pro", "PeakPassVPN"]) {
+      assert.equal(content.includes(forbidden), false, `${rel} 不应再引用已下架教程: ${forbidden}`);
+    }
   }
-  for (const forbidden of [
-    "重点推荐",
-    "稳定性一般",
-    "不稳定",
-    "备选",
-    "折合小时单价",
-    "| 时长档位 |",
-    "¥0.50",
-    "¥0.30",
-    "界面示意",
-    "实机截图待补充",
-    "screenshot_handoff",
-    "muse.ai",
-  ]) {
-    assert.equal(md.includes(forbidden), false, `雪莲Pro教程不应出现已移除或过度夸赞/贬低/临时内容: ${forbidden}`);
-    assert.equal(html.includes(forbidden), false, `雪莲Pro教程页面不应出现: ${forbidden}`);
-  }
-  assert.ok(html.includes('class="kb-zoomable" src="/kb/assets/xuelian-pro/01-register.jpg"'), "雪莲Pro教程截图应支持灯箱点击放大");
-  assert.equal((html.match(/<table\b/g) || []).length, 1, "雪莲Pro教程应仅保留核心特性表格，不得保留每小时价格单价表");
-  assert.ok(html.includes("核心特性"), "雪莲Pro教程必须保留核心特性表格");
-  assert.equal(html.includes("<figcaption>"), false, "雪莲Pro教程不应生成多余小字图注");
-
-  const post = manifest.posts.find((p) => p.slug === "xuelian-pro-guide");
-  assert.ok(post, "kb/manifest.json 必须登记 xuelian-pro-guide");
-  assert.equal(post.url, "/kb/xuelian-pro-guide.html");
-  assert.ok(kbIndex.includes('href="/kb/xuelian-pro-guide.html"'), "知识宝库列表页必须展示雪莲Pro教程卡片");
-  assert.ok(roadmapHtml.includes('href="/kb/xuelian-pro-guide.html"'), "知识宝库目录页必须登记雪莲Pro教程");
-  assert.ok(sitemap.includes("https://esmorang.dev/kb/xuelian-pro-guide.html"), "sitemap.xml 必须收录雪莲Pro教程");
 });
 
 test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下载包可用且列表目录与站点地图同步", () => {
@@ -1723,7 +1661,7 @@ test("知识宝库全站表格移动端卡片化适配回归：所有表格单�
       }
     }
   }
-  assert.ok(totalTables >= 9, `知识宝库应覆盖全部 >=9 张文章表格，实际检测到 ${totalTables} 张`);
+  assert.ok(totalTables >= 5, `知识宝库应覆盖全部 >=5 张文章表格，实际检测到 ${totalTables} 张`);
 
   const styles = readUtf8("site/styles.css");
   const mobileBlockIdx = styles.indexOf("@media (max-width: 640px)");
@@ -1741,9 +1679,7 @@ test("知识宝库全部文章标题精简且与列表卡片、文章页和 mani
   const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
   const kbIndex = readUtf8("site/kb/index.html");
   const expectedTitles = {
-    "xuelian-pro-guide": "雪莲Pro 按分钟计费代理教程",
     "academic-report-deai-guide": "课程报告降AIGC率：100%到2.0%",
-    "static-residential-ip-guide": "静态住宅 IP 配置全流程",
     "welcome-and-roadmap": "知识宝库目录",
   };
   for (const [slug, title] of Object.entries(expectedTitles)) {
