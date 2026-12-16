@@ -16,6 +16,7 @@ export const PAGE_CHECKS = [
   { path: "/kb/", expectText: "知识宝库" },
   { path: "/kb/welcome-and-roadmap.html", expectText: "知识宝库" },
   { path: "/kb/static-residential-ip-guide.html", expectText: "静态住宅" },
+  { path: "/kb/xuelian-pro-guide.html", expectText: "雪莲Pro" },
   { path: "/workshop/", expectText: "个人工坊" },
   { path: "/workshop/gemini-3m/", expectText: "2864096130" },
   { path: "/workshop/christmas-tree/", expectText: "圣诞" },

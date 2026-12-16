@@ -4,7 +4,7 @@ slug: welcome-and-roadmap
 category: 实践索引
 tags: 目录, 实践教程, 住宅IP, 工程笔记
 date: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 summary: ESMORANG 亲手跑通的实操教程与避坑目录，持续更新。
 status: 已发布
 ---
@@ -25,6 +25,7 @@ status: 已发布
 
 1. **网络环境与跨境开发实践**
    - 如何开通与配置静态住宅 IP（[已上线：注册、配置与质量验收全流程](/kb/static-residential-ip-guide.html)）
+   - 按分钟计费的纯净计时代理推荐：雪莲Pro（[已上线：注册、充值与两种客户端上手教程](/kb/xuelian-pro-guide.html)）
    - 常见代理规则分流与本地终端网络排错清单
 2. **AI 工作流与自动化工具**
    - 个人多机协作与静态网站自动化发布流水线

@@ -1,10 +1,28 @@
 {
-  "count": 2,
+  "count": 3,
   "categories": [
     "实践索引",
     "网络与工具"
   ],
   "posts": [
+    {
+      "slug": "xuelian-pro-guide",
+      "title": "按分钟计费的纯净代理怎么选：雪莲Pro 注册、充值与两种客户端上手教程",
+      "category": "网络与工具",
+      "tags": [
+        "雪莲Pro",
+        "按分钟计费",
+        "台湾家宽",
+        "CN2",
+        "Clash",
+        "实践教程"
+      ],
+      "date": "2026-12-15",
+      "updated": "2026-12-15",
+      "summary": "介绍按分钟计费、时长可暂停且不限流量的雪莲Pro：全节点 CN2+9929+CMIN2 线路、含台湾 Hinet 家宽在内的纯净节点，以及从邀请注册、小额充值到官方客户端和 Clash 一键导入的完整用法。",
+      "status": "已发布",
+      "url": "/kb/xuelian-pro-guide.html"
+    },
     {
       "slug": "welcome-and-roadmap",
       "title": "知识宝库收录说明与实践教程目录",
@@ -16,7 +34,7 @@
         "工程笔记"
       ],
       "date": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "summary": "ESMORANG 亲手跑通的实操教程与避坑目录，持续更新。",
       "status": "已发布",
       "url": "/kb/welcome-and-roadmap.html"

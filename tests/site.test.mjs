@@ -622,6 +622,7 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
     "site/workshop/christmas-tree/index.html",
     "site/kb/index.html",
     "site/kb/static-residential-ip-guide.html",
+    "site/kb/xuelian-pro-guide.html",
     "site/profile/index.html",
     "site/shop/index.html",
     "site/404.html",
@@ -924,6 +925,7 @@ test("3D 贺卡性能与国内加载优化：舞台单卡懒加载、外置缓�
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
     "site/kb/static-residential-ip-guide.html",
+    "site/kb/xuelian-pro-guide.html",
     "site/profile/index.html",
     "site/404.html",
     "kb-studio/build_kb.py",
@@ -1015,6 +1017,7 @@ test("全站文案精简回归：无内部实现细节、码失效规则或多�
     "site/profile/index.html",
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
+    "site/kb/xuelian-pro-guide.html",
     "site/404.html",
     "site/tree.html",
   ];
@@ -1102,6 +1105,7 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
     "site/kb/static-residential-ip-guide.html",
+    "site/kb/xuelian-pro-guide.html",
     "site/workshop/index.html",
     "site/profile/index.html",
     "site/workshop/christmas-tree/index.html",
@@ -1471,4 +1475,67 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.ok(guideHtml.includes('/styles.css?v=20261215b"'), "引导页应引用带新版本号的 styles.css");
   assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
+});
+
+test("知识宝库新增雪莲Pro教程：内容事实完整且列表、目录与站点地图同步登记", () => {
+  const md = readUtf8("kb-studio/posts/02-xuelian-pro-guide.md");
+  const html = readUtf8("site/kb/xuelian-pro-guide.html");
+  const kbIndex = readUtf8("site/kb/index.html");
+  const roadmapHtml = readUtf8("site/kb/welcome-and-roadmap.html");
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  const sitemap = readUtf8("site/sitemap.xml");
+
+  const inviteUrl = "https://xuelian.pro/#/login?type=reg&affcode=WVu8jE0f";
+  assert.ok(md.includes(inviteUrl) && html.includes("https://xuelian.pro/#/login?type=reg&amp;affcode=WVu8jE0f"), "文章必须包含雪莲Pro邀请链接");
+  for (const required of [
+    "邀请链接",
+    "邮箱",
+    "验证码",
+    "充值时长",
+    "充值市场",
+    "10 小时",
+    "20 小时",
+    "50 小时",
+    "100 小时",
+    "310 小时",
+    "¥5",
+    "¥0.50",
+    "¥30",
+    "¥0.30",
+    "限时赠送 8 小时",
+    "充得越久",
+    "以页面为准",
+    "CN2+9929+CMIN2",
+    "新加坡 02",
+    "新加坡 Pulse",
+    "台湾 Hinet",
+    "家庭宽带",
+    "日本 Pulse",
+    "日本 Max",
+    "日本 NRT",
+    "英国 01",
+    "官方客户端",
+    "Clash",
+    "一键订阅",
+    "按分钟计费",
+    "不用不扣费",
+    "时长可暂停",
+    "不限流量",
+    "3 台",
+    "自动",
+    "8 小时",
+    "11 月起",
+    "小额充值",
+  ]) {
+    assert.ok(md.includes(required), `02-xuelian-pro-guide.md 缺少关键事实: ${required}`);
+    assert.ok(html.includes(required), `xuelian-pro-guide.html 缺少关键事实: ${required}`);
+  }
+  assert.equal(html.includes("<figcaption>"), false, "雪莲Pro教程不应生成多余小字图注");
+
+  const post = manifest.posts.find((p) => p.slug === "xuelian-pro-guide");
+  assert.ok(post, "kb/manifest.json 必须登记 xuelian-pro-guide");
+  assert.equal(post.url, "/kb/xuelian-pro-guide.html");
+  assert.ok(kbIndex.includes('href="/kb/xuelian-pro-guide.html"'), "知识宝库列表页必须展示雪莲Pro教程卡片");
+  assert.ok(roadmapHtml.includes('href="/kb/xuelian-pro-guide.html"'), "知识宝库目录页必须登记雪莲Pro教程");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/xuelian-pro-guide.html"), "sitemap.xml 必须收录雪莲Pro教程");
 });
