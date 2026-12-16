@@ -11,3 +11,4 @@ card-studio/fonts/*.otf
 *invites_registry*.json
 *orders_registry*.json
 .wrangler/
+kb-studio/_local-archive/

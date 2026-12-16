@@ -1533,6 +1533,9 @@ test("知识宝库已下架两篇代理/住宅IP教程：页面、源码、图�
   ]) {
     assert.ok(redirects.includes(rule), `site/_redirects 必须配置旧链接 301 跳转规则: ${rule}`);
   }
+
+  const gitignore = readUtf8(".gitignore");
+  assert.ok(gitignore.includes("kb-studio/_local-archive/"), ".gitignore 必须忽略本地归档目录 kb-studio/_local-archive/ 防止误提交上线");
 });
 
 test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下载包可用且列表目录与站点地图同步", () => {
