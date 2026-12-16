@@ -54,6 +54,21 @@
     });
   });
 
+  // 2.5 Defensive mobile table data-label fallback for any hand-written tables
+  document.querySelectorAll(".kb-prose table").forEach((table) => {
+    const headers = Array.from(table.querySelectorAll("thead th")).map((th) =>
+      (th.textContent || "").trim()
+    );
+    if (!headers.length) return;
+    table.querySelectorAll("tbody tr").forEach((tr) => {
+      Array.from(tr.children).forEach((td, idx) => {
+        if (td.tagName === "TD" && !td.hasAttribute("data-label") && headers[idx]) {
+          td.setAttribute("data-label", headers[idx]);
+        }
+      });
+    });
+  });
+
   // 3. Image click-to-zoom Lightbox on KB article pages
   const zoomImages = Array.from(
     document.querySelectorAll(".kb-prose .kb-figure:not(.kb-figure-icon) img")

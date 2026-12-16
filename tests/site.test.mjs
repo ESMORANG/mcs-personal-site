@@ -1118,8 +1118,8 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
   for (const rel of versionedPages) {
     const html = readUtf8(rel);
     assert.ok(
-      html.includes('/styles.css?v=20261215a"'),
-      `${rel} 应统一引用最新 styles.css?v=20261215a`
+      html.includes('/styles.css?v=20261216a"'),
+      `${rel} 应统一引用最新 styles.css?v=20261216a`
     );
   }
   assert.ok(
@@ -1127,14 +1127,19 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
     "圣诞树页应为 tree-wall.css 附加版本号防止缓存残留"
   );
 
-  // 1. 知识宝库长链接移动端防溢出与表格最小宽度保护
+  // 1. 知识宝库长链接移动端防溢出与表格移动端卡片化防挤压
   assert.ok(
     /\.kb-prose a,\s*\.kb-prose li\s*\{[\s\S]*?overflow-wrap:\s*anywhere;/.test(styles),
     "styles.css 应保证知识宝库正文长链接在移动端自动折行不溢出"
   );
+  assert.equal(
+    /\.kb-prose table\s*\{[^}]*min-width:\s*480px;/.test(styles),
+    false,
+    "styles.css 不应再使用固定 min-width: 480px 导致多列表格在 375px 手机端竖排挤压与截断"
+  );
   assert.ok(
-    /\.kb-prose table\s*\{[\s\S]*?min-width:\s*480px;/.test(styles),
-    "styles.css 应在移动端为知识宝库表格设置最小宽度，避免首列被挤压成单字竖排"
+    /\.kb-prose tbody td\[data-label\]::before\s*\{[\s\S]*?content:\s*attr\(data-label\);/.test(styles),
+    "styles.css 应在 <=640px 移动端通过 data-label 将知识宝库表格渲染为可读卡片"
   );
 
   // 2. 个人工坊小作品卡底栏基线对齐 + 定制台按钮等高 + 第 5 字体卡整行补齐
@@ -1693,4 +1698,34 @@ test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下�
   assert.ok(kbIndex.includes('href="/kb/academic-report-deai-guide.html"'), "知识宝库列表页必须展示降 AIGC 教程卡片");
   assert.ok(roadmapHtml.includes('href="/kb/academic-report-deai-guide.html"'), "知识宝库目录页必须登记降 AIGC 教程");
   assert.ok(sitemap.includes("https://esmorang.dev/kb/academic-report-deai-guide.html"), "sitemap.xml 必须收录降 AIGC 教程");
+});
+
+test("知识宝库全站表格移动端卡片化适配回归：所有表格单元格含 data-label 且 <=640px 无竖排挤压", () => {
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  let totalTables = 0;
+  for (const post of manifest.posts) {
+    const html = readUtf8(`site/kb/${post.slug}.html`);
+    const tables = html.match(/<table\b[\s\S]*?<\/table>/g) || [];
+    totalTables += tables.length;
+    for (const table of tables) {
+      assert.ok(/<table\s+data-cols="\d+">/.test(table), `${post.slug}.html 表格应标记 data-cols 列数`);
+      const tds = table.match(/<td\b[^>]*>/g) || [];
+      assert.ok(tds.length > 0, `${post.slug}.html 表格应包含 tbody td`);
+      for (const td of tds) {
+        assert.ok(/data-label="[^"]+"/.test(td), `${post.slug}.html 表格单元格缺少 data-label 以支持移动端卡片堆叠: ${td}`);
+      }
+    }
+  }
+  assert.ok(totalTables >= 9, `知识宝库应覆盖全部 >=9 张文章表格，实际检测到 ${totalTables} 张`);
+
+  const styles = readUtf8("site/styles.css");
+  const mobileBlockIdx = styles.indexOf("@media (max-width: 640px)");
+  assert.ok(mobileBlockIdx > 0, "styles.css 必须包含 @media (max-width: 640px) 移动端媒体查询");
+  const mobileCss = styles.slice(mobileBlockIdx);
+  assert.ok(mobileCss.includes(".kb-prose table") && mobileCss.includes("display: block;") && mobileCss.includes("min-width: 0;"), "移动端知识宝库表格应切换为全宽卡片堆叠布局");
+  assert.ok(mobileCss.includes(".kb-prose tbody td:first-child") && mobileCss.includes("white-space: normal;"), "移动端首列单元格必须取消 nowrap 避免挤压后列");
+  assert.ok(mobileCss.includes("content: attr(data-label);"), "移动端表格卡片必须展示列头标签");
+
+  const kbJs = readUtf8("site/kb/kb.js");
+  assert.ok(kbJs.includes('td.setAttribute("data-label", headers[idx])'), "kb.js 应保留手写表格 data-label 自动补全兜底");
 });

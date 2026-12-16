@@ -228,17 +228,22 @@ def markdown_to_html(md: str) -> tuple[str, list[dict[str, object]]]:
                 return [c.strip() for c in row.split("|")]
 
             headers = split_cells(lines[i])
+            header_labels = [re.sub(r"[`*_]", "", h).strip() for h in headers]
             i += 2
             body_rows: list[list[str]] = []
             while i < n and lines[i].strip() and "|" in lines[i]:
                 body_rows.append(split_cells(lines[i]))
                 i += 1
             thead = "<thead><tr>" + "".join(f"<th>{render_inline(h)}</th>" for h in headers) + "</tr></thead>"
-            tbody_rows = [
-                "<tr>" + "".join(f"<td>{render_inline(c)}</td>" for c in r) + "</tr>"
-                for r in body_rows
-            ]
-            out.append(f'<div class="kb-table-wrap"><table>{thead}<tbody>{"".join(tbody_rows)}</tbody></table></div>')
+            tbody_rows = []
+            for r in body_rows:
+                cells = []
+                for col_idx, c in enumerate(r):
+                    label = header_labels[col_idx] if col_idx < len(header_labels) else ""
+                    label_attr = f' data-label="{html.escape(label, quote=True)}"' if label else ""
+                    cells.append(f"<td{label_attr}>{render_inline(c)}</td>")
+                tbody_rows.append("<tr>" + "".join(cells) + "</tr>")
+            out.append(f'<div class="kb-table-wrap"><table data-cols="{len(headers)}">{thead}<tbody>{"".join(tbody_rows)}</tbody></table></div>')
             continue
 
         # Standalone image line
@@ -274,7 +279,7 @@ def render_shell(title: str, description: str, canonical: str, body_html: str) -
   <meta property="og:title" content="{html.escape(title)}" />
   <meta property="og:description" content="{html.escape(description)}" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="stylesheet" href="/styles.css?v=20261215a" />
+  <link rel="stylesheet" href="/styles.css?v=20261216a" />
 </head>
 <body>
   <header class="site-header">
