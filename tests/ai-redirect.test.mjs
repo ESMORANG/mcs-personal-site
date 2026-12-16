@@ -381,3 +381,34 @@ test("API proxy /api/geminipro POST allowlists submit_sub3 and cancel_sub3 field
   const downData = await rDown.json();
   assert.equal(downData.success, false);
 });
+
+test("redeem pages adopt esmorang.dev paper-light cobalt/gilt visual system without neon gradients", async () => {
+  for (const url of [
+    "https://redeem.esmorang.dev/",
+    "https://redeem.esmorang.dev/sub3",
+    "https://redeem.esmorang.dev/sub3-guide",
+  ]) {
+    const res = await worker.fetch(new Request(url, { method: "GET" }));
+    assert.equal(res.status, 200);
+    const html = await res.text();
+
+    // Main site editorial engineer tokens
+    assert.match(html, /--paper:\s*#F6F5F0/i);
+    assert.match(html, /--cobalt:\s*#1E4D8C/i);
+    assert.match(html, /--gilt:\s*#9A7230/i);
+    assert.match(html, /--rule:\s*#DEDCD3/i);
+    assert.match(html, /--font-serif:\s*Georgia/);
+    assert.match(html, /overflow-x:\s*clip/);
+
+    // No legacy neon rainbow gradients or dark-neon auto-override
+    assert.doesNotMatch(
+      html,
+      /#ec4899|#a855f7|#7c3aed|#6366f1|#4f46e5|#0b1120|gemStar|linear-gradient\(/i,
+    );
+    assert.doesNotMatch(html, /prefers-color-scheme:\s*dark/);
+
+    // Manual dark mode toggle remains intact and harmonized
+    assert.match(html, /id="themeToggle"/);
+    assert.match(html, /\[data-theme="dark"\]/);
+  }
+});

@@ -1,15 +1,15 @@
 import { SHARED_STYLES } from "./styles.js";
 
-const STAR_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+const BRAND_MARK_SVG = `<svg width="26" height="26" viewBox="0 0 100 100" fill="none" aria-hidden="true">
   <defs>
-    <linearGradient id="gemStarSub3" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="52%" stop-color="#8B5CF6"/>
-      <stop offset="100%" stop-color="#EC4899"/>
-    </linearGradient>
+    <path id="esmoMarkSub3" d="M 33 43 C 44 43.8 55 43.5 64 42 C 73 40.4 75 30 69 22.5 C 63.5 15.8 52.5 17 52 28 C 51.5 39.5 53 52 51 63.5 C 48.5 76.5 36.5 83.5 25.5 80 C 16.5 77 16 64 25.5 60.2 C 36 56 46.5 63.2 58.5 69.2 C 68.5 74.2 77.5 78.2 86.5 78.5" />
   </defs>
-  <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="url(#gemStarSub3)"/>
+  <use href="#esmoMarkSub3" transform="translate(-2.2, -1.1)" stroke="currentColor" stroke-width="13.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" />
+  <use href="#esmoMarkSub3" transform="translate(-1.0, -0.4)" stroke="currentColor" stroke-width="9.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.45" />
+  <use href="#esmoMarkSub3" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
 </svg>`;
+
+const FAVICON_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F6F5F0' stroke='%23DEDCD3' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-family='Georgia,serif' font-size='34' font-weight='700' fill='%231E4D8C'%3EE%3C/text%3E%3C/svg%3E";
 
 const CLIENT_SCRIPT = `
 (function () {
@@ -956,12 +956,12 @@ export function renderSub3Page({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
   <title>Gemini Advanced 三个月会员代开 | ESMORANG AI 自助核销中心</title>
   <meta name="description" content="ESMORANG AI 自助核销中心：Gemini Advanced 三个月高级会员卡密自助兑换、卡密预检、批量提交、实时排队进度同步与自助取消退次。" />
   <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="${FAVICON_DATA_URI}" />
   <style>${SHARED_STYLES}</style>
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem("esmo_sub3_theme");
-        if (saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        if (localStorage.getItem("esmo_sub3_theme") === "dark") {
           document.documentElement.setAttribute("data-theme", "dark");
         }
       } catch (e) {}
@@ -973,7 +973,7 @@ export function renderSub3Page({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
     <div class="topbar-accent"></div>
     <div class="topbar-inner">
       <a class="brand" href="/">
-        <span class="brand-icon">${STAR_SVG}</span>
+        <span class="brand-icon">${BRAND_MARK_SVG}</span>
         <span class="brand-title">ESMORANG AI 自助核销中心</span>
         <span class="brand-badge"><span class="brand-dot"></span>Gemini 3个月全自动</span>
       </a>
@@ -1249,7 +1249,7 @@ export function renderSub3Page({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
               <span>📊 3个月代开进度</span>
               <span id="syncBadge" class="chip chip-emerald tabular">读秒同步</span>
             </div>
-            <form id="queryForm" class="search-bar" style="max-width:300px;">
+            <form id="queryForm" class="search-bar">
               <input id="queryInput" class="search-input mono" type="text" placeholder="按邮箱/卡密/单号" aria-label="按邮箱、卡密或单号查询进度" />
               <button id="refreshOrdersBtn" class="refresh-btn" type="submit">↻ 刷新</button>
             </form>

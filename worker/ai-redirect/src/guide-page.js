@@ -1,15 +1,15 @@
 import { SHARED_STYLES } from "./styles.js";
 
-const STAR_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+const BRAND_MARK_SVG = `<svg width="26" height="26" viewBox="0 0 100 100" fill="none" aria-hidden="true">
   <defs>
-    <linearGradient id="gemStarGuide" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="52%" stop-color="#8B5CF6"/>
-      <stop offset="100%" stop-color="#EC4899"/>
-    </linearGradient>
+    <path id="esmoMarkGuide" d="M 33 43 C 44 43.8 55 43.5 64 42 C 73 40.4 75 30 69 22.5 C 63.5 15.8 52.5 17 52 28 C 51.5 39.5 53 52 51 63.5 C 48.5 76.5 36.5 83.5 25.5 80 C 16.5 77 16 64 25.5 60.2 C 36 56 46.5 63.2 58.5 69.2 C 68.5 74.2 77.5 78.2 86.5 78.5" />
   </defs>
-  <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="url(#gemStarGuide)"/>
+  <use href="#esmoMarkGuide" transform="translate(-2.2, -1.1)" stroke="currentColor" stroke-width="13.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" />
+  <use href="#esmoMarkGuide" transform="translate(-1.0, -0.4)" stroke="currentColor" stroke-width="9.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.45" />
+  <use href="#esmoMarkGuide" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
 </svg>`;
+
+const FAVICON_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F6F5F0' stroke='%23DEDCD3' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-family='Georgia,serif' font-size='34' font-weight='700' fill='%231E4D8C'%3EE%3C/text%3E%3C/svg%3E";
 
 export function renderGuidePage({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
   const safeShopUrl = String(shopUrl).replace(/"/g, "&quot;");
@@ -21,12 +21,12 @@ export function renderGuidePage({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
   <title>Gemini 3个月会员代开图文教程 | ESMORANG AI</title>
   <meta name="description" content="Gemini Pro 3个月（sub3）会员代开前准备、关闭付款资料、获取 32 位 2FA 密钥或 8 位备用码以及常见报错排查指南。" />
   <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="${FAVICON_DATA_URI}" />
   <style>${SHARED_STYLES}</style>
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem("esmo_sub3_theme");
-        if (saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        if (localStorage.getItem("esmo_sub3_theme") === "dark") {
           document.documentElement.setAttribute("data-theme", "dark");
         }
       } catch (e) {}
@@ -38,7 +38,7 @@ export function renderGuidePage({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
     <div class="topbar-accent"></div>
     <div class="topbar-inner">
       <a class="brand" href="/">
-        <span class="brand-icon">${STAR_SVG}</span>
+        <span class="brand-icon">${BRAND_MARK_SVG}</span>
         <span class="brand-title">Gemini 3个月会员代开教程</span>
         <span class="brand-badge"><span class="brand-dot"></span>SUB3 使用说明</span>
       </a>
@@ -55,7 +55,7 @@ export function renderGuidePage({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
       <div class="card-bar"></div>
       <div class="guide-section">
         <span class="chip chip-indigo" style="margin-bottom:10px;">Gemini Pro 3个月（sub3）代开指南</span>
-        <h1 style="margin:0 0 8px;font-size:clamp(22px,3.2vw,30px);font-weight:900;letter-spacing:-0.02em;">4 步完成 Gemini Pro 3 个月激活</h1>
+        <h1 style="margin:0 0 8px;font-size:clamp(22px,3.2vw,30px);letter-spacing:-0.015em;">4 步完成 Gemini Pro 3 个月激活</h1>
         <p style="margin:0;font-size:14px;line-height:1.65;color:var(--text-secondary);">
           绝大多数失败都是第 1 步或第 2 步未设置好导致，请务必逐项确认完成后再提交。
         </p>
