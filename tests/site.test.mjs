@@ -1505,10 +1505,10 @@ test("知识宝库新增雪莲Pro教程：内容事实完整且列表、目录�
     "台湾 Hinet",
     "家庭宽带",
     "推荐理由之一",
-    "邀请链接注册页",
-    "登录后主页",
-    "充值时长选档位页",
-    "订阅页节点列表",
+    "/kb/assets/xuelian-pro/01-register.jpg",
+    "/kb/assets/xuelian-pro/02-home-recharge-entry.jpg",
+    "/kb/assets/xuelian-pro/03-recharge-tiers.jpg",
+    "/kb/assets/xuelian-pro/04-subscription-nodes.jpg",
     "日本 Pulse",
     "日本 Max",
     "日本 NRT",
@@ -1531,10 +1531,24 @@ test("知识宝库新增雪莲Pro教程：内容事实完整且列表、目录�
     assert.ok(md.includes(required), `02-xuelian-pro-guide.md 缺少关键事实: ${required}`);
     assert.ok(html.includes(required), `xuelian-pro-guide.html 缺少关键事实: ${required}`);
   }
-  for (const forbidden of ["重点推荐", "稳定性一般", "不稳定", "备选", "折合小时单价", "| 时长档位 |", "¥0.50", "¥0.30"]) {
-    assert.equal(md.includes(forbidden), false, `雪莲Pro教程不应出现已移除或过度夸赞/贬低内容: ${forbidden}`);
+  for (const forbidden of [
+    "重点推荐",
+    "稳定性一般",
+    "不稳定",
+    "备选",
+    "折合小时单价",
+    "| 时长档位 |",
+    "¥0.50",
+    "¥0.30",
+    "界面示意",
+    "实机截图待补充",
+    "screenshot_handoff",
+    "muse.ai",
+  ]) {
+    assert.equal(md.includes(forbidden), false, `雪莲Pro教程不应出现已移除或过度夸赞/贬低/临时内容: ${forbidden}`);
     assert.equal(html.includes(forbidden), false, `雪莲Pro教程页面不应出现: ${forbidden}`);
   }
+  assert.ok(html.includes('class="kb-zoomable" src="/kb/assets/xuelian-pro/01-register.jpg"'), "雪莲Pro教程截图应支持灯箱点击放大");
   assert.equal((html.match(/<table\b/g) || []).length, 1, "雪莲Pro教程应仅保留核心特性表格，不得保留每小时价格单价表");
   assert.ok(html.includes("核心特性"), "雪莲Pro教程必须保留核心特性表格");
   assert.equal(html.includes("<figcaption>"), false, "雪莲Pro教程不应生成多余小字图注");
