@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 470" width="1100" height="470" role="img" aria-label="其他高校抓包字段到 config.json 配置项映射示意图">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #161B22; }
+      .sub { font-size: 13px; fill: #55606E; }
+      .sec { font-size: 13px; font-weight: 700; fill: #1E4D8C; }
+      .sec-g { font-size: 13px; font-weight: 700; fill: #9A7230; }
+      .item { font-size: 12.5px; fill: #161B22; }
+      .muted { font-size: 11.5px; fill: #55606E; }
+      .code { font-size: 12px; fill: #E6EDF3; }
+      .key { font-size: 12px; fill: #79C0FF; }
+      .str { font-size: 12px; fill: #A5D6FF; }
+      .cmt { font-size: 11.5px; fill: #8B949E; }
+    </style>
+    <marker id="arr-map" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#1E4D8C"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1100" height="470" rx="14" fill="#F6F5F0"/>
+  <rect x="0.5" y="0.5" width="1099" height="469" rx="13.5" fill="none" stroke="#DEDCD3"/>
+
+  <text x="32" y="40" class="f title">适配其他学校：浏览器 F12 抓包字段 → config.json 键位映射</text>
+  <text x="32" y="62" class="f sub">标准 HTTP/HTTPS 表单提交型校园网，通常只需抓一次登录请求并改这 4 组配置</text>
+  <line x1="32" y1="78" x2="1068" y2="78" stroke="#DEDCD3" stroke-width="1"/>
+
+  <!-- LEFT: 4 Sources -->
+  <rect x="32" y="98" width="460" height="72" rx="10" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="48" y="121" class="f sec">① 网络基础信息（终端查看）</text>
+  <text x="48" y="141" class="f item">Wi-Fi 名称 + 物理网卡 DHCP DNS 服务器 IP</text>
+  <text x="48" y="159" class="mono muted">Mac: ipconfig getpacket en0  |  Win: ipconfig /all</text>
+
+  <rect x="32" y="182" width="460" height="72" rx="10" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="48" y="205" class="f sec">② 认证门户地址（F12 Network → Headers）</text>
+  <text x="48" y="225" class="f item">点击登录后找到 POST 请求的 Request URL</text>
+  <text x="48" y="243" class="mono muted">例：http://portal.your-uni.edu.cn/eportal/login</text>
+
+  <rect x="32" y="266" width="460" height="72" rx="10" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="48" y="289" class="f sec">③ 页面结构与表单（Elements / Source）</text>
+  <text x="48" y="309" class="f item">看有没有 frameset 套壳，以及隐藏字段名</text>
+  <text x="48" y="327" class="f muted">没有 frameset 或无动态隐藏 token 直接填 <tspan class="mono">""</tspan></text>
+
+  <rect x="32" y="350" width="460" height="86" rx="10" fill="#F7F1E3" stroke="#E5D5B0"/>
+  <text x="48" y="373" class="f sec-g">④ 提交字段名（F12 Network → Payload / Form Data）</text>
+  <text x="48" y="393" class="f item">对照查账号、密码参数名，以及运营商下拉框固定值</text>
+  <text x="48" y="411" class="mono muted">例：username / password / isp=@cmcc</text>
+  <text x="48" y="427" class="f muted">注意：账密本身永远不写进 config.json，只写字段名</text>
+
+  <!-- Mapping Arrows -->
+  <path d="M 492 134 L 552 146" stroke="#1E4D8C" stroke-width="1.8" fill="none" marker-end="url(#arr-map)"/>
+  <path d="M 492 218 L 552 214" stroke="#1E4D8C" stroke-width="1.8" fill="none" marker-end="url(#arr-map)"/>
+  <path d="M 492 302 L 552 292" stroke="#1E4D8C" stroke-width="1.8" fill="none" marker-end="url(#arr-map)"/>
+  <path d="M 492 390 L 552 372" stroke="#1E4D8C" stroke-width="1.8" fill="none" marker-end="url(#arr-map)"/>
+
+  <!-- RIGHT: Dark JSON Editor Card -->
+  <rect x="558" y="98" width="510" height="338" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="558" y="98" width="510" height="32" rx="11" fill="#21262D"/>
+  <rect x="558" y="118" width="510" height="12" fill="#21262D"/>
+  <circle cx="578" cy="114" r="5" fill="#FF5F56"/>
+  <circle cx="596" cy="114" r="5" fill="#FFBD2E"/>
+  <circle cx="614" cy="114" r="5" fill="#27C93F"/>
+  <text x="636" y="118" class="mono" font-size="12" fill="#C9D1D9">config.json（复制自 config.example.json）</text>
+
+  <g transform="translate(576,150)">
+    <text x="0" y="0" class="mono code">{</text>
+    <text x="16" y="20" class="mono key">"target_ssid"<tspan class="code">: </tspan><tspan class="str">"YOUR-CAMPUS-WIFI"</tspan><tspan class="code">,</tspan></text>
+    <text x="16" y="38" class="mono key">"campus_dns"<tspan class="code">: [</tspan><tspan class="str">"10.0.0.53"</tspan><tspan class="code">, </tspan><tspan class="str">"10.0.0.54"</tspan><tspan class="code">],</tspan></text>
+
+    <text x="16" y="64" class="mono key">"portal_host"<tspan class="code">: </tspan><tspan class="str">"portal.your-uni.edu.cn"</tspan><tspan class="code">,</tspan></text>
+    <text x="16" y="82" class="mono key">"portal_scheme"<tspan class="code">: </tspan><tspan class="str">"http"</tspan><tspan class="code">,</tspan></text>
+    <text x="16" y="100" class="mono key">"portal_auth_path"<tspan class="code">: </tspan><tspan class="str">"/eportal/login"</tspan><tspan class="code">,</tspan></text>
+    <text x="16" y="118" class="mono key">"portal_fallback_ip"<tspan class="code">: </tspan><tspan class="str">""</tspan><tspan class="code">,</tspan> <tspan class="cmt">// 可选</tspan></text>
+
+    <text x="16" y="144" class="mono key">"main_frame_name"<tspan class="code">: </tspan><tspan class="str">""</tspan><tspan class="code">,</tspan> <tspan class="cmt">// 无 frameset 留空</tspan></text>
+    <text x="16" y="162" class="mono key">"form_id"<tspan class="code">: </tspan><tspan class="str">""</tspan><tspan class="code">,</tspan> <tspan class="cmt">// 留空扫描整页 hidden</tspan></text>
+    <text x="16" y="180" class="mono key">"required_hidden_field"<tspan class="code">: </tspan><tspan class="str">""</tspan><tspan class="code">,</tspan></text>
+
+    <text x="16" y="206" class="mono key">"username_field"<tspan class="code">: </tspan><tspan class="str">"username"</tspan><tspan class="code">,</tspan></text>
+    <text x="16" y="224" class="mono key">"password_field"<tspan class="code">: </tspan><tspan class="str">"password"</tspan><tspan class="code">,</tspan></text>
+    <text x="16" y="242" class="mono key">"extra_form_fields"<tspan class="code">: { </tspan><tspan class="key">"isp"</tspan><tspan class="code">: </tspan><tspan class="str">"@cmcc"</tspan><tspan class="code"> }</tspan></text>
+    <text x="0" y="264" class="mono code">}</text>
+  </g>
+</svg>

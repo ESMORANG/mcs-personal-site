@@ -619,6 +619,7 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
     "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
     "site/kb/agent-hub-architecture.html",
+    "site/kb/campus-autologin.html",
     "site/profile/index.html",
     "site/shop/index.html",
     "site/404.html",
@@ -926,6 +927,7 @@ test("3D 贺卡性能与国内加载优化：舞台单卡懒加载、外置缓�
     "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
     "site/kb/agent-hub-architecture.html",
+    "site/kb/campus-autologin.html",
     "site/profile/index.html",
     "site/404.html",
     "kb-studio/build_kb.py",
@@ -1019,6 +1021,7 @@ test("全站文案精简回归：无内部实现细节、码失效规则或多�
     "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
     "site/kb/agent-hub-architecture.html",
+    "site/kb/campus-autologin.html",
     "site/404.html",
     "site/tree.html",
   ];
@@ -1107,6 +1110,7 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
     "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
     "site/kb/agent-hub-architecture.html",
+    "site/kb/campus-autologin.html",
     "site/workshop/index.html",
     "site/profile/index.html",
     "site/workshop/christmas-tree/index.html",
@@ -1522,6 +1526,7 @@ test("知识宝库已下架两篇代理/住宅IP教程：页面、源码、图�
     "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
     "site/kb/agent-hub-architecture.html",
+    "site/kb/campus-autologin.html",
     "site/sitemap.xml",
     "site/index.html",
   ]) {
@@ -2175,4 +2180,71 @@ test("3D 贺卡定制台 iPad 横/竖屏与 Safari iframe 防裁切布局回归"
       rendererJs.includes("visualViewport"),
     "greeting-card.js 应在窗口/方向/visualViewport 变化时重算画布尺寸并同步 DPR"
   );
+});
+
+test("知识宝库新增校园网自动重连开源教程：五张原绘 SVG、双机真实数据、移动端表格与脱敏边界完整", () => {
+  const md = readUtf8("kb-studio/posts/05-campus-autologin.md");
+  const html = readUtf8("site/kb/campus-autologin.html");
+  const kbIndex = readUtf8("site/kb/index.html");
+  const roadmapHtml = readUtf8("site/kb/welcome-and-roadmap.html");
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  const sitemap = readUtf8("site/sitemap.xml");
+
+  for (const required of [
+    "校园网自动重连",
+    "CMCC-JSLAN",
+    "wlan.jsyd139.com",
+    "Clash Verge Rev",
+    "https://github.com/ESMORANG/campus-autologin",
+    "paramStr",
+    "config.json",
+    "8 成功 / 2 失败",
+    "10 成功 / 0 失败",
+    "平均 4.6 秒",
+    "run-hidden.vbs",
+    "StandardOutPath",
+  ]) {
+    assert.ok(md.includes(required), `05-campus-autologin.md 缺少关键事实或入口: ${required}`);
+    assert.ok(html.includes(required), `campus-autologin.html 缺少关键事实或入口: ${required}`);
+  }
+
+  for (const imgRel of [
+    "/kb/assets/campus-autologin/01-dorm-pain-vs-autologin.svg",
+    "/kb/assets/campus-autologin/02-six-step-flow.svg",
+    "/kb/assets/campus-autologin/03-dual-platform-architecture.svg",
+    "/kb/assets/campus-autologin/04-config-adaptation-map.svg",
+    "/kb/assets/campus-autologin/05-real-run-stats-and-logs.svg",
+  ]) {
+    assert.ok(md.includes(imgRel), `05-campus-autologin.md 缺少配图引用: ${imgRel}`);
+    assert.ok(html.includes(`class="kb-zoomable" src="${imgRel}"`), `campus-autologin.html 应以灯箱图方式嵌入: ${imgRel}`);
+    const siteImg = path.join(ROOT, "site", imgRel.replace(/^\/+/, ""));
+    assert.ok(fs.existsSync(siteImg) && fs.statSync(siteImg).size > 2048, `站点配图不存在或异常偏小: ${imgRel}`);
+  }
+  assert.equal(html.includes("<figcaption>"), false, "校园网自动重连教程不应生成冗余小字图注");
+
+  const tables = html.match(/<table\b[\s\S]*?<\/table>/g) || [];
+  assert.equal(tables.length, 3, "校园网自动重连教程应包含 3 张移动端自适应卡片表格");
+
+  const mainHtml = (html.match(/<main[\s\S]*<\/main>/) || [html])[0];
+  for (const forbidden of [
+    "/Users/esmorang",
+    "C:\\Users\\28640",
+    "28640",
+    "100.100.211.245",
+    "My-Knowledge-Library",
+    "VOICE_STYLE",
+    "lieflat-less-ai-tone",
+    "丑话说在前头",
+  ]) {
+    assert.equal(md.includes(forbidden), false, `校园网自动重连源码不应包含敏感或禁止字段: ${forbidden}`);
+    assert.equal(mainHtml.includes(forbidden), false, `校园网自动重连正文不应包含敏感或禁止字段: ${forbidden}`);
+  }
+
+  const post = manifest.posts.find((p) => p.slug === "campus-autologin");
+  assert.ok(post, "kb/manifest.json 必须登记 campus-autologin");
+  assert.equal(post.title, "校园网自动重连");
+  assert.equal(post.url, "/kb/campus-autologin.html");
+  assert.ok(kbIndex.includes('href="/kb/campus-autologin.html"'), "知识宝库列表页必须展示校园网自动重连卡片");
+  assert.ok(roadmapHtml.includes('href="/kb/campus-autologin.html"'), "知识宝库目录页必须登记校园网自动重连教程");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/campus-autologin.html"), "sitemap.xml 必须收录校园网自动重连教程");
 });

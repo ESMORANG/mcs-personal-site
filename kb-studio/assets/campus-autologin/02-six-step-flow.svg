@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 540" width="1100" height="540" role="img" aria-label="校园网自动重连六步核心原理流程图">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #161B22; }
+      .sub { font-size: 13px; fill: #55606E; }
+      .step-n { font-size: 12px; font-weight: 700; fill: #FFFFFF; }
+      .box-t { font-size: 14.5px; font-weight: 700; fill: #161B22; }
+      .item { font-size: 12px; fill: #161B22; }
+      .muted { font-size: 11.5px; fill: #55606E; }
+      .branch { font-size: 11.5px; font-weight: 600; }
+    </style>
+    <marker id="arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#1E4D8C"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#9A7230"/>
+    </marker>
+    <marker id="arr-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#55606E"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1100" height="540" rx="14" fill="#F6F5F0"/>
+  <rect x="0.5" y="0.5" width="1099" height="539" rx="13.5" fill="none" stroke="#DEDCD3"/>
+
+  <!-- Header -->
+  <text x="32" y="40" class="f title">校园网静默重连 6 步核心状态机（每 30 秒巡检一轮）</text>
+  <text x="32" y="62" class="f sub">识别 → 探测 → 防钓鱼校验 → 动态表单解析 → 静默提交与复验 → 失败冷却防锁号</text>
+  <line x1="32" y1="78" x2="1068" y2="78" stroke="#DEDCD3" stroke-width="1"/>
+
+  <!-- ROW 1: Steps 1 -> 2 -> 3 -->
+  <!-- Step 1 -->
+  <rect x="32" y="102" width="312" height="148" rx="11" fill="#FFFFFF" stroke="#1E4D8C" stroke-width="1.4"/>
+  <rect x="46" y="114" width="54" height="22" rx="11" fill="#1E4D8C"/>
+  <text x="73" y="129" text-anchor="middle" class="f step-n">STEP 1</text>
+  <text x="110" y="130" class="f box-t">环境识别（是否校园网）</text>
+  <text x="46" y="156" class="f item">• Mac：查 <tspan class="mono">ipconfig getpacket en0</tspan></text>
+  <text x="56" y="174" class="f muted">匹配校园网 DHCP DNS 列表</text>
+  <text x="46" y="196" class="f item">• Win：核对 Wi-Fi SSID == 目标网</text>
+  <text x="56" y="214" class="f muted">有线网回退查物理网卡 IPv4 DNS</text>
+  <text x="46" y="238" class="f branch" fill="#55606E">非校园网 / 手机热点 → 直接静默退出</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <path d="M 344 176 L 388 176" stroke="#1E4D8C" stroke-width="2" fill="none" marker-end="url(#arr-c)"/>
+
+  <!-- Step 2 -->
+  <rect x="394" y="102" width="312" height="148" rx="11" fill="#FFFFFF" stroke="#1E4D8C" stroke-width="1.4"/>
+  <rect x="408" y="114" width="54" height="22" rx="11" fill="#1E4D8C"/>
+  <text x="435" y="129" text-anchor="middle" class="f step-n">STEP 2</text>
+  <text x="472" y="130" class="f box-t">联网探测（抓 302 跳转）</text>
+  <text x="408" y="156" class="f item">• 请求轻量 HTTP 探测地址：</text>
+  <text x="418" y="174" class="mono muted">msftconnecttest / captive.apple</text>
+  <text x="408" y="196" class="f item">• 强制 <tspan class="mono">--noproxy *</tspan> 不走代理</text>
+  <text x="408" y="216" class="f branch" fill="#1D6F42">返回预期正文 → 在线，清零失败计数</text>
+  <text x="408" y="236" class="f branch" fill="#1E4D8C">收到 3xx Location 或 HTML 劫持 → 掉线</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <path d="M 706 176 L 750 176" stroke="#1E4D8C" stroke-width="2" fill="none" marker-end="url(#arr-c)"/>
+
+  <!-- Step 3 -->
+  <rect x="756" y="102" width="312" height="148" rx="11" fill="#FFFFFF" stroke="#9A7230" stroke-width="1.6"/>
+  <rect x="770" y="114" width="54" height="22" rx="11" fill="#9A7230"/>
+  <text x="797" y="129" text-anchor="middle" class="f step-n">STEP 3</text>
+  <text x="834" y="130" class="f box-t">URL 清洗与防钓鱼校验</text>
+  <text x="770" y="156" class="f item">• 剥离网关尾部脏字符 <tspan class="mono">%0D / %0A / \r</tspan></text>
+  <text x="770" y="176" class="f item">• 校验协议为 <tspan class="mono">http</tspan> 或 <tspan class="mono">https</tspan></text>
+  <text x="770" y="196" class="f item">• 主机名必须<tspan font-weight="700">精确等于</tspan> <tspan class="mono">portal_host</tspan></text>
+  <text x="770" y="216" class="f muted">拒绝伪造子域与钓鱼中转页</text>
+  <text x="770" y="236" class="f branch" fill="#9A7230">域名不符 → 立即中止并弹安全警告</text>
+
+  <!-- Connector Row 1 Step 3 -> Row 2 Step 4 (snake path) -->
+  <path d="M 912 250 L 912 282 L 188 282 L 188 308" stroke="#1E4D8C" stroke-width="2" fill="none" marker-end="url(#arr-c)"/>
+  <text x="550" y="276" text-anchor="middle" class="f muted">校验通过，进入后台认证链路（先检查是否处于冷却暂停期）</text>
+
+  <!-- ROW 2: Steps 4 -> 5 -> 6 -->
+  <!-- Step 4 -->
+  <rect x="32" y="314" width="312" height="168" rx="11" fill="#FFFFFF" stroke="#1E4D8C" stroke-width="1.4"/>
+  <rect x="46" y="326" width="54" height="22" rx="11" fill="#1E4D8C"/>
+  <text x="73" y="341" text-anchor="middle" class="f step-n">STEP 4</text>
+  <text x="110" y="342" class="f box-t">动态拉取与表单解析</text>
+  <text x="46" y="368" class="f item">1. GET 跳转入口页，记录临时 Cookie</text>
+  <text x="46" y="390" class="f item">2. 提取 <tspan class="mono">mainFrame</tspan> 地址并二次校验域名</text>
+  <text x="46" y="412" class="f item">3. GET 表单页，解析 <tspan class="mono">&lt;input hidden&gt;</tspan></text>
+  <text x="56" y="430" class="f muted">自动提取每次变化的 <tspan class="mono">paramStr</tspan> 等参数</text>
+  <text x="46" y="454" class="f item">4. Mac 端 DNS 失败自动回退门户 IP</text>
+
+  <!-- Arrow 4 -> 5 -->
+  <path d="M 344 398 L 388 398" stroke="#1E4D8C" stroke-width="2" fill="none" marker-end="url(#arr-c)"/>
+
+  <!-- Step 5 -->
+  <rect x="394" y="314" width="312" height="168" rx="11" fill="#FFFFFF" stroke="#1E4D8C" stroke-width="1.4"/>
+  <rect x="408" y="326" width="54" height="22" rx="11" fill="#1E4D8C"/>
+  <text x="435" y="341" text-anchor="middle" class="f step-n">STEP 5</text>
+  <text x="472" y="342" class="f box-t">静默提交与二次复验</text>
+  <text x="408" y="368" class="f item">• 内存读取钥匙串 / DPAPI 加密账密</text>
+  <text x="408" y="390" class="f item">• 通过 <tspan class="mono">stdin</tspan> 管道 POST <tspan class="mono">/authServlet</tspan></text>
+  <text x="418" y="408" class="f muted">密码绝不进入命令行参数，发完立即清零</text>
+  <text x="408" y="430" class="f item">• 等待 1.5 秒，重跑 Step 2 复验联网</text>
+  <text x="408" y="454" class="f branch" fill="#1D6F42">复验在线 → 清零状态、写日志并弹通知</text>
+
+  <!-- Arrow 5 -> 6 (on failure) -->
+  <path d="M 706 398 L 750 398" stroke="#9A7230" stroke-width="2" stroke-dasharray="5 3" fill="none" marker-end="url(#arr-g)"/>
+  <text x="728" y="388" text-anchor="middle" class="f branch" fill="#9A7230">失败</text>
+
+  <!-- Step 6 -->
+  <rect x="756" y="314" width="312" height="168" rx="11" fill="#F7F1E3" stroke="#E5D5B0" stroke-width="1.5"/>
+  <rect x="770" y="326" width="54" height="22" rx="11" fill="#9A7230"/>
+  <text x="797" y="341" text-anchor="middle" class="f step-n">STEP 6</text>
+  <text x="834" y="342" class="f box-t">防锁号冷却与人工兜底</text>
+  <text x="770" y="368" class="f item">• 写入 <tspan class="mono">state.json</tspan> 记录失败时间</text>
+  <text x="770" y="390" class="f item">• 10 分钟窗内第 1 次失败：下轮重试</text>
+  <text x="770" y="412" class="f item">• 连续失败 ≥ 2 次：暂停自动提交</text>
+  <text x="770" y="434" class="f item">• 弹窗提醒并自动打开已校验门户页</text>
+  <text x="770" y="458" class="f muted">手动登录在线或执行 <tspan class="mono">--reset</tspan> 恢复</text>
+
+  <!-- Bottom note -->
+  <text x="32" y="514" class="f muted">注：全程临时 Cookie 文件保存在系统临时目录，每轮 finally 自动删除；Windows 端额外加命名 Mutex 防重复并发执行。</text>
+</svg>

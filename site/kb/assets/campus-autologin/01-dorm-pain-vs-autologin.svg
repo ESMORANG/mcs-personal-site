@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 460" width="1080" height="460" role="img" aria-label="宿舍校园网掉线手动重连痛点与自动静默重连对照图">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #161B22; }
+      .sub { font-size: 13px; fill: #55606E; }
+      .sec { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+      .card-t { font-size: 14.5px; font-weight: 700; fill: #161B22; }
+      .item { font-size: 12.5px; fill: #161B22; }
+      .muted { font-size: 11.8px; fill: #55606E; }
+      .num { font-size: 12px; font-weight: 700; fill: #FFFFFF; }
+    </style>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#B45309"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#1E4D8C"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1080" height="460" rx="14" fill="#F6F5F0"/>
+  <rect x="0.5" y="0.5" width="1079" height="459" rx="13.5" fill="none" stroke="#DEDCD3"/>
+
+  <!-- Header -->
+  <text x="32" y="40" class="f title">宿舍掉线现场：手动关代理重连 vs 自动静默重连</text>
+  <text x="32" y="62" class="f sub">痛点不只在掉线本身，更在开着 Clash Verge TUN 时认证页根本弹不出来</text>
+  <line x1="32" y1="78" x2="1048" y2="78" stroke="#DEDCD3" stroke-width="1"/>
+
+  <!-- LEFT PANEL: Manual Pain -->
+  <rect x="32" y="98" width="490" height="330" rx="12" fill="#FFFFFF" stroke="#E5D5B0" stroke-width="1.4"/>
+  <rect x="32" y="98" width="490" height="38" rx="11" fill="#F7F1E3"/>
+  <rect x="32" y="124" width="490" height="12" fill="#F7F1E3"/>
+  <text x="50" y="122" class="f sec" fill="#9A7230">改造前 · 手动重连的 5 步折腾</text>
+
+  <!-- 5 manual steps -->
+  <g transform="translate(50,152)">
+    <circle cx="12" cy="14" r="11" fill="#9A7230"/>
+    <text x="12" y="18" text-anchor="middle" class="f num">1</text>
+    <text x="34" y="13" class="f card-t">半夜踢下线 / 休眠唤醒后断网</text>
+    <text x="34" y="31" class="f muted">远程任务、下载或终端连接直接卡死，页面转圈报超时</text>
+  </g>
+  <g transform="translate(50,204)">
+    <circle cx="12" cy="14" r="11" fill="#9A7230"/>
+    <text x="12" y="18" text-anchor="middle" class="f num">2</text>
+    <text x="34" y="13" class="f card-t">被 TUN 接管流量，认证页打不开</text>
+    <text x="34" y="31" class="f muted">HTTP 探测请求被虚拟网卡拦截，系统弹不出校园网登录框</text>
+  </g>
+  <g transform="translate(50,256)">
+    <circle cx="12" cy="14" r="11" fill="#9A7230"/>
+    <text x="12" y="18" text-anchor="middle" class="f num">3</text>
+    <text x="34" y="13" class="f card-t">手动退出 / 关闭 Clash Verge TUN</text>
+    <text x="34" y="31" class="f muted">正在跑的代理连接全部断开，切来切去打断当前工作流</text>
+  </g>
+  <g transform="translate(50,308)">
+    <circle cx="12" cy="14" r="11" fill="#9A7230"/>
+    <text x="12" y="18" text-anchor="middle" class="f num">4</text>
+    <text x="34" y="13" class="f card-t">切回浏览器重新输账密认证</text>
+    <text x="34" y="31" class="f muted">输入门户地址或触发跳转，手动点登录等页面放行</text>
+  </g>
+  <g transform="translate(50,360)">
+    <circle cx="12" cy="14" r="11" fill="#9A7230"/>
+    <text x="12" y="18" text-anchor="middle" class="f num">5</text>
+    <text x="34" y="13" class="f card-t">再手动重新打开 TUN 并重连服务</text>
+    <text x="34" y="31" class="f muted">人不在电脑前（比如出门远程派活）就彻底失联</text>
+  </g>
+
+  <!-- Center Arrow -->
+  <path d="M 526 262 L 552 262" stroke="#1E4D8C" stroke-width="2.4" fill="none" marker-end="url(#arr-blue)"/>
+
+  <!-- RIGHT PANEL: Auto-login Solution -->
+  <rect x="558" y="98" width="490" height="330" rx="12" fill="#FFFFFF" stroke="#1E4D8C" stroke-width="1.5"/>
+  <rect x="558" y="98" width="490" height="38" rx="11" fill="#1E4D8C"/>
+  <rect x="558" y="124" width="490" height="12" fill="#1E4D8C"/>
+  <text x="576" y="122" class="f sec" fill="#FFFFFF">改造后 · 双平台 30 秒后台静默闭环</text>
+
+  <rect x="576" y="152" width="454" height="72" rx="9" fill="#EBF2FA" stroke="#C5D7EE"/>
+  <text x="592" y="176" class="f card-t" fill="#1E4D8C">全程不关 Clash Verge Rev TUN</text>
+  <text x="592" y="196" class="f item">macOS 用 <tspan class="mono">curl --interface en0</tspan> 直走物理网卡</text>
+  <text x="592" y="214" class="f item">Windows 靠 <tspan class="mono">DIRECT</tspan> 直连规则 + <tspan class="mono">--noproxy *</tspan> 穿透</text>
+
+  <rect x="576" y="236" width="454" height="72" rx="9" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="592" y="260" class="f card-t">掉线 30 秒内自动发现并静默认证</text>
+  <text x="592" y="280" class="f item">识别校园网 → 探测 302 → 域名校验 → 动态解析表单提交</text>
+  <text x="592" y="298" class="f muted">平均 2–5 秒完成复验放行，成功后发一条系统通知</text>
+
+  <rect x="576" y="320" width="454" height="90" rx="9" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="592" y="344" class="f card-t">零明文密码 + 防钓鱼 + 防锁号兜底</text>
+  <text x="592" y="364" class="f item">• macOS 钥匙串 / Windows DPAPI 原生加密存账密</text>
+  <text x="592" y="382" class="f item">• POST 凭据走 stdin 管道，不暴露在进程命令行里</text>
+  <text x="592" y="400" class="f item">• 10 分钟连败 2 次自动暂停并弹浏览器，防反复试错锁号</text>
+</svg>

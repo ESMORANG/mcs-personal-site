@@ -24,6 +24,7 @@ status: 已发布
 目前计划按实际使用频率分批整理上线：
 
 1. **AI 工作流与自动化工具**
+   - 校园网自动重连（[已上线：Mac/Win 双平台免关 Clash TUN、六步原理图与真实运行数据](/kb/campus-autologin.html)）
    - 多机AI调度中枢：我的Hub（[已上线：含全景架构图、真实用量数据与五个踩坑复盘](/kb/agent-hub-architecture.html)）
    - 课程报告降AIGC率：100%到2.0%（[已上线：含四轮实测记录与开源脚本](/kb/academic-report-deai-guide.html)）
    - 本地密钥防泄漏（Gitleaks + Git Hooks）与 CI 门禁配置

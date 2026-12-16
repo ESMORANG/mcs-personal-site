@@ -1,10 +1,29 @@
 {
-  "count": 3,
+  "count": 4,
   "categories": [
     "AI 工作流",
-    "实践索引"
+    "实践索引",
+    "开源工具"
   ],
   "posts": [
+    {
+      "slug": "campus-autologin",
+      "title": "校园网自动重连",
+      "category": "开源工具",
+      "tags": [
+        "校园网",
+        "自动重连",
+        "ClashVerge",
+        "macOS",
+        "Windows",
+        "开源工具"
+      ],
+      "date": "2026-12-16",
+      "updated": "2026-12-16",
+      "summary": "分享我自用并开源的 macOS 与 Windows 双平台校园网静默自动重连工具（默认预配江苏移动 CMCC-JSLAN）：掉线 30 秒内后台重连、全程不关 Clash Verge Rev TUN、系统加密存账密防钓鱼防锁号，附六步原理流程图、其他高校抓包改参指南与双机 20 次真实重连数据。",
+      "status": "已发布",
+      "url": "/kb/campus-autologin.html"
+    },
     {
       "slug": "agent-hub-architecture",
       "title": "多机AI调度中枢：我的Hub",

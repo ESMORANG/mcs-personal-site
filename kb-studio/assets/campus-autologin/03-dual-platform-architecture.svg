@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 500" width="1100" height="500" role="img" aria-label="macOS 与 Windows 双平台校园网自动重连实现与安装对照图">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #161B22; }
+      .sub { font-size: 13px; fill: #55606E; }
+      .sec { font-size: 14px; font-weight: 700; fill: #FFFFFF; }
+      .lbl { font-size: 12px; font-weight: 700; fill: #1E4D8C; }
+      .lbl-g { font-size: 12px; font-weight: 700; fill: #9A7230; }
+      .txt { font-size: 12.5px; fill: #161B22; }
+      .muted { font-size: 11.5px; fill: #55606E; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1100" height="500" rx="14" fill="#F6F5F0"/>
+  <rect x="0.5" y="0.5" width="1099" height="499" rx="13.5" fill="none" stroke="#DEDCD3"/>
+
+  <text x="32" y="40" class="f title">双平台实现对照：共享同一份 config.json，各自调用系统原生能力</text>
+  <text x="32" y="62" class="f sub">不装额外运行时，不依赖第三方包，均可在 Clash Verge Rev TUN 常驻状态下后台静默运行</text>
+  <line x1="32" y1="78" x2="1068" y2="78" stroke="#DEDCD3" stroke-width="1"/>
+
+  <!-- Shared Config Bar -->
+  <rect x="32" y="94" width="1036" height="44" rx="10" fill="#EBF2FA" stroke="#C5D7EE"/>
+  <text x="550" y="121" text-anchor="middle" class="f txt" font-weight="600" fill="#1E4D8C">
+    共享配置层 <tspan class="mono">config.json</tspan>：target_ssid · campus_dns · portal_host · portal_auth_path · 表单字段 · 冷却参数
+  </text>
+
+  <!-- LEFT: macOS -->
+  <rect x="32" y="154" width="504" height="316" rx="12" fill="#FFFFFF" stroke="#1E4D8C" stroke-width="1.4"/>
+  <rect x="32" y="154" width="504" height="38" rx="11" fill="#1E4D8C"/>
+  <rect x="32" y="180" width="504" height="12" fill="#1E4D8C"/>
+  <text x="50" y="178" class="f sec">macOS 版（macos/ · Python 3 原生脚本）</text>
+
+  <rect x="48" y="206" width="472" height="46" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="62" y="225" class="f lbl">绕过 TUN 方式</text>
+  <text x="166" y="225" class="mono txt">curl --interface en0 --noproxy *</text>
+  <text x="62" y="243" class="f muted">所有探测与认证请求强制绑定物理 Wi-Fi 网卡，直接穿透虚拟 TUN</text>
+
+  <rect x="48" y="260" width="472" height="46" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="62" y="279" class="f lbl">凭据存储与通知</text>
+  <text x="166" y="279" class="f txt">macOS 钥匙串（<tspan class="mono">/usr/bin/security</tspan>）+ osascript 通知</text>
+  <text x="62" y="297" class="f muted">零明文落盘，stdin 管道提交 POST，进程列表不可见密码</text>
+
+  <rect x="48" y="314" width="472" height="46" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="62" y="333" class="f lbl">后台定时与日志</text>
+  <text x="166" y="333" class="f txt">LaunchAgent（<tspan class="mono">StartInterval: 30</tspan>）+ <tspan class="mono">--quiet</tspan></text>
+  <text x="62" y="351" class="f muted">stdout 指向 /dev/null，彻底修复原版日志双写问题</text>
+
+  <rect x="48" y="370" width="472" height="84" rx="8" fill="#EBF2FA" stroke="#C5D7EE"/>
+  <text x="62" y="391" class="f lbl">一键安装与验证命令</text>
+  <text x="62" y="413" class="mono txt">./macos/cmcc-setup.command</text>
+  <text x="62" y="433" class="mono muted">python3 macos/cmcc-autologin.py --dry-run</text>
+  <text x="62" y="448" class="f muted">自动写钥匙串、生成当前用户 plist、启动守护并立即自检</text>
+
+  <!-- RIGHT: Windows -->
+  <rect x="564" y="154" width="504" height="316" rx="12" fill="#FFFFFF" stroke="#9A7230" stroke-width="1.4"/>
+  <rect x="564" y="154" width="504" height="38" rx="11" fill="#9A7230"/>
+  <rect x="564" y="180" width="504" height="12" fill="#9A7230"/>
+  <text x="582" y="178" class="f sec">Windows 版（windows/ · PowerShell 5.1 脚本）</text>
+
+  <rect x="580" y="206" width="472" height="46" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="594" y="225" class="f lbl-g">配合 TUN 方式</text>
+  <text x="698" y="225" class="f txt">Clash 规则加 <tspan class="mono">DIRECT</tspan> + <tspan class="mono">curl.exe -4 --noproxy *</tspan></text>
+  <text x="594" y="243" class="f muted">门户、探测域与校园 DNS 直连，同时附带一键手动开门户脚本</text>
+
+  <rect x="580" y="260" width="472" height="46" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="594" y="279" class="f lbl-g">凭据存储与通知</text>
+  <text x="698" y="279" class="f txt">Windows DPAPI（<tspan class="mono">credential.xml</tspan> + 独占 ACL）</text>
+  <text x="594" y="297" class="f muted">仅当前 Windows 用户可解密；WinRT Toast + 托盘气泡双兜底</text>
+
+  <rect x="580" y="314" width="472" height="46" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="594" y="333" class="f lbl-g">等效 30 秒巡检</text>
+  <text x="698" y="333" class="f txt">计划任务 1 分钟 + <tspan class="mono">run-hidden.vbs</tspan>（2 轮 × 30s）</text>
+  <text x="594" y="351" class="f muted">绕开任务计划 1 分钟下限且零黑框闪烁，命名 Mutex 防重入</text>
+
+  <rect x="580" y="370" width="472" height="84" rx="8" fill="#F7F1E3" stroke="#E5D5B0"/>
+  <text x="594" y="391" class="f lbl-g">一键安装与验证入口</text>
+  <text x="594" y="413" class="mono txt">双击 windows\setup-autologin.bat</text>
+  <text x="594" y="433" class="mono muted">powershell -File windows\campus-autologin.ps1 --dry-run</text>
+  <text x="594" y="448" class="f muted">无需管理员权限，自动加密凭据、建计划任务并执行自检</text>
+</svg>

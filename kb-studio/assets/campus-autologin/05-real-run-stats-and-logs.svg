@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 540" width="1100" height="540" role="img" aria-label="双平台真实运行统计与脱敏日志对照图">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #161B22; }
+      .sub { font-size: 13px; fill: #55606E; }
+      .kpi-lbl { font-size: 12px; font-weight: 600; fill: #55606E; }
+      .kpi-val { font-size: 26px; font-weight: 700; }
+      .kpi-note { font-size: 11.5px; fill: #55606E; }
+      .term-hdr { font-size: 12px; font-weight: 600; fill: #C9D1D9; }
+      .log-ts { font-size: 11px; fill: #8B949E; }
+      .log-ok { font-size: 11px; fill: #7EE787; }
+      .log-info { font-size: 11px; fill: #E6EDF3; }
+      .log-warn { font-size: 11px; fill: #F2CC60; }
+      .log-err { font-size: 11px; fill: #FF7B72; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1100" height="540" rx="14" fill="#F6F5F0"/>
+  <rect x="0.5" y="0.5" width="1099" height="539" rx="13.5" fill="none" stroke="#DEDCD3"/>
+
+  <text x="32" y="40" class="f title">宿舍双机真实运行记录（2026-12-03 至 2026-12-16）</text>
+  <text x="32" y="62" class="f sub">均在 CMCC-JSLAN + Clash Verge Rev TUN 常驻环境下实测，日志已核查零账号/密码/学号信息</text>
+  <line x1="32" y1="78" x2="1068" y2="78" stroke="#DEDCD3" stroke-width="1"/>
+
+  <!-- Top KPI Cards (4 cards) -->
+  <!-- KPI 1: Mac -->
+  <rect x="32" y="96" width="248" height="104" rx="11" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="48" y="120" class="f kpi-lbl">macOS 实测成功率（12-03 ~ 12-07）</text>
+  <text x="48" y="156" class="f kpi-val" fill="#1E4D8C">8 / 10<tspan font-size="14" font-weight="600" fill="#55606E">（80%）</tspan></text>
+  <text x="48" y="182" class="f kpi-note">2 次单次复验未在线，未触发连败锁号</text>
+
+  <!-- KPI 2: Mac Latency -->
+  <rect x="294" y="96" width="248" height="104" rx="11" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="310" y="120" class="f kpi-lbl">macOS 成功耗时与日志修复</text>
+  <text x="310" y="156" class="f kpi-val" fill="#1E4D8C">2–3 秒<tspan font-size="14" font-weight="600" fill="#55606E">（最长 7s）</tspan></text>
+  <text x="310" y="182" class="f kpi-note">已修复原版 stdout + 文件日志双写</text>
+
+  <!-- KPI 3: Win -->
+  <rect x="556" y="96" width="248" height="104" rx="11" fill="#FFFFFF" stroke="#C5D7EE"/>
+  <text x="572" y="120" class="f kpi-lbl">Windows 实测成功率（12-07 ~ 12-16）</text>
+  <text x="572" y="156" class="f kpi-val" fill="#1D6F42">10 / 10<tspan font-size="14" font-weight="600" fill="#55606E">（100%）</tspan></text>
+  <text x="572" y="182" class="f kpi-note">跨越 9 天 11 小时，零失败、零黑框</text>
+
+  <!-- KPI 4: Win Latency -->
+  <rect x="818" y="96" width="250" height="104" rx="11" fill="#FFFFFF" stroke="#C5D7EE"/>
+  <text x="834" y="120" class="f kpi-lbl">Windows 单次认证耗时（含 1.5s 复验）</text>
+  <text x="834" y="156" class="f kpi-val" fill="#1D6F42">4.6 秒<tspan font-size="14" font-weight="600" fill="#55606E">（2–9s）</tspan></text>
+  <text x="834" y="182" class="f kpi-note">明细：4 / 2 / 4 / 3 / 9 / 3 / 2 / 9 / 7 / 3s</text>
+
+  <!-- Bottom Left: Mac Log Terminal -->
+  <rect x="32" y="218" width="510" height="292" rx="12" fill="#161B22" stroke="#30363D"/>
+  <rect x="32" y="218" width="510" height="30" rx="11" fill="#21262D"/>
+  <rect x="32" y="236" width="510" height="12" fill="#21262D"/>
+  <circle cx="50" cy="233" r="4.5" fill="#FF5F56"/>
+  <circle cx="66" cy="233" r="4.5" fill="#FFBD2E"/>
+  <circle cx="82" cy="233" r="4.5" fill="#27C93F"/>
+  <text x="102" y="237" class="mono term-hdr">macOS · cmcc-autologin.log（真实脱敏节选）</text>
+
+  <g transform="translate(46,270)">
+    <text x="0" y="0" class="mono log-ts">[2026-12-03 04:46:21] <tspan class="log-info">检测到校园网掉线，开始静默重连 (en0)...</tspan></text>
+    <text x="0" y="20" class="mono log-ts">[2026-12-03 04:46:24] <tspan class="log-ok">✅ 校园网静默重连成功 (Clash TUN 未中断)</tspan></text>
+    <text x="0" y="44" class="mono log-ts">[2026-12-04 01:17:52] <tspan class="log-info">检测到校园网掉线，开始静默重连 (en0)...</tspan></text>
+    <text x="0" y="64" class="mono log-ts">[2026-12-04 01:18:06] <tspan class="log-err">❌ 静默重连失败（第 1 次）：复验仍未在线</tspan></text>
+    <text x="0" y="88" class="mono log-ts">[2026-12-04 03:23:53] <tspan class="log-info">检测到校园网掉线，开始静默重连 (en0)...</tspan></text>
+    <text x="0" y="108" class="mono log-ts">[2026-12-04 03:24:00] <tspan class="log-ok">✅ 校园网静默重连成功 (Clash TUN 未中断)</tspan></text>
+    <text x="0" y="132" class="mono log-ts">[2026-12-07 21:15:49] <tspan class="log-info">检测到校园网掉线，开始静默重连 (en0)...</tspan></text>
+    <text x="0" y="152" class="mono log-ts">[2026-12-07 21:15:52] <tspan class="log-ok">✅ 校园网静默重连成功 (Clash TUN 未中断)</tspan></text>
+  </g>
+  <!-- Double-write fix badge inside Mac terminal -->
+  <rect x="46" y="440" width="482" height="54" rx="8" fill="#1F2937" stroke="#374151"/>
+  <text x="58" y="460" class="f log-warn" font-weight="600">原版小瑕疵与修复：原日志每行重复出现 2 次</text>
+  <text x="58" y="479" class="f log-ts">原因：脚本既 print 又写文件，plist 又把 stdout 重定向到同一文件。开源版已改 --quiet + /dev/null。</text>
+
+  <!-- Bottom Right: Win Log Terminal -->
+  <rect x="558" y="218" width="510" height="292" rx="12" fill="#161B22" stroke="#30363D"/>
+  <rect x="558" y="218" width="510" height="30" rx="11" fill="#21262D"/>
+  <rect x="558" y="236" width="510" height="12" fill="#21262D"/>
+  <circle cx="576" cy="233" r="4.5" fill="#FF5F56"/>
+  <circle cx="592" cy="233" r="4.5" fill="#FFBD2E"/>
+  <circle cx="608" cy="233" r="4.5" fill="#27C93F"/>
+  <text x="628" y="237" class="mono term-hdr">Windows · campus-autologin.log（真实脱敏节选）</text>
+
+  <g transform="translate(572,270)">
+    <text x="0" y="0" class="mono log-ts">[2026-12-07 07:41:08] <tspan class="log-info">[INFO] HTTP 302 via msftconnecttest...</tspan></text>
+    <text x="0" y="20" class="mono log-ts">[2026-12-07 07:41:12] <tspan class="log-ok">[INFO] Auto-login succeeded (4s)</tspan></text>
+    <text x="0" y="44" class="mono log-ts">[2026-12-10 10:44:38] <tspan class="log-info">[INFO] HTTP 302 via captive-apple...</tspan></text>
+    <text x="0" y="64" class="mono log-ts">[2026-12-10 10:44:47] <tspan class="log-ok">[INFO] Auto-login succeeded (9s)</tspan></text>
+    <text x="0" y="88" class="mono log-ts">[2026-12-13 17:41:38] <tspan class="log-info">[INFO] HTTP 302 via msftconnecttest...</tspan></text>
+    <text x="0" y="108" class="mono log-ts">[2026-12-13 17:41:40] <tspan class="log-ok">[INFO] Auto-login succeeded (2s)</tspan></text>
+    <text x="0" y="132" class="mono log-ts">[2026-12-16 18:51:17] <tspan class="log-info">[INFO] HTTP 302 via msftconnecttest...</tspan></text>
+    <text x="0" y="152" class="mono log-ts">[2026-12-16 18:51:20] <tspan class="log-ok">[INFO] Auto-login succeeded (3s)</tspan></text>
+  </g>
+  <!-- Win stats badge -->
+  <rect x="572" y="440" width="482" height="54" rx="8" fill="#132A1E" stroke="#238636"/>
+  <text x="584" y="460" class="f log-ok" font-weight="600">双探测点互为兜底：msftconnecttest（7 次）+ captive-apple（3 次）</text>
+  <text x="584" y="479" class="f log-ts">微软探测点偶发超时时自动切苹果探测点，10 次触发全部一次性认证并复验通过。</text>
+</svg>
