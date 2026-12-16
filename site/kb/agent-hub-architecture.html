@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self';" />
+  <title>多机AI调度中枢：我的Hub · 知识宝库 · ESMORANG</title>
+  <meta name="description" content="分享我自己折腾的多机多 Agent 调度中枢 hub.esmorang.dev：用 Cloudflare Workers 串起 Mac 和 Windows 双机与三账号共享池，解决单机额度撞墙、合盖任务中断和守着点批准三个痛点，附全景架构图、真实用量数据、五个踩坑复盘与最小复刻路径。" />
+  <link rel="canonical" href="https://esmorang.dev/kb/agent-hub-architecture.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://esmorang.dev/kb/agent-hub-architecture.html" />
+  <meta property="og:title" content="多机AI调度中枢：我的Hub · 知识宝库 · ESMORANG" />
+  <meta property="og:description" content="分享我自己折腾的多机多 Agent 调度中枢 hub.esmorang.dev：用 Cloudflare Workers 串起 Mac 和 Windows 双机与三账号共享池，解决单机额度撞墙、合盖任务中断和守着点批准三个痛点，附全景架构图、真实用量数据、五个踩坑复盘与最小复刻路径。" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css?v=20261216a" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="ESMORANG 首页">
+        <img class="brand-logo" src="/assets/logo.svg" alt="" width="32" height="32" />
+        <span class="brand-mark">ESMORANG</span>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/kb/" class="is-current" aria-current="page">知识宝库</a>
+        <a href="/workshop/">个人工坊</a>
+        <a href="/profile/">个人资料</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-intro">
+      <div class="container">
+        <p class="kb-breadcrumb"><a href="/kb/">← 返回知识宝库</a> / <span>AI 工作流</span></p>
+        <h1>多机AI调度中枢：我的Hub</h1>
+        <p class="page-lead">分享我自己折腾的多机多 Agent 调度中枢 hub.esmorang.dev：用 Cloudflare Workers 串起 Mac 和 Windows 双机与三账号共享池，解决单机额度撞墙、合盖任务中断和守着点批准三个痛点，附全景架构图、真实用量数据、五个踩坑复盘与最小复刻路径。</p>
+        <div class="kb-meta-bar">
+          <span>发布：2026-12-16</span>
+          <span>更新：2026-12-16</span>
+          <span>状态：已发布</span>
+          <div class="kb-tag-list"><span class="kb-tag">#Agent调度</span><span class="kb-tag">#多机协作</span><span class="kb-tag">#CloudflareWorkers</span><span class="kb-tag">#自动切号</span><span class="kb-tag">#工程复盘</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section kb-article-section">
+      <div class="container kb-article-layout">
+        <article class="kb-prose">
+          <h2 id="一-为什么要折腾这套中枢">一、为什么要折腾这套中枢</h2>
+<p>我花了一周多时间，给自己搭了一套私有多机多 Agent 调度中枢，挂在 <code>hub.esmorang.dev</code> 上。用大白话说，它干的事就一件：让我在手机上丢一句话，云端中枢自动把活派给手头的 MacBook 或 Windows 台式机上的本地 Agent（平时主力跑 Google Antigravity CLI，应急切 OpenAI Codex CLI），双机各开 2 个并发槽一起干，额度快见底自动切号，极高危命令暂停等我在手机上拍板，跑完了实时告诉我。</p>
+<p>先把丑话说在前头，这套系统的代码目前不开源，文章里不放仓库链接也不提供下载包。里面嵌了不少我自己顺手的本机脚本和私有工作流配置，硬剥出来开源维护成本太高。这篇内容只把真实跑通的架构图、设计取舍和真实使用数据摊开讲清楚，顺带复盘我踩过的五个大坑。如果你也有两台电脑想串起来用 AI 干活，顺着后面的最小复刻路径自己拼一套其实很快。</p>
+<p>最初动念头做这个，纯粹是被日常用 AI 写代码的三个麻烦逼出来的：</p>
+<ul><li><strong>单机单账号额度总在关键时候撞墙</strong>：写个稍微大一点的改动，一个账号 5 小时窗口很快掉底，手动切号又容易把本地配置和正在跑的会话弄乱，切完还得重新喂一遍上下文。</li><li><strong>笔记本一合盖就全停</strong>：出门或者离开书桌，想趁这段时间让电脑把重构、跑测试或者长脚本跑完，结果没地方远程发任务，笔记本合盖睡着了也没法先把活排好等它醒来接着干。</li><li><strong>人得一直守在屏幕前点批准</strong>：很多本地 Agent 工具默认把安全确认设得很碎，改个文件或者跑个测试都要弹确认框，人一离开就卡在半路。反过来要是彻底关掉确认，又怕模型哪天抽风把仓库强推覆盖或者删错主目录。</li></ul>
+<p>为了把这三件事一次理顺，我干脆把手机入口、云端状态机和本地两台机器接成了一张网。</p>
+<hr />
+<h2 id="二-整体架构长什么样">二、整体架构长什么样</h2>
+<p>整套架构刻意做得非常轻，没有买云服务器，也没有上复杂的消息队列中间件。云端直接用 Cloudflare Workers 加 SQLite Durable Objects 扛状态机和网页看板，本地 Mac 和 Windows 各跑一个零第三方依赖的 Node 24 常驻守护进程，通过 WebSocket 主动往云端连。电脑藏在内网或校园网后面也无所谓，不需要公网 IP 和内网穿透。</p>
+<figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/agent-hub/01-hub-architecture.svg" alt="ESMORANG Agent Hub 多机多 Agent 调度中枢全景架构图" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：ESMORANG Agent Hub 多机多 Agent 调度中枢全景架构图" /></figure>
+<p>整条链路拆开看只有四层：</p>
+<ol><li><strong>手机与远程入口</strong>：平时最常用的是浏览器打开 <code>hub.esmorang.dev</code> 看实时日志流、任务进度和三账号额度；出门不方便切网页时，也可以在常用聊天窗口里走 Remote MCP（备用 OpenAPI REST）直接用自然语言发单、追问或点批准。</li><li><strong>云端轻中枢</strong>：节点在线状态、任务队列和审批挂起，连同模型白名单校验与 Token 用量汇总，全都收口在 Durable Object 自带的 SQLite 里。单点强一致带来的好处很实在，多台电脑和手机同时读写状态时，不容易出现你以为在跑、其实已经取消的脑裂问题。</li><li><strong>双机本地执行节点</strong>：MacBook 用 <code>launchd</code> 开机常驻，平时扛网页改动、浏览器渲染验收和常规项目开发。Windows 台式机配了 RTX 5060，用系统任务计划常驻，负责重型编译和本地显卡相关任务，顺便和 Mac 互做独立代码审查。</li><li><strong>本地三账号隔离池与安全门</strong>：三个 Google AI Pro 账号（A、B、C）的凭据只存在各自电脑本地的受限加密库里，绝不传明文上云，云端只收到打码后的邮箱提示（比如 <code>a***@gmail.com</code>）和剩余百分比。每个账号有独立的隔离 <code>HOME</code> 目录，切号时互不踩脚。</li></ol>
+<hr />
+<h2 id="三-关键设计-每一块为什么这么定">三、关键设计：每一块为什么这么定</h2>
+<p>这套 Hub 改到现在已经迭代了几十个版本，里面很多看着有点较真的规则，其实都是被实际使用逼出来的。下面挑八个最核心的设计，逐个说清楚当时为什么这么定。</p>
+<h3 id="1-任务派发-排队与离线等待">1. 任务派发、排队与离线等待</h3>
+<p>我最怕远程派单遇到电脑没开机就直接报错失败，还得记着回家再发一遍。所以 Hub 的任务队列直接落在 Durable Object 的 SQLite 里。目标机器在线时，云端通过现成的 WebSocket 长连接在 1 秒内把任务推下去拉起执行。目标机器合盖或者关机时，任务照常入队持久化保存，状态显示排队等待，等电脑下次开机连上网，守护进程重连后 1 秒内就会自己认领补跑。派单时如果没指定具体哪台机，中枢会按双机当前的额度健康分自动挑更充裕的那台。</p>
+<h3 id="2-双机并行-每节点并发锁在-2">2. 双机并行，每节点并发锁在 2</h3>
+<p>单机只开 1 个槽太慢，经常一个小查询被前面的长重构堵住。可要是放开到四五个并发，本地构建、依赖安装和测试进程同时抢 CPU 和内存，机器反而卡死，同一仓库还容易互相踩改动。最后我把每台机器的并发上限稳在了 2，两台电脑加起来就是 4 路并行。</p>
+<p>工作区策略也走了折中路线：默认直接在目标项目原目录里干活，这样可以直接复用现成的依赖和本地环境，改完立刻落地。只有同一个仓库同时进了第二个并发任务，或者我发单时主动勾了隔离模式，守护进程才会自动拉一个 <code>.agent-worktrees/&lt;task_id&gt;</code> 独立分支工作树，并把大型依赖目录通过软链共享过去，跑完提示合并清理，避免两边同时改文件打架。</p>
+<h3 id="3-三账号共享池与双窗额度门槛自动切号">3. 三账号共享池与双窗额度门槛自动切号</h3>
+<p>一开始我试过让 Mac 绑账号 A、Windows 绑账号 B，很快发现特别亏：经常 Mac 忙得把账号 A 烧干了，Windows 那边闲着，账号 B 满格额度干放着浪费。后来我彻底取消了设备绑账号，改成双机共享三个账号的池子，并加上跨机软避让（云端下发另一台机器当前正在用的账号，尽量错开，减少两边同时打满同一个号）。</p>
+<p>真正麻烦的是什么时候切号。如果剩 30% 就切，三个号来回跳，刚暖好的上下文缓存全断了。如果真等到报错才切，重活跑到一半撞 429 更难受。最后我定了一套 5 小时窗口和周窗口同时检查、取更严一边的分级门槛，配合下面的状态图看最直观。</p>
+<figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/agent-hub/02-quota-tier-and-switching.svg" alt="双窗额度门槛、模型分档与自动切号决策图" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：双窗额度门槛、模型分档与自动切号决策图" /></figure>
+<p>具体门槛写死在双端共用的策略模块里：</p>
+<div class="kb-table-wrap"><table data-cols="4"><thead><tr><th>额度窗口</th><th>禁止接重活</th><th>只放行轻任务</th><th>全停并切号</th></tr></thead><tbody><tr><td data-label="额度窗口">5 小时滑动窗口</td><td data-label="禁止接重活">剩余 <code>&lt; 12%</code></td><td data-label="只放行轻任务">剩余 <code>&lt; 6%</code></td><td data-label="全停并切号">剩余 <code>&lt; 3%</code></td></tr><tr><td data-label="额度窗口">周总配额窗口</td><td data-label="禁止接重活">剩余 <code>&lt; 3%</code></td><td data-label="只放行轻任务">剩余 <code>&lt; 1.5%</code></td><td data-label="全停并切号">剩余 <code>&lt; 0.8%</code></td></tr></tbody></table></div>
+<p>平时会一直把当前账号用到触及全停线，或者执行中途撞到 429 限流，才触发自动切号。切号过程加了三层保险：原号先进入 10 分钟退避冷却防反复横跳。切之前备份当前状态，切完立刻实测新号健康度，切坏了自动回滚。如果是任务跑一半撞 429 切号，守护进程会把当前的 <code>git status</code> 和近期步骤打包成接力快照塞给新号原地重试，尽量不让前面白干。</p>
+<h3 id="4-模型分档写死在服务端-管住手也省额度">4. 模型分档写死在服务端，管住手也省额度</h3>
+<p>最早放开随便选模型时，经常顺手拿最贵的重型档去查日志或改两行文案，几轮下来半天额度就没了。反过来用最低档干工程活，改一遍错两处，返工烧得更多。所以我直接在云端中枢把 Hub 派单的模型白名单焊死了（只管远程派单，不管本机手动用客户端），违规请求直接返回 <code>400</code>：</p>
+<ul><li><strong>日常与常规小改动</strong>：统一用 <code>gemini-4-hydrogen</code>，只开放 <code>medium</code>（对应轻任务权重，适合只读统计或简单文案）和 <code>high</code>（默认主力档，扛常规开发和文档修改），<strong>禁用 <code>low</code></strong>。</li><li><strong>复杂架构与疑难修复</strong>：切到 <code>gemini-4-neon</code>，只开放 <code>high</code> 和 <code>xhigh</code>（最重活权重，5h 低于 12% 就拦住不接），<strong>禁用 <code>low</code> 和 <code>medium</code></strong>。看板提交完 Neon 任务后还会默认自动回弹回 Hydrogen High，防止下一次忘记切回来误烧额度。</li><li><strong>明确禁用的模型与兜底方案</strong>：Carbon、Orchestrator 和 Claude 全部在远程派单里禁掉。OpenAI Codex（走本机默认 Luna）只留在三账号池全停应急或者我手动点名时兜底。</li></ul>
+<h3 id="5-极简安全门-日常全放行-只拦极高危">5. 极简安全门：日常全放行，只拦极高危</h3>
+<p>为了治住老得守着屏幕点批准的毛病，我把权限思路反过来做。日常写代码、装依赖、跑测试甚至正常 <code>git push</code> 全部静默放行，不打断 Agent 节奏。只在 CLI 执行命令前的 <code>PreToolUse</code> 钩子里挂一个极简护栏，专门盯死三类真正不可逆的毁灭操作：</p>
+<ol><li>破坏仓库历史的 Git 命令，比如 <code>git push --force</code> / <code>-f</code>、<code>git reset --hard</code>、<code>git clean -f</code>（连 <code>git -C</code> 带全局参数的写法也会拆开检查）。</li><li>删除根目录、系统目录和用户主目录，以及 <code>Documents</code>、<code>.ssh</code> 和 <code>.gemini</code> 这类一级敏感子目录，包含套在 <code>bash -c</code>、<code>powershell -Command</code>、<code>$(...)</code> 子 Shell 里的嵌套写法。</li><li>格式化磁盘、擦除分区，或者整机关机重启。</li></ol>
+<p>一旦命中，本地钩子立刻把进程挂起，连带触发原因、完整待执行命令和当前 <code>git diff --stat</code> 推给云端中枢，任务转成等待审批状态。手机上扫一眼确认没问题点批准，或者直接拒绝让它换安全方案继续干。</p>
+<h3 id="6-完成实时汇报-闲着零消耗">6. 完成实时汇报，闲着零消耗</h3>
+<p>远程派完任务总不能自己每隔两分钟刷一次网页，但如果在云端聊天窗口里一直循环轮询查状态，闲着的时候也在白白消耗调用次数。我的做法是在云端提供一个带自增游标的事件接口 <code>/api/events?since=&lt;cursor&gt;</code>。只要云端还挂着排队、运行中或者待审批的任务，后台就拉起一个纯 Python 写的轻量监听脚本 <code>watch_active.py</code>。它每 4 秒看一次增量事件，平时完全不经过大模型，一收到任务结束、待审批或者切号事件就立刻吐出来汇报并退出。所有活跃任务归零时脚本自动退场，闲置时零轮询、零 Token 消耗。</p>
+<h3 id="7-continue_task-续接复用原上下文">7. <code>continue_task</code> 续接复用原上下文</h3>
+<p>写代码很少一轮就完全到位，改完经常要补一句“把手机端宽度再调窄一点”或者“顺手补个回归测试”。如果每次追问都新开一条任务，Agent 得重新扫仓库、重新读文件，慢不说还多烧一堆输入 Token。</p>
+<p>Hub 在每个任务结束时会把原生会话编号 <code>conversation_id</code> 和它当时跑的账号隔离目录记下来。后续调用 <code>continue_task</code> 续接时，守护进程直接把请求路由回原来的隔离账号和原会话（Antigravity 走 <code>--conversation</code>，Codex 走 <code>exec resume</code>），上下文无缝接着聊。要是第一轮用 Neon 啃完最难的部分，第二轮收尾还可以直接覆写参数切成 Hydrogen High，既保上下文又省额度。</p>
+<h3 id="8-给-agy-cli-自动补齐浏览器工具">8. 给 <code>agy</code> CLI 自动补齐浏览器工具</h3>
+<p>平时做网站改版，最烦命令行里的 Agent 盲改 CSS。代码看着没语法错，真打开页面却发现按钮换行或者图片撑破屏幕。命令行跑的 <code>agy</code> CLI 默认不带桌面端那套内置浏览器控制，所以我给守护进程加了一段自动配置逻辑：每次启动或同步隔离 HOME 时，自动把一份指向稳定目录的 <code>chrome-devtools</code> MCP 启动器写进对应账号的 <code>mcp_config.json</code>。这样不管切到三个账号里的哪一个，命令行里的 Agent 都能直接起无头浏览器打开本地或线上页面，查控制台报错、测手机视口并截屏核对排版，真正能把前端验收跑完。</p>
+<hr />
+<h2 id="四-真实使用数据与看板现状">四、真实使用数据与看板现状</h2>
+<p>为了弄清楚这套系统到底烧了多少额度、远程派单有没有比本机直连更费 Token，我顺手给它加了一套<strong>零额度精确统计</strong>：守护进程直接用 Node 24 内置的 <code>node:sqlite</code> 只读解析本地 CLI 留下的会话元数据表和日志增量，统计过程本身不发任何一次大模型请求，零额外消耗，汇总完同步到云端看板。</p>
+<p>下面这张图左边是 2026-12-13 双机首次全量零额度同步的真实实测数据，右边是脱敏后的三账号池看板卡片结构（数值还原了 2026-12-10 一次真实的线上周额度切号现场，所有邮箱均匿名打码）。</p>
+<figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/agent-hub/03-real-usage-and-pool-overview.svg" alt="ESMORANG Agent Hub 真实用量统计与三账号脱敏看板视图" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：ESMORANG Agent Hub 真实用量统计与三账号脱敏看板视图" /></figure>
+<p>把那次双端全量同步的真实口径拉成一张明细表，方便看清各个入口的实际占比：</p>
+<div class="kb-table-wrap"><table data-cols="4"><thead><tr><th>运行来源</th><th>累计 Tokens</th><th>会话 / 任务数</th><th>备注与实测观察</th></tr></thead><tbody><tr><td data-label="运行来源">Codex 客户端</td><td data-label="累计 Tokens"><code>1.03B</code></td><td data-label="会话 / 任务数"><code>295</code> 会话</td><td data-label="备注与实测观察">早期主力与大量独立只读代码审查累计</td></tr><tr><td data-label="运行来源">Antigravity 客户端</td><td data-label="累计 Tokens"><code>538.6M</code></td><td data-label="会话 / 任务数"><code>102</code> 会话</td><td data-label="备注与实测观察">本机直连开发，实测缓存命中率 <code>93.7%</code></td></tr><tr><td data-label="运行来源">Hub 远程工作台任务</td><td data-label="累计 Tokens"><code>265.9M</code></td><td data-label="会话 / 任务数"><code>118</code> 任务</td><td data-label="备注与实测观察">远程多机派单，缓存命中率 <code>89.2%</code></td></tr><tr><td data-label="运行来源">AGY CLI 独立会话</td><td data-label="累计 Tokens"><code>989.5k</code></td><td data-label="会话 / 任务数"><code>46</code> 会话</td><td data-label="备注与实测观察">轻量单次命令行任务</td></tr><tr><td data-label="运行来源"><strong>双端合并总计</strong></td><td data-label="累计 Tokens"><strong><code>1.84B</code>（18.36 亿）</strong></td><td data-label="会话 / 任务数"><strong><code>561</code> 会话 / <code>5,569</code> 次推理</strong></td><td data-label="备注与实测观察"><strong>100% 本地 SQLite 精确采集，统计额外消耗 <code>0</code> Token</strong></td></tr></tbody></table></div>
+<p>这组数据帮我打消了一个很大的顾虑：早期我担心通过远程中枢派单，缓存命中率会掉得很惨、白白多烧几倍额度。把续聊绑定原隔离账号和死循环软熔断做好以后，Hub 工作台的缓存命中率拉到了 <strong>89.2%</strong>，和本机直接用客户端的 <strong>93.7%</strong> 差距很小。</p>
+<p>2026-12-10 的线上切号日志里还有一条很实在的记录：当时账号 A 的 5 小时窗口其实还剩 <strong>83.1%</strong>，表面看非常充裕，但它的周总配额已经掉到了 <strong>1.1%</strong>，踩进了周窗口小于 1.5% 的仅轻任务区。双窗取严规则生效后，Mac 和 Windows 双节点自动通过备用号恢复探测切到了满额健康的账号 B，后续派下去的重任务两边都一次跑过，没有把账号 A 的周配额一口气榨穿。</p>
+<hr />
+<h2 id="五-五个最痛的踩坑复盘">五、五个最痛的踩坑复盘</h2>
+<p>架构图画起来看着都很规整，真正花时间的是上线之后陆陆续续冒出来的怪毛病。下面这五个坑都是真正在日常跑任务时撞上的，每个都折腾了不少功夫。</p>
+<h3 id="坑-1-假完成与僵尸槽位">坑 1：假完成与僵尸槽位</h3>
+<p>有一阵子老遇到一种怪现象：日志里明明已经打出完整的最终回复，可任务状态死活卡在运行中，占着一个并发槽不放。还有一次续聊刚起新一轮，上一轮延迟到达的完成回包把新这一轮的并发槽给提前释放了，导致节点以为自己闲着，又塞进来一个任务把机器压爆。</p>
+<p>排查后发现是两层问题叠在了一起。底层原因是有些 CLI 子进程在吐完结果事件后，因为后台 MCP 子进程或者 stdio 句柄没关干净，主进程一直挂着不退出。上层原因是云端中枢释放活跃槽位时没有校验执行轮次编号。最后的修法是双管齐下：驱动层收到明确的结果事件后挂一个短收敛定时器，超时不退就强制清理进程树并正常结算（同时保证手动取消的优先级高于自动结算）。中枢侧给每次执行绑定递增的 <code>run_id</code>，过期回包一律丢弃，再配合心跳上报的活跃任务列表做槽位对账，才把假完成和僵尸槽位彻底按死。</p>
+<h3 id="坑-2-完成监听漏报">坑 2：完成监听漏报</h3>
+<p>刚跑通前两天，我经常派完一个十几分钟的活就切去干别的，结果半小时后自己点开看板一看，任务早跑完了，聊天窗口却一声没吭。</p>
+<p>根因其实很朴素：一开始图省事，让对话侧自己间歇查任务状态，拉长间隔怕等太久，缩短间隔又怕一直空转烧额。稍微跑久一点触发工具超时，或者查完一次忘了推进游标，后面的终态事件就彻底漏掉了。后面我把逻辑改死了：云端事件表统一用单调递增的整数游标，专门写一个不碰大模型的纯 Python 脚本 <code>watch_active.py</code> 盯着 <code>/api/events?since=&lt;cursor&gt;</code>，把当前游标落盘记录。只要有活跃任务就轻量跟着，收到终态或审批立刻退出并推消息，漏报和闲置空转两个毛病一起治好了。</p>
+<h3 id="坑-3-休眠假在线">坑 3：休眠假在线</h3>
+<p>笔记本合盖休眠是个人电脑调度最绕不开的坑。MacBook 一合盖，操作系统直接冻住进程，连个正常的 TCP FIN 挥手包都来不及发。Cloudflare Durable Object 这边看到的 WebSocket 还是打开状态，看板上亮着绿灯显示在线，我手机上派个急活下去，云端顺着这条半开僵尸连接往里发，结果石沉大海。更讨厌的是，等电脑开盖重连上来，旧连接慢半拍超时关闭时又补发一条 <code>NODE_OFFLINE</code>，看板上节点状态来回闪。</p>
+<p>最后的解法是在 Durable Object 里加上定时心跳巡检。超过心跳超时阈值没收到回应的 Worker 连接，不管 Socket 表面开没开，一律主动清剿并标离线。同时在新连接顶替旧连接时，给旧连接打上 <code>replaced</code> 标记，超时清剿打上 <code>timedOut</code> 标记，关闭回调里据此去重，不再误报掉线事件。</p>
+<h3 id="坑-4-隔离-home-把安全门干失效了">坑 4：隔离 HOME 把安全门干失效了</h3>
+<p>这是整个项目里最惊险的一个 P0 级漏洞，还是让 Windows 节点对 Mac 写的代码做独立安全审计时揪出来的。</p>
+<p>为了给三个账号做登录态隔离，我在启动 <code>agy</code> 子进程前，把它的环境变量 <code>HOME</code> 和 <code>USERPROFILE</code> 改指向了账号专属的隔离目录。结果忽略了一个连锁反应：<code>PreToolUse</code> 安全门脚本是作为 <code>agy</code> 的子进程拉起来的，它天然继承了被改写后的 <code>HOME</code>。而安全门计算受保护路径时靠的就是 <code>os.homedir()</code>，于是它认认真真护住了隔离目录，反而把宿主机真实的 <code>Documents</code>、<code>.ssh</code> 和 <code>.gemini</code> 当成了普通外部路径。实测把 <code>rm -rf</code> 指向真实主目录的子文件夹，安全门居然直接放行了。</p>
+<p>发现之后立刻打了补丁：启动器在改写 <code>HOME</code> 之前，把宿主机的真实主目录通过 <code>AGENT_HUB_REAL_HOME</code> 显式透传给安全门，护栏启动时把真实主目录和隔离目录同时加入保护集合，再补齐 macOS 和 Windows 跨平台的一级敏感目录正则，并把这组绕过用例写进了自动化回归测试。</p>
+<h3 id="坑-5-额度数据过期不切号">坑 5：额度数据过期不切号</h3>
+<p>自动切号刚上线时，我也被缓存坑得不轻，而且一坑就是两种反向症状。</p>
+<p>一种是反复震荡：账号 A 原先缓存显示 15%，实际跑到一半撞 429 切去账号 B。等账号 B 也耗尽后，过了 10 分钟，账号 A 的 429 退避刚好到期，但离备用号 30 分钟探测间隔还差得远。切号逻辑一看缓存没超 30 分钟，直接拿 429 之前存的 15% 当真，跳过实测探测就切了回去，切完一验证实际只剩 1%，下一秒再次撞墙，来回横跳。</p>
+<p>另一种刚好相反，是该切不切：备用号躺着没动，它的缓存其实已经过时或者早就跨过 5 小时重置点回满血了，系统却一直守着旧快照认为它还是空的，眼睁睁看着当前号卡在低额区不切。</p>
+<p>修完之后立了三条铁律：撞 429 进入退避时立即标 <code>stale</code> 并清空不可信旧值，退避到期必须实测探测不能信缓存。超过 30 分钟没刷新或者已经跨过重置时刻的备用号自动触发 <code>standby_recovered</code> 恢复探测。看板的账号池卡片上直接把 <code>stale</code>、<code>offline</code> 徽标和周重置倒计时亮出来，一眼就能看出哪张卡片的数据已经过时。</p>
+<hr />
+<h2 id="六-最小复刻路径-怎么从零拼一套能用的">六、最小复刻路径：怎么从零拼一套能用的</h2>
+<p>虽然我这套自用代码没开源，但把花哨的边角功能剥掉，真正撑起体验的核心骨架其实很小。如果你手头有两台电脑、懂一点 Node.js 和 Cloudflare Workers，顺着下面这个最小路径，一个周末就能跑出能用的初版。</p>
+<h3 id="1-先备齐这四样东西">1. 先备齐这四样东西</h3>
+<ul><li><strong>一个 Cloudflare 免费账号和自定义域名</strong>：Workers Free 计划加 Durable Objects 足够个人调度用，几乎零成本。</li><li><strong>一到两台常开或常联的电脑</strong>：装好 Node 24（自带原生 <code>fetch</code>、<code>WebSocket</code> 和 <code>node:sqlite</code>，守护进程可以零第三方依赖）以及你平时用的命令行 Agent 工具。</li><li><strong>鉴权随机长 Token</strong>：云端环境变量存一份，本地守护进程和手机浏览器各存一份，全接口统一走 Bearer 校验，千万别裸奔公网。</li><li><strong>开机自启守护方式</strong>：macOS 用 <code>launchd</code> 的 plist，Windows 用任务计划程序，保证重启机器后守护进程自己拉起来。</li></ul>
+<h3 id="2-哪些通用设计可以直接照思路抄-哪些是我自己的私货">2. 哪些通用设计可以直接照思路抄，哪些是我自己的私货</h3>
+<p>为了避免你一上来就把系统写得太重，我把模块拆成两栏：左边是值得第一周就做出来的通用底座，右边是我结合自己习惯叠出来的私货，完全可以等跑顺了再决定要不要加。</p>
+<div class="kb-table-wrap"><table data-cols="3"><thead><tr><th>分类</th><th>模块清单</th><th>为什么这样分</th></tr></thead><tbody><tr><td data-label="分类"><strong>建议直接照思路复刻（核心底座）</strong></td><td data-label="模块清单">1. Durable Object 单例 SQLite 队列 + WebSocket 长连&lt;br&gt;2. 心跳超时清理半开僵尸连接（治休眠假在线）&lt;br&gt;3. 最小网页看板（发单、看实时流、一键取消）&lt;br&gt;4. 极简 <code>PreToolUse</code> 安全门（只拦强推/删根目录/关机，记得传真实 <code>HOME</code>）&lt;br&gt;5. <code>continue_task</code> 持久化 <code>conversation_id</code> 续聊</td><td data-label="为什么这样分">这五块做完，就已经解决了离线排队、不守着点批准、续聊不丢上下文和合盖不假在线这 80% 的麻烦，代码量可控、出问题好查。</td></tr><tr><td data-label="分类"><strong>按需参考的个人私货（别急着照搬）</strong></td><td data-label="模块清单">1. 三账号本地加密库 + 隔离 HOME 自动切号&lt;br&gt;2. 双窗分级门槛与跨机账号软避让&lt;br&gt;3. <code>Hydrogen</code> / <code>Neon</code> 模型强白名单&lt;br&gt;4. 本地 SQLite 解析零额度 Token 统计看板&lt;br&gt;5. 自动热同步桌面规则与 <code>chrome-devtools</code> 浏览器 MCP</td><td data-label="为什么这样分">这些高度绑定我自己的多账号池、模型偏好和双机分工。如果你目前只有单账号，强上隔离 HOME 和双窗切号反而徒增复杂度。</td></tr></tbody></table></div>
+<h3 id="3-落地顺序建议">3. 落地顺序建议</h3>
+<p>不要第一天就同时写切号、并发和统计。按我踩过坑后的经验，拆成三步最稳：第一步先跑通单机单槽的网页发单、WebSocket 推送执行和实时流回显，顺手把心跳断线检测做好。第二步加上 <code>PreToolUse</code> 高危审批和 <code>conversation_id</code> 续聊，这时候平时就已经能离桌用起来了。第三步如果真的开始频繁撞额度，再慢慢补多账号隔离、双机并发 2 和自动切号，每加一块都顺手补自动化测试，不然状态机很容易越改越乱。</p>
+<hr />
+<h2 id="七-这套东西的适用边界">七、这套东西的适用边界</h2>
+<p>折腾完这一大圈，回头看它也不是什么万金油。下面几种情况，我觉得值回票价：</p>
+<ul><li>你平时同时用两台以上电脑（比如便携笔记本加家里性能更好的台式机），经常需要离桌派活或者让两边并行跑不同任务。</li><li>你已经习惯在命令行里让 Agent 自主改代码、跑测试和验收，只是被额度上限、合盖中断和频繁弹窗卡住了节奏。</li><li>你愿意自己维护一套轻量基础设施，并且能接受定期修一修 CLI 升级带来的小兼容问题。</li></ul>
+<p>反过来，如果只是偶尔写个小脚本、单台电脑每天单账号额度根本用不完，或者大部分交互本来就离不开桌面 IDE 里的实时选区和补全，那完全没必要折腾这么一套中枢。直接用官方客户端省心得多，省下来的时间拿去做真正的项目更划算。</p>
+<p>目前 <code>hub.esmorang.dev</code> 这套系统还在持续小修小补，比如最近刚把账号池卡片的周重置倒计时和过期徽标补上。它远谈不上什么完美平台，对我来说最大的实际变化，就是现在想改个页面或者跑个长任务，不用再非得坐回书桌前守着屏幕，掏出手机丢给中枢，回头直接看验证结果就行。</p>
+          <nav class="kb-pager" aria-label="文章翻页">
+            <a class="btn btn-secondary btn-sm" href="/kb/academic-report-deai-guide.html">← 上一篇：课程报告降AIGC率：100%到2.0%</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+            
+          </nav>
+        </article>
+        <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#一-为什么要折腾这套中枢">一、为什么要折腾这套中枢</a></li><li class="toc-l2"><a href="#二-整体架构长什么样">二、整体架构长什么样</a></li><li class="toc-l2"><a href="#三-关键设计-每一块为什么这么定">三、关键设计：每一块为什么这么定</a></li><li class="toc-l3"><a href="#1-任务派发-排队与离线等待">1. 任务派发、排队与离线等待</a></li><li class="toc-l3"><a href="#2-双机并行-每节点并发锁在-2">2. 双机并行，每节点并发锁在 2</a></li><li class="toc-l3"><a href="#3-三账号共享池与双窗额度门槛自动切号">3. 三账号共享池与双窗额度门槛自动切号</a></li><li class="toc-l3"><a href="#4-模型分档写死在服务端-管住手也省额度">4. 模型分档写死在服务端，管住手也省额度</a></li><li class="toc-l3"><a href="#5-极简安全门-日常全放行-只拦极高危">5. 极简安全门：日常全放行，只拦极高危</a></li><li class="toc-l3"><a href="#6-完成实时汇报-闲着零消耗">6. 完成实时汇报，闲着零消耗</a></li><li class="toc-l3"><a href="#7-continue_task-续接复用原上下文">7. `continue_task` 续接复用原上下文</a></li><li class="toc-l3"><a href="#8-给-agy-cli-自动补齐浏览器工具">8. 给 `agy` CLI 自动补齐浏览器工具</a></li><li class="toc-l2"><a href="#四-真实使用数据与看板现状">四、真实使用数据与看板现状</a></li><li class="toc-l2"><a href="#五-五个最痛的踩坑复盘">五、五个最痛的踩坑复盘</a></li><li class="toc-l3"><a href="#坑-1-假完成与僵尸槽位">坑 1：假完成与僵尸槽位</a></li><li class="toc-l3"><a href="#坑-2-完成监听漏报">坑 2：完成监听漏报</a></li><li class="toc-l3"><a href="#坑-3-休眠假在线">坑 3：休眠假在线</a></li><li class="toc-l3"><a href="#坑-4-隔离-home-把安全门干失效了">坑 4：隔离 HOME 把安全门干失效了</a></li><li class="toc-l3"><a href="#坑-5-额度数据过期不切号">坑 5：额度数据过期不切号</a></li><li class="toc-l2"><a href="#六-最小复刻路径-怎么从零拼一套能用的">六、最小复刻路径：怎么从零拼一套能用的</a></li><li class="toc-l3"><a href="#1-先备齐这四样东西">1. 先备齐这四样东西</a></li><li class="toc-l3"><a href="#2-哪些通用设计可以直接照思路抄-哪些是我自己的私货">2. 哪些通用设计可以直接照思路抄，哪些是我自己的私货</a></li><li class="toc-l3"><a href="#3-落地顺序建议">3. 落地顺序建议</a></li><li class="toc-l2"><a href="#七-这套东西的适用边界">七、这套东西的适用边界</a></li></ul></aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>ESMORANG · 机器人工程、AI 工作流与个人工坊</p>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+  <script src="/kb/kb.js"></script>
+</body>
+</html>

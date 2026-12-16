@@ -1,10 +1,27 @@
 {
-  "count": 2,
+  "count": 3,
   "categories": [
     "AI 工作流",
     "实践索引"
   ],
   "posts": [
+    {
+      "slug": "agent-hub-architecture",
+      "title": "多机AI调度中枢：我的Hub",
+      "category": "AI 工作流",
+      "tags": [
+        "Agent调度",
+        "多机协作",
+        "CloudflareWorkers",
+        "自动切号",
+        "工程复盘"
+      ],
+      "date": "2026-12-16",
+      "updated": "2026-12-16",
+      "summary": "分享我自己折腾的多机多 Agent 调度中枢 hub.esmorang.dev：用 Cloudflare Workers 串起 Mac 和 Windows 双机与三账号共享池，解决单机额度撞墙、合盖任务中断和守着点批准三个痛点，附全景架构图、真实用量数据、五个踩坑复盘与最小复刻路径。",
+      "status": "已发布",
+      "url": "/kb/agent-hub-architecture.html"
+    },
     {
       "slug": "academic-report-deai-guide",
       "title": "课程报告降AIGC率：100%到2.0%",

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 540" width="1120" height="540" role="img" aria-label="ESMORANG Agent Hub 真实用量统计与三账号脱敏看板视图">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 19px; font-weight: 700; fill: #161B22; }
+      .sub { font-size: 13px; fill: #55606E; }
+      .sec { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; fill: #1E4D8C; }
+      .sec-gilt { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; fill: #9A7230; }
+      .kpi-v { font-size: 23px; font-weight: 700; fill: #161B22; }
+      .kpi-l { font-size: 11.5px; fill: #55606E; }
+      .label { font-size: 13px; font-weight: 600; fill: #161B22; }
+      .val { font-size: 12.5px; font-weight: 700; fill: #1E4D8C; }
+      .muted { font-size: 11.5px; fill: #55606E; }
+      .badge { font-size: 11px; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="540" rx="14" fill="#F6F5F0"/>
+  <rect x="0.5" y="0.5" width="1119" height="539" rx="13.5" fill="none" stroke="#DEDCD3"/>
+
+  <!-- Header -->
+  <text x="32" y="38" class="f title">真实使用数据与看板结构（零额度本地同步实测）</text>
+  <text x="32" y="60" class="f sub">左：2026-12-13 双端全量零额度同步真实口径（561 会话） · 右：脱敏后的三账号池看板卡片结构</text>
+  <line x1="32" y1="76" x2="1088" y2="76" stroke="#DEDCD3" stroke-width="1"/>
+
+  <!-- LEFT PANEL: Real Usage Breakdown -->
+  <rect x="32" y="96" width="560" height="414" rx="12" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="50" y="122" class="f sec">01 / 双端真实用量统计（100% 本地 SQLite 精确采集）</text>
+
+  <!-- 3 KPI Cards -->
+  <rect x="50" y="136" width="168" height="72" rx="9" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="64" y="168" class="mono kpi-v" fill="#1E4D8C">1.84B</text>
+  <text x="64" y="191" class="f kpi-l">累计 Tokens（18.36 亿）</text>
+
+  <rect x="228" y="136" width="168" height="72" rx="9" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="242" y="168" class="mono kpi-v">561</text>
+  <text x="242" y="191" class="f kpi-l">任务会话 / 5,569 次推理</text>
+
+  <rect x="406" y="136" width="168" height="72" rx="9" fill="#E3F2EC" stroke="#BCE0D1"/>
+  <text x="420" y="168" class="mono kpi-v" fill="#1F6E58">0 tok</text>
+  <text x="420" y="191" class="f kpi-l">统计自身额外模型消耗</text>
+
+  <!-- Horizontal Bar Chart -->
+  <text x="50" y="238" class="f label">按运行来源拆解（单位：Tokens）</text>
+
+  <!-- Bar 1: Codex Desktop/CLI 1.03B (56.1%) -->
+  <text x="50" y="266" class="f label">Codex 客户端</text>
+  <text x="574" y="266" text-anchor="end" class="mono val">1.03B · 295 会话</text>
+  <rect x="50" y="274" width="524" height="18" rx="5" fill="#ECEAE2"/>
+  <rect x="50" y="274" width="294" height="18" rx="5" fill="#1E4D8C"/>
+
+  <!-- Bar 2: Antigravity Client 538.6M (29.3%) -->
+  <text x="50" y="318" class="f label">Antigravity 客户端</text>
+  <text x="574" y="318" text-anchor="end" class="mono val" fill="#1F6E58">538.6M · 102 会话（缓存命中 93.7%）</text>
+  <rect x="50" y="326" width="524" height="18" rx="5" fill="#ECEAE2"/>
+  <rect x="50" y="326" width="154" height="18" rx="5" fill="#1F6E58"/>
+
+  <!-- Bar 3: Hub Workbench 265.9M (14.5%) -->
+  <text x="50" y="370" class="f label">Hub 远程工作台任务</text>
+  <text x="574" y="370" text-anchor="end" class="mono val" fill="#9A7230">265.9M · 118 任务（缓存命中 89.2%）</text>
+  <rect x="50" y="378" width="524" height="18" rx="5" fill="#ECEAE2"/>
+  <rect x="50" y="378" width="76" height="18" rx="5" fill="#9A7230"/>
+
+  <!-- Bar 4: AGY CLI 989.5k (~0.1%) -->
+  <text x="50" y="422" class="f label">AGY CLI 独立会话</text>
+  <text x="574" y="422" text-anchor="end" class="mono muted">989.5k · 46 会话</text>
+  <rect x="50" y="430" width="524" height="18" rx="5" fill="#ECEAE2"/>
+  <rect x="50" y="430" width="8" height="18" rx="4" fill="#55606E"/>
+
+  <rect x="50" y="460" width="524" height="36" rx="7" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="64" y="482" class="f muted">数据来源：2026-12-13 双端零额度全量同步实测记录（Mac + Win 合并汇总，100% exact）</text>
+
+  <!-- RIGHT PANEL: Sanitized Pool Dashboard Card Mock -->
+  <rect x="612" y="96" width="476" height="414" rx="12" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="630" y="122" class="f sec-gilt">02 / 看板三账号共享池视图（真实切换场景脱敏）</text>
+
+  <!-- Account A (real 2026-12-10 event: 5h 83.1%, week 1.1% -> triggered standby_recovered) -->
+  <rect x="630" y="138" width="440" height="96" rx="9" fill="#F6F5F0" stroke="#E5C185"/>
+  <text x="646" y="160" class="f label">账号 A</text>
+  <text x="702" y="160" class="mono muted">a***@gmail.com</text>
+  <rect x="920" y="146" width="136" height="20" rx="10" fill="#FDF3E1"/>
+  <text x="988" y="160" text-anchor="middle" class="f badge" fill="#9A5B0A">周额触线 · 仅轻</text>
+
+  <text x="646" y="185" class="mono muted">5h 窗口 83.1%</text>
+  <rect x="756" y="175" width="214" height="10" rx="5" fill="#E4E1D8"/>
+  <rect x="756" y="175" width="178" height="10" rx="5" fill="#1F6E58"/>
+  <text x="1056" y="185" text-anchor="end" class="mono muted">正常</text>
+
+  <text x="646" y="210" class="mono muted">周窗口  1.1%</text>
+  <rect x="756" y="200" width="214" height="10" rx="5" fill="#E4E1D8"/>
+  <rect x="756" y="200" width="8" height="10" rx="4" fill="#B4690E"/>
+  <text x="1056" y="210" text-anchor="end" class="mono" font-size="11" fill="#9A5B0A">触发切号</text>
+
+  <!-- Account B (switched target, healthy full) -->
+  <rect x="630" y="246" width="440" height="96" rx="9" fill="#EBF2FA" stroke="#1E4D8C" stroke-width="1.3"/>
+  <text x="646" y="268" class="f label">账号 B</text>
+  <text x="702" y="268" class="mono muted">b***@gmail.com</text>
+  <rect x="896" y="254" width="160" height="20" rx="10" fill="#1E4D8C"/>
+  <text x="976" y="268" text-anchor="middle" class="f badge" fill="#FFFFFF">Mac + Win 当前接管</text>
+
+  <text x="646" y="293" class="mono muted">5h 窗口 100%</text>
+  <rect x="756" y="283" width="214" height="10" rx="5" fill="#D5E3F4"/>
+  <rect x="756" y="283" width="214" height="10" rx="5" fill="#1F6E58"/>
+  <text x="1056" y="293" text-anchor="end" class="mono" font-size="11" fill="#1F6E58">满额</text>
+
+  <text x="646" y="318" class="mono muted">周窗口  健康</text>
+  <rect x="756" y="308" width="214" height="10" rx="5" fill="#D5E3F4"/>
+  <rect x="756" y="308" width="188" height="10" rx="5" fill="#1E4D8C"/>
+  <text x="1056" y="318" text-anchor="end" class="mono" font-size="11" fill="#1E4D8C">全放行</text>
+
+  <!-- Account C (standby with reset countdown & stale indicator) -->
+  <rect x="630" y="354" width="440" height="86" rx="9" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="646" y="376" class="f label">账号 C</text>
+  <text x="702" y="376" class="mono muted">c***@gmail.com</text>
+  <rect x="936" y="362" width="120" height="20" rx="10" fill="#ECEAE2"/>
+  <text x="996" y="376" text-anchor="middle" class="f badge" fill="#55606E">备用池待命</text>
+
+  <text x="646" y="402" class="f muted">• 卡片直接显示 5h 与周重置倒计时，避免盲猜恢复时间</text>
+  <text x="646" y="422" class="f muted">• 超过 30 分钟未刷新或节点离线时亮起 <tspan font-weight="700" fill="#9A5B0A">stale / offline</tspan> 徽标</text>
+
+  <!-- Bottom note -->
+  <rect x="630" y="454" width="440" height="42" rx="7" fill="#F7F1E3" stroke="#E5D5B0"/>
+  <text x="644" y="472" class="f muted">右图数值还原 2026-12-10 线上真实切号事件（账号 A 周额 1.1% 自动切账号 B），</text>
+  <text x="644" y="488" class="f muted">邮箱已全部匿名打码，不展示任何真实账号前缀或凭据。</text>
+</svg>

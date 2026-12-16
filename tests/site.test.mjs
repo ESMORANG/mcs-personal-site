@@ -618,6 +618,7 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
+    "site/kb/agent-hub-architecture.html",
     "site/profile/index.html",
     "site/shop/index.html",
     "site/404.html",
@@ -924,6 +925,7 @@ test("3D 贺卡性能与国内加载优化：舞台单卡懒加载、外置缓�
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
+    "site/kb/agent-hub-architecture.html",
     "site/profile/index.html",
     "site/404.html",
     "kb-studio/build_kb.py",
@@ -1016,6 +1018,7 @@ test("全站文案精简回归：无内部实现细节、码失效规则或多�
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
+    "site/kb/agent-hub-architecture.html",
     "site/404.html",
     "site/tree.html",
   ];
@@ -1103,6 +1106,7 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
+    "site/kb/agent-hub-architecture.html",
     "site/workshop/index.html",
     "site/profile/index.html",
     "site/workshop/christmas-tree/index.html",
@@ -1508,13 +1512,16 @@ test("知识宝库已下架两篇代理/住宅IP教程：页面、源码、图�
 
   const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
   const slugs = manifest.posts.map((p) => p.slug);
-  assert.deepEqual(slugs.sort(), ["academic-report-deai-guide", "welcome-and-roadmap"], "知识宝库清单应仅保留降AIGC教程与目录");
-  assert.equal(manifest.count, 2);
+  assert.equal(slugs.includes("static-residential-ip-guide"), false, "知识宝库清单不应再包含 static-residential-ip-guide");
+  assert.equal(slugs.includes("xuelian-pro-guide"), false, "知识宝库清单不应再包含 xuelian-pro-guide");
+  assert.ok(slugs.includes("academic-report-deai-guide") && slugs.includes("welcome-and-roadmap"), "知识宝库清单应保留降AIGC教程与目录");
+  assert.equal(manifest.count, slugs.length);
 
   for (const rel of [
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
     "site/kb/academic-report-deai-guide.html",
+    "site/kb/agent-hub-architecture.html",
     "site/sitemap.xml",
     "site/index.html",
   ]) {
@@ -1700,6 +1707,7 @@ test("知识宝库全部文章标题精简且与列表卡片、文章页和 mani
   const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
   const kbIndex = readUtf8("site/kb/index.html");
   const expectedTitles = {
+    "agent-hub-architecture": "多机AI调度中枢：我的Hub",
     "academic-report-deai-guide": "课程报告降AIGC率：100%到2.0%",
     "welcome-and-roadmap": "知识宝库目录",
   };
@@ -1713,4 +1721,121 @@ test("知识宝库全部文章标题精简且与列表卡片、文章页和 mani
     assert.ok(pageHtml.includes(`<h1>${title}</h1>`), `${slug}.html H1 应同步精简标题`);
     assert.ok(pageHtml.includes(`<title>${title} · 知识宝库 · ESMORANG</title>`), `${slug}.html <title> 应同步精简标题`);
   }
+});
+
+test("知识宝库新增多机调度中枢教程：事实基线完整、架构与数据图 SVG 合法、严格脱敏且不开源，列表目录与站点地图同步", () => {
+  const mdRel = "kb-studio/posts/04-agent-hub-architecture.md";
+  const htmlRel = "site/kb/agent-hub-architecture.html";
+  assert.ok(fs.existsSync(path.join(ROOT, mdRel)), `缺少源码文件: ${mdRel}`);
+  assert.ok(fs.existsSync(path.join(ROOT, htmlRel)), `缺少构建产物: ${htmlRel}`);
+
+  const md = readUtf8(mdRel);
+  const html = readUtf8(htmlRel);
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  const kbIndex = readUtf8("site/kb/index.html");
+  const roadmapHtml = readUtf8("site/kb/welcome-and-roadmap.html");
+  const sitemap = readUtf8("site/sitemap.xml");
+
+  for (const required of [
+    "hub.esmorang.dev",
+    "Cloudflare Workers",
+    "Durable Objects",
+    "MacBook",
+    "Windows",
+    "并发上限稳在了 2",
+    "12%",
+    "6%",
+    "3%",
+    "0.8%",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+    "PreToolUse",
+    "watch_active.py",
+    "continue_task",
+    "chrome-devtools",
+    "1.84B",
+    "561",
+    "89.2%",
+    "93.7%",
+    "假完成",
+    "完成监听漏报",
+    "休眠假在线",
+    "隔离 HOME",
+    "额度数据过期不切号",
+    "代码目前不开源",
+  ]) {
+    assert.ok(md.includes(required), `${mdRel} 缺少核心事实: ${required}`);
+    assert.ok(html.includes(required), `${htmlRel} 缺少核心事实: ${required}`);
+  }
+
+  const svgs = [
+    "/kb/assets/agent-hub/01-hub-architecture.svg",
+    "/kb/assets/agent-hub/02-quota-tier-and-switching.svg",
+    "/kb/assets/agent-hub/03-real-usage-and-pool-overview.svg",
+  ];
+  for (const imgRel of svgs) {
+    assert.ok(md.includes(imgRel), `${mdRel} 缺少图表引用: ${imgRel}`);
+    assert.ok(html.includes(`class="kb-zoomable" src="${imgRel}"`), `${htmlRel} 应以可放大灯箱图嵌入: ${imgRel}`);
+    const siteSvgPath = path.join(ROOT, "site", imgRel.replace(/^\/+/, ""));
+    const srcSvgPath = path.join(ROOT, "kb-studio", imgRel.replace(/^\/kb\//, ""));
+    assert.ok(fs.existsSync(srcSvgPath) && fs.existsSync(siteSvgPath), `SVG 资产缺失: ${imgRel}`);
+    const svgText = fs.readFileSync(siteSvgPath, "utf8");
+    assert.ok(svgText.includes("<svg ") && svgText.includes("viewBox="), `SVG 缺少根元素或 viewBox: ${imgRel}`);
+    assert.equal(svgText.includes("&ge;"), false, `SVG 不应包含非法 XML 实体 &ge;: ${imgRel}`);
+  }
+
+  // Validate all 3 SVGs parse cleanly with Python xml.etree.ElementTree
+  execFileSync(
+    "python3",
+    [
+      "-c",
+      [
+        "import glob, xml.etree.ElementTree as ET",
+        `files = sorted(glob.glob(${JSON.stringify(path.join(ROOT, "site/kb/assets/agent-hub/*.svg"))}))`,
+        "assert len(files) == 3, f'预期 3 张 SVG，实际 {len(files)}'",
+        "for f in files: ET.parse(f)",
+      ].join("\n"),
+    ],
+    { cwd: ROOT, stdio: "pipe" }
+  );
+
+  // Strict desensitivity & non-open-source boundary
+  const mainHtml = (html.match(/<main[\s\S]*<\/main>/) || [html])[0];
+  const allTextsToAudit = [
+    { name: mdRel, text: md },
+    { name: htmlRel, text: mainHtml },
+    ...svgs.map((s) => ({ name: s, text: readUtf8(`site/${s.replace(/^\/+/, "")}`) })),
+  ];
+  const forbidden = [
+    "github.com/",
+    ".zip",
+    "/Users/",
+    "C:\\",
+    "D:\\",
+    "HUB_ADMIN_TOKEN",
+    "vault.json",
+    "ya29.",
+    "机器人工程",
+    "电赛",
+    "自动控制原理",
+    "学习通",
+    "My-Knowledge-Library",
+    "VOICE_STYLE",
+    "lieflat",
+  ];
+  const realEmailRe = /[A-Za-z0-9._%+-]{3,}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  for (const item of allTextsToAudit) {
+    for (const bad of forbidden) {
+      assert.equal(item.text.includes(bad), false, `${item.name} 不应包含敏感或开源外链字段: ${bad}`);
+    }
+    const emailHit = item.text.match(realEmailRe);
+    assert.equal(emailHit, null, `${item.name} 疑似暴露未打码邮箱: ${emailHit && emailHit[0]}`);
+  }
+
+  const post = manifest.posts.find((p) => p.slug === "agent-hub-architecture");
+  assert.ok(post, "kb/manifest.json 必须登记 agent-hub-architecture");
+  assert.equal(post.url, "/kb/agent-hub-architecture.html");
+  assert.ok(kbIndex.includes('href="/kb/agent-hub-architecture.html"'), "知识宝库列表页必须展示多机调度中枢卡片");
+  assert.ok(roadmapHtml.includes('href="/kb/agent-hub-architecture.html"'), "知识宝库目录页必须登记多机调度中枢教程");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/agent-hub-architecture.html"), "sitemap.xml 必须收录多机调度中枢教程");
 });

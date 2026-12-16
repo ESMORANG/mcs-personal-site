@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 520" width="1120" height="520" role="img" aria-label="双窗额度门槛、模型分档与自动切号决策图">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 19px; font-weight: 700; fill: #161B22; }
+      .sub { font-size: 13px; fill: #55606E; }
+      .sec { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; fill: #1E4D8C; }
+      .card-h { font-size: 14.5px; font-weight: 700; fill: #161B22; }
+      .txt { font-size: 12.5px; fill: #161B22; }
+      .muted { font-size: 11.5px; fill: #55606E; }
+      .pill { font-size: 11.5px; font-weight: 700; }
+    </style>
+    <marker id="a-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#1E4D8C"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="520" rx="14" fill="#F6F5F0"/>
+  <rect x="0.5" y="0.5" width="1119" height="519" rx="13.5" fill="none" stroke="#DEDCD3"/>
+
+  <!-- Title -->
+  <text x="32" y="38" class="f title">双窗额度门槛、模型分档与自动切号机制</text>
+  <text x="32" y="60" class="f sub">5 小时窗口与周窗口「取更严的一边」判定准入档位，把当前号用到全停线再切，避免频繁抖动</text>
+  <line x1="32" y1="76" x2="1088" y2="76" stroke="#DEDCD3" stroke-width="1"/>
+
+  <!-- LEFT: Dual-window Thresholds -->
+  <rect x="32" y="96" width="530" height="252" rx="12" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="50" y="122" class="f sec">01 / 双窗分级门槛（取严判定）</text>
+
+  <!-- 5h bar -->
+  <text x="50" y="150" class="f card-h">5 小时滑动窗口</text>
+  <text x="540" y="150" text-anchor="end" class="mono muted">stop &lt;3% · light &lt;6% · no_heavy &lt;12%</text>
+  <!-- Segmented bar width = 490 (x=50..540) -->
+  <rect x="50" y="162" width="84" height="32" rx="5" fill="#FBEAEA" stroke="#E0A5A5"/>
+  <text x="92" y="182" text-anchor="middle" class="f pill" fill="#A62B2B">&lt;3% 全停</text>
+
+  <rect x="138" y="162" width="102" height="32" rx="5" fill="#FDF3E1" stroke="#E5C185"/>
+  <text x="189" y="182" text-anchor="middle" class="f pill" fill="#9A5B0A">3–6% 仅轻</text>
+
+  <rect x="244" y="162" width="118" height="32" rx="5" fill="#EBF2FA" stroke="#B7CEEB"/>
+  <text x="303" y="182" text-anchor="middle" class="f pill" fill="#1E4D8C">6–12% 禁重</text>
+
+  <rect x="366" y="162" width="174" height="32" rx="5" fill="#E3F2EC" stroke="#A6D4C2"/>
+  <text x="453" y="182" text-anchor="middle" class="f pill" fill="#1F6E58">≥12% 全放行</text>
+
+  <!-- Weekly bar -->
+  <text x="50" y="226" class="f card-h">周总配额窗口</text>
+  <text x="540" y="226" text-anchor="end" class="mono muted">stop &lt;0.8% · light &lt;1.5% · no_heavy &lt;3%</text>
+
+  <rect x="50" y="238" width="84" height="32" rx="5" fill="#FBEAEA" stroke="#E0A5A5"/>
+  <text x="92" y="258" text-anchor="middle" class="f pill" fill="#A62B2B">&lt;0.8% 全停</text>
+
+  <rect x="138" y="238" width="102" height="32" rx="5" fill="#FDF3E1" stroke="#E5C185"/>
+  <text x="189" y="258" text-anchor="middle" class="f pill" fill="#9A5B0A">0.8–1.5% 仅轻</text>
+
+  <rect x="244" y="238" width="118" height="32" rx="5" fill="#EBF2FA" stroke="#B7CEEB"/>
+  <text x="303" y="258" text-anchor="middle" class="f pill" fill="#1E4D8C">1.5–3% 禁重</text>
+
+  <rect x="366" y="238" width="174" height="32" rx="5" fill="#E3F2EC" stroke="#A6D4C2"/>
+  <text x="453" y="258" text-anchor="middle" class="f pill" fill="#1F6E58">≥3% 全放行</text>
+
+  <!-- Rule footnote -->
+  <rect x="50" y="286" width="490" height="46" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="64" y="306" class="f txt">举个真实例子：某号 5h 还有 83.1%，但周配额只剩 1.1%，双窗取严直接判为</text>
+  <text x="64" y="323" class="f txt"><tspan font-weight="700" fill="#9A5B0A">light_only（仅轻）</tspan>，重活自动拦截或切去健康备用号，避免把周额一口气烧光。</text>
+
+  <!-- RIGHT: Model Policy & Weight Mapping -->
+  <rect x="582" y="96" width="506" height="252" rx="12" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="600" y="122" class="f sec">02 / Hub 派单模型分档与任务权重</text>
+
+  <!-- Row 1: Light -->
+  <rect x="600" y="138" width="470" height="50" rx="8" fill="#E3F2EC" stroke="#BCE0D1"/>
+  <text x="614" y="160" class="f card-h" fill="#1F6E58">Light · 轻任务</text>
+  <text x="740" y="160" class="mono txt">Hydrogen Medium</text>
+  <text x="614" y="178" class="f muted">只读统计、查状态、简单文案与局部小修（仅轻档仍可放行）</text>
+
+  <!-- Row 2: Medium -->
+  <rect x="600" y="198" width="470" height="50" rx="8" fill="#EBF2FA" stroke="#C5D7EE"/>
+  <text x="614" y="220" class="f card-h" fill="#1E4D8C">Medium · 常规</text>
+  <text x="740" y="220" class="mono txt">Hydrogen High / Neon High</text>
+  <text x="614" y="238" class="f muted">默认主力档：常规开发用 Hydrogen High，复杂架构与审计用 Neon High</text>
+
+  <!-- Row 3: Heavy -->
+  <rect x="600" y="258" width="470" height="42" rx="8" fill="#F7F1E3" stroke="#E5D5B0"/>
+  <text x="614" y="284" class="f card-h" fill="#9A7230">Heavy · 最重活</text>
+  <text x="740" y="284" class="mono txt">Neon XHigh</text>
+  <text x="860" y="284" class="f muted">极难排错与大重构（5h &lt;12% 即禁）</text>
+
+  <!-- Blocked models note -->
+  <text x="600" y="324" class="f muted">• 服务端白名单直接 400 拦截：<tspan font-weight="700" fill="#A62B2B">low 档、Carbon、Orchestrator、Claude</tspan></text>
+  <text x="600" y="341" class="f muted">• <tspan font-weight="700" fill="#161B22">Codex (Luna)</tspan> 仅在三账号池全停应急或显式指定时兜底启用</text>
+
+  <!-- BOTTOM: Safe Switch Pipeline -->
+  <rect x="32" y="368" width="1056" height="128" rx="12" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="50" y="394" class="f sec">03 / 自动切号闭环（防抖 + 实测探测 + 失败回滚）</text>
+
+  <rect x="50" y="410" width="190" height="68" rx="8" fill="#FBEAEA" stroke="#E0A5A5"/>
+  <text x="145" y="434" text-anchor="middle" class="f card-h" fill="#A62B2B">触发全停线 / 429</text>
+  <text x="145" y="454" text-anchor="middle" class="f muted">标记原号 10 分钟退避</text>
+  <text x="145" y="469" text-anchor="middle" class="f muted">清空旧缓存防误判</text>
+
+  <path d="M 242 444 L 266 444" stroke="#1E4D8C" stroke-width="1.6" fill="none" marker-end="url(#a-blue)"/>
+
+  <rect x="270" y="410" width="212" height="68" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="376" y="434" text-anchor="middle" class="f card-h">实测探测备用号</text>
+  <text x="376" y="454" text-anchor="middle" class="f muted">stale / 过重置时刻强制重探</text>
+  <text x="376" y="469" text-anchor="middle" class="f muted">结合跨机软避让选最优号</text>
+
+  <path d="M 484 444 L 508 444" stroke="#1E4D8C" stroke-width="1.6" fill="none" marker-end="url(#a-blue)"/>
+
+  <rect x="512" y="410" width="212" height="68" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="618" y="434" text-anchor="middle" class="f card-h">排空 + 切换隔离 HOME</text>
+  <text x="618" y="454" text-anchor="middle" class="f muted">切换前先备份当前状态</text>
+  <text x="618" y="469" text-anchor="middle" class="f muted">验证新号健康，异常即回滚</text>
+
+  <path d="M 726 444 L 750 444" stroke="#1E4D8C" stroke-width="1.6" fill="none" marker-end="url(#a-blue)"/>
+
+  <rect x="754" y="410" width="316" height="68" rx="8" fill="#E3F2EC" stroke="#BCE0D1"/>
+  <text x="912" y="434" text-anchor="middle" class="f card-h" fill="#1F6E58">原地接力重试 / 恢复播报</text>
+  <text x="912" y="454" text-anchor="middle" class="f muted">注入 git status 与近期步骤快照继续干活</text>
+  <text x="912" y="469" text-anchor="middle" class="f muted">同步上报看板并推送切号/恢复事件</text>
+</svg>

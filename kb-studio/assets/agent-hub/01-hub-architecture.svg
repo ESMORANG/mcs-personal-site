@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 690" width="1120" height="690" role="img" aria-label="ESMORANG Agent Hub 多机多 Agent 调度中枢全景架构图">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #161B22; }
+      .sub { font-size: 13px; fill: #55606E; }
+      .sec-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; fill: #1E4D8C; }
+      .sec-label-gilt { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; fill: #9A7230; }
+      .box-title { font-size: 15px; font-weight: 700; fill: #161B22; }
+      .box-sub { font-size: 12.5px; fill: #55606E; }
+      .item { font-size: 12.5px; fill: #161B22; }
+      .item-muted { font-size: 11.5px; fill: #55606E; }
+      .badge-txt { font-size: 11.5px; font-weight: 600; }
+      .step-num { font-size: 12px; font-weight: 700; fill: #FFFFFF; }
+      .step-title { font-size: 13px; font-weight: 700; fill: #161B22; }
+      .step-desc { font-size: 11.5px; fill: #55606E; }
+    </style>
+    <marker id="arr-cobalt" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#1E4D8C"/>
+    </marker>
+    <marker id="arr-gilt" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#9A7230"/>
+    </marker>
+    <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#55606E"/>
+    </marker>
+  </defs>
+
+  <!-- Drafting paper background -->
+  <rect x="0" y="0" width="1120" height="690" rx="14" fill="#F6F5F0"/>
+  <rect x="0.5" y="0.5" width="1119" height="689" rx="13.5" fill="none" stroke="#DEDCD3"/>
+
+  <!-- Header -->
+  <text x="32" y="40" class="f title">ESMORANG Agent Hub 全景架构与派单流</text>
+  <text x="32" y="62" class="f sub">云端轻量中枢（hub.esmorang.dev）+ Mac / Windows 双机常驻节点 + 三账号本地隔离池</text>
+  <rect x="874" y="24" width="214" height="28" rx="14" fill="#EBF2FA" stroke="#C5D7EE"/>
+  <text x="981" y="42" text-anchor="middle" class="f badge-txt" fill="#1E4D8C">自用私有架构 · 零明文凭据上云</text>
+  <line x1="32" y1="78" x2="1088" y2="78" stroke="#DEDCD3" stroke-width="1"/>
+
+  <!-- COLUMN 1: ENTRY LAYER -->
+  <rect x="32" y="98" width="230" height="412" rx="12" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="50" y="122" class="f sec-label">01 / 手机与远程入口</text>
+
+  <!-- Mobile Dashboard Card -->
+  <rect x="48" y="138" width="198" height="122" rx="9" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="62" y="162" class="f box-title">网页总控看板</text>
+  <text x="62" y="180" class="mono item-muted">https://hub.esmorang.dev</text>
+  <text x="62" y="203" class="f item">• 实时日志流与任务状态</text>
+  <text x="62" y="222" class="f item">• 一键远程批准 / 拒绝高危操作</text>
+  <text x="62" y="241" class="f item">• 三账号双窗额度与 Token 用量</text>
+
+  <!-- Chat Orchestrator Card -->
+  <rect x="48" y="276" width="198" height="122" rx="9" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="62" y="300" class="f box-title">聊天窗口总控 &amp; CLI</text>
+  <text x="62" y="318" class="mono item-muted">Remote MCP / OpenAPI REST</text>
+  <text x="62" y="341" class="f item">• 自然语言发任务、随时续聊</text>
+  <text x="62" y="360" class="f item">• 有活跃任务才启动监听脚本</text>
+  <text x="62" y="379" class="f item">• 空闲零轮询，不空烧 Token</text>
+
+  <!-- Auth note -->
+  <rect x="48" y="414" width="198" height="78" rx="9" fill="#F7F1E3" stroke="#E5D5B0"/>
+  <text x="62" y="438" class="f badge-txt" fill="#9A7230">全链路 Bearer 鉴权</text>
+  <text x="62" y="458" class="f item-muted">看板、MCP 与 REST 统一校验</text>
+  <text x="62" y="476" class="f item-muted">仅传任务文本与脱敏状态摘要</text>
+
+  <!-- Arrows Col 1 -> Col 2 -->
+  <path d="M 262 198 L 310 198" stroke="#1E4D8C" stroke-width="1.8" fill="none" marker-end="url(#arr-cobalt)"/>
+  <text x="286" y="190" text-anchor="middle" class="mono item-muted">WSS</text>
+  <path d="M 262 336 L 310 336" stroke="#1E4D8C" stroke-width="1.8" fill="none" marker-end="url(#arr-cobalt)"/>
+  <text x="286" y="328" text-anchor="middle" class="mono item-muted">MCP</text>
+  <path d="M 310 364 L 262 364" stroke="#9A7230" stroke-width="1.6" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-gilt)"/>
+  <text x="286" y="380" text-anchor="middle" class="f item-muted">事件推报</text>
+
+  <!-- COLUMN 2: CLOUD HUB -->
+  <rect x="314" y="98" width="292" height="412" rx="12" fill="#FFFFFF" stroke="#1E4D8C" stroke-width="1.5"/>
+  <rect x="314" y="98" width="292" height="36" rx="11" fill="#1E4D8C"/>
+  <rect x="314" y="122" width="292" height="12" fill="#1E4D8C"/>
+  <text x="332" y="121" class="f" font-size="13.5" font-weight="700" fill="#FFFFFF">02 / 云端中枢 · Cloudflare Workers</text>
+
+  <text x="332" y="156" class="mono item-muted">SQLite Durable Objects 单例状态机</text>
+
+  <!-- Sub-box 2.1 -->
+  <rect x="330" y="168" width="260" height="72" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="344" y="190" class="f box-title">任务排队 &amp; 离线持久化</text>
+  <text x="344" y="210" class="f item">• 在线节点 WebSocket 1 秒拉起</text>
+  <text x="344" y="228" class="f item">• 电脑合盖自动落库，开机联网补跑</text>
+
+  <!-- Sub-box 2.2 -->
+  <rect x="330" y="252" width="260" height="78" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="344" y="274" class="f box-title">额度路由 &amp; 模型白名单门禁</text>
+  <text x="344" y="294" class="f item">• 仅放行 Hydrogen / Neon（禁 low）</text>
+  <text x="344" y="312" class="f item">• auto 派单按双机实时健康分择优</text>
+
+  <!-- Sub-box 2.3 -->
+  <rect x="330" y="342" width="260" height="74" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="344" y="364" class="f box-title">审批挂起 &amp; 心跳僵尸清剿</text>
+  <text x="344" y="384" class="f item">• 极高危操作切 WAITING_APPROVAL</text>
+  <text x="344" y="402" class="f item">• 心跳超时自动剔除休眠半开连接</text>
+
+  <!-- Sub-box 2.4 -->
+  <rect x="330" y="428" width="260" height="66" rx="8" fill="#EBF2FA" stroke="#C5D7EE"/>
+  <text x="344" y="450" class="f badge-txt" fill="#1E4D8C">零额度 Token 聚合 &amp; 事件游标</text>
+  <text x="344" y="470" class="f item-muted">汇总双机本地 SQLite 用量 · /api/events 增量推报</text>
+  <text x="344" y="486" class="f item-muted">前端 Static Assets 轻壳 + 严格 CSP</text>
+
+  <!-- Bidirectional WSS Arrows Col 2 <-> Col 3 -->
+  <path d="M 606 184 L 664 184" stroke="#1E4D8C" stroke-width="1.8" fill="none" marker-end="url(#arr-cobalt)"/>
+  <path d="M 664 202 L 606 202" stroke="#55606E" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-muted)"/>
+  <text x="635" y="176" text-anchor="middle" class="mono item-muted">WSS</text>
+
+  <path d="M 606 312 L 664 312" stroke="#1E4D8C" stroke-width="1.8" fill="none" marker-end="url(#arr-cobalt)"/>
+  <path d="M 664 330 L 606 330" stroke="#55606E" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-muted)"/>
+  <text x="635" y="304" text-anchor="middle" class="mono item-muted">WSS</text>
+
+  <!-- COLUMN 3: DUAL WORKER NODES + SHARED POOL -->
+  <rect x="668" y="98" width="420" height="412" rx="12" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="686" y="122" class="f sec-label">03 / 本地执行节点（零依赖 Node 24 守护进程）</text>
+
+  <!-- Node 1: Mac -->
+  <rect x="684" y="136" width="388" height="106" rx="9" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="698" y="159" class="f box-title">MacBook 节点</text>
+  <rect x="812" y="144" width="76" height="20" rx="10" fill="#E3F2EC"/>
+  <text x="850" y="158" text-anchor="middle" class="f badge-txt" fill="#1F6E58">并发 2 槽</text>
+  <rect x="896" y="144" width="164" height="20" rx="10" fill="#EBF2FA"/>
+  <text x="978" y="158" text-anchor="middle" class="f badge-txt" fill="#1E4D8C">launchd 开机常驻</text>
+  <text x="698" y="182" class="f item">• 主力工程、网站迭代、浏览器真实渲染验收</text>
+  <text x="698" y="201" class="f item">• agy CLI 自动注入 chrome-devtools 浏览器 MCP</text>
+  <text x="698" y="220" class="f item">• 默认直连原目录，同仓并行自动开隔离 worktree</text>
+
+  <!-- Node 2: Windows -->
+  <rect x="684" y="254" width="388" height="106" rx="9" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <text x="698" y="277" class="f box-title">Win (RTX 5060) 节点</text>
+  <rect x="878" y="262" width="76" height="20" rx="10" fill="#E3F2EC"/>
+  <text x="916" y="276" text-anchor="middle" class="f badge-txt" fill="#1F6E58">并发 2 槽</text>
+  <rect x="962" y="262" width="98" height="20" rx="10" fill="#EBF2FA"/>
+  <text x="1011" y="276" text-anchor="middle" class="f badge-txt" fill="#1E4D8C">任务计划常驻</text>
+  <text x="698" y="300" class="f item">• 重型编译、GPU 计算与跨端独立代码审查</text>
+  <text x="698" y="319" class="f item">• 优先 agy 驱动；三号全停应急才切 Codex (Luna)</text>
+  <text x="698" y="338" class="f item">• 同套 PreToolUse 极简安全门与自更新回滚</text>
+
+  <!-- Shared Account Pool & Local Guard -->
+  <rect x="684" y="372" width="388" height="122" rx="9" fill="#F7F1E3" stroke="#E5D5B0"/>
+  <text x="698" y="395" class="f sec-label-gilt">双机共享三账号隔离池 &amp; 本地安全护栏</text>
+  <!-- 3 account chips -->
+  <rect x="698" y="407" width="114" height="34" rx="7" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="755" y="423" text-anchor="middle" class="f" font-size="12" font-weight="700" fill="#161B22">账号 A</text>
+  <text x="755" y="436" text-anchor="middle" class="mono" font-size="10.5" fill="#55606E">隔离 HOME_A</text>
+
+  <rect x="821" y="407" width="114" height="34" rx="7" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="878" y="423" text-anchor="middle" class="f" font-size="12" font-weight="700" fill="#161B22">账号 B</text>
+  <text x="878" y="436" text-anchor="middle" class="mono" font-size="10.5" fill="#55606E">隔离 HOME_B</text>
+
+  <rect x="944" y="407" width="114" height="34" rx="7" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="1001" y="423" text-anchor="middle" class="f" font-size="12" font-weight="700" fill="#161B22">账号 C</text>
+  <text x="1001" y="436" text-anchor="middle" class="mono" font-size="10.5" fill="#55606E">隔离 HOME_C</text>
+
+  <text x="698" y="463" class="f item">• 凭据仅存本机 vault（0600 权限），双机软避让减少撞限流</text>
+  <text x="698" y="481" class="f item">• PreToolUse Hook 透传真实 HOME，仅拦 3 类极高危毁灭命令</text>
+
+  <!-- BOTTOM DISPATCH FLOW RIBBON -->
+  <rect x="32" y="530" width="1056" height="132" rx="12" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <text x="50" y="555" class="f sec-label">04 / 一次任务的完整派单闭环</text>
+
+  <!-- Step 1 -->
+  <rect x="50" y="570" width="182" height="76" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <circle cx="70" cy="590" r="10" fill="#1E4D8C"/>
+  <text x="70" y="594" text-anchor="middle" class="f step-num">1</text>
+  <text x="88" y="594" class="f step-title">发单与校验</text>
+  <text x="62" y="615" class="f step-desc">校验 Hydrogen/Neon 档位</text>
+  <text x="62" y="632" class="f step-desc">按节点健康分写入队列</text>
+
+  <path d="M 234 608 L 254 608" stroke="#1E4D8C" stroke-width="1.6" fill="none" marker-end="url(#arr-cobalt)"/>
+
+  <!-- Step 2 -->
+  <rect x="258" y="570" width="182" height="76" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <circle cx="278" cy="590" r="10" fill="#1E4D8C"/>
+  <text x="278" y="594" text-anchor="middle" class="f step-num">2</text>
+  <text x="296" y="594" class="f step-title">在线秒拉 / 离线等</text>
+  <text x="270" y="615" class="f step-desc">在线通过 WSS 1 秒认领</text>
+  <text x="270" y="632" class="f step-desc">离线持久排队，开机自动跑</text>
+
+  <path d="M 442 608 L 462 608" stroke="#1E4D8C" stroke-width="1.6" fill="none" marker-end="url(#arr-cobalt)"/>
+
+  <!-- Step 3 -->
+  <rect x="466" y="570" width="182" height="76" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <circle cx="486" cy="590" r="10" fill="#1E4D8C"/>
+  <text x="486" y="594" text-anchor="middle" class="f step-num">3</text>
+  <text x="504" y="594" class="f step-title">额度检查 &amp; 切号</text>
+  <text x="478" y="615" class="f step-desc">核对 5h / 周双窗额度门槛</text>
+  <text x="478" y="632" class="f step-desc">撞全停或 429 自动切号重试</text>
+
+  <path d="M 650 608 L 670 608" stroke="#1E4D8C" stroke-width="1.6" fill="none" marker-end="url(#arr-cobalt)"/>
+
+  <!-- Step 4 -->
+  <rect x="674" y="570" width="182" height="76" rx="8" fill="#F6F5F0" stroke="#DEDCD3"/>
+  <circle cx="694" cy="590" r="10" fill="#9A7230"/>
+  <text x="694" y="594" text-anchor="middle" class="f step-num">4</text>
+  <text x="712" y="594" class="f step-title">自动跑 + 高危暂停</text>
+  <text x="686" y="615" class="f step-desc">日常读写推码零打断放行</text>
+  <text x="686" y="632" class="f step-desc">强推/删根目录暂停等审批</text>
+
+  <path d="M 858 608 L 878 608" stroke="#1E4D8C" stroke-width="1.6" fill="none" marker-end="url(#arr-cobalt)"/>
+
+  <!-- Step 5 -->
+  <rect x="882" y="570" width="188" height="76" rx="8" fill="#EBF2FA" stroke="#C5D7EE"/>
+  <circle cx="902" cy="590" r="10" fill="#1F6E58"/>
+  <text x="902" y="594" text-anchor="middle" class="f step-num">5</text>
+  <text x="920" y="594" class="f step-title">汇报 &amp; 续接上下文</text>
+  <text x="894" y="615" class="f step-desc">结束即汇报并同步本地用量</text>
+  <text x="894" y="632" class="f step-desc">continue_task 复用原会话</text>
+</svg>
