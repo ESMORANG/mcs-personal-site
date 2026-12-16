@@ -1639,7 +1639,11 @@ test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下�
 
   for (const imgRel of [
     "/kb/assets/academic-report-deai/01-four-rounds-aigc-drop.png",
-    "/kb/assets/academic-report-deai/02a-youdao-xueshucha-2pct-report.jpg",
+    "/kb/assets/academic-report-deai/01a-phrasly-r1-100pct-report.png",
+    "/kb/assets/academic-report-deai/02e-zhuque-r2-sample-0pct.png",
+    "/kb/assets/academic-report-deai/02b-paperrr-r2-77pct-report.png",
+    "/kb/assets/academic-report-deai/02c-paperrr-r3-62pct-report.png",
+    "/kb/assets/academic-report-deai/02d-youdao-xueshucha-r4-2pct-hd.png",
     "/kb/assets/academic-report-deai/02-zhuque-report-real-summary.png",
     "/kb/assets/academic-report-deai/03-six-stage-workflow.png",
     "/kb/assets/academic-report-deai/04-double-kill-style-zone.png",
