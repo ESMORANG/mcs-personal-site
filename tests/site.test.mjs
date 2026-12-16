@@ -1521,6 +1521,16 @@ test("知识宝库已下架两篇代理/住宅IP教程：页面、源码、图�
       assert.equal(content.includes(forbidden), false, `${rel} 不应再引用已下架教程: ${forbidden}`);
     }
   }
+
+  const redirects = readUtf8("site/_redirects");
+  for (const rule of [
+    "/kb/xuelian-pro-guide /kb/ 301",
+    "/kb/xuelian-pro-guide.html /kb/ 301",
+    "/kb/static-residential-ip-guide /kb/ 301",
+    "/kb/static-residential-ip-guide.html /kb/ 301",
+  ]) {
+    assert.ok(redirects.includes(rule), `site/_redirects 必须配置旧链接 301 跳转规则: ${rule}`);
+  }
 });
 
 test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下载包可用且列表目录与站点地图同步", () => {

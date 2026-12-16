@@ -1,0 +1,7 @@
+# Retired Knowledge Vault guides -> redirect cleanly to /kb/
+/kb/xuelian-pro-guide /kb/ 301
+/kb/xuelian-pro-guide.html /kb/ 301
+/kb/static-residential-ip-guide /kb/ 301
+/kb/static-residential-ip-guide.html /kb/ 301
+/kb/assets/xuelian-pro/* /kb/ 301
+/kb/assets/static-residential-ip/* /kb/ 301
