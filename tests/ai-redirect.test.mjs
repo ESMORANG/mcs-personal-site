@@ -24,7 +24,7 @@ test("ai-redirect wrangler.toml binds redeem.esmorang.dev (not ai.esmorang.dev) 
   assert.match(wranglerToml, /custom_domain\s*=\s*true/);
   assert.match(
     wranglerToml,
-    /SHOP_URL\s*=\s*"https:\/\/ai\.esmorang\.dev\/"/,
+    /SHOP_URL\s*=\s*"https:\/\/esmorang\.dev\/workshop\/gemini-3m\/"/,
   );
   assert.match(
     wranglerToml,
@@ -39,7 +39,7 @@ test("redeem.esmorang.dev serves redemption center on root and /sub3, redirects 
     "https://redeem.esmorang.dev/sub3/",
   ]) {
     const res = await worker.fetch(new Request(pathUrl, { method: "GET" }), {
-      SHOP_URL: "https://ai.esmorang.dev/",
+      SHOP_URL: "https://esmorang.dev/workshop/gemini-3m/",
     });
     assert.equal(res.status, 200);
     assert.match(res.headers.get("content-type") || "", /^text\/html/);
@@ -56,8 +56,8 @@ test("redeem.esmorang.dev serves redemption center on root and /sub3, redirects 
     assert.match(html, /改用备用验证码/);
     assert.match(html, /预检卡密/);
     assert.match(html, /href="\/sub3-guide"/);
-    assert.match(html, /href="https:\/\/ai\.esmorang\.dev\/"/);
-    assert.doesNotMatch(html, /PassAI|passai\.vip|MuseAI|学生认证|\/admin|ai\.esmorang\.dev\/sub3/i);
+    assert.match(html, /href="https:\/\/esmorang\.dev\/workshop\/gemini-3m\/"/);
+    assert.doesNotMatch(html, /PassAI|passai\.vip|MuseAI|学生认证|\/admin|ai\.esmorang\.dev/i);
   }
 
   // HEAD on root and /sub3 returns 200 with empty body
@@ -126,12 +126,15 @@ test("redeem worker serves disallow-all robots.txt and rejects non-GET/HEAD on n
 test("resolveShopUrl, resolveTargetUrl, and resolveUpstreamBase fall back safely on invalid or non-https URLs", () => {
   assert.equal(
     resolveShopUrl("http://insecure.example"),
-    "https://ai.esmorang.dev/",
+    "https://esmorang.dev/workshop/gemini-3m/",
   );
-  assert.equal(resolveShopUrl("not a valid url"), "https://ai.esmorang.dev/");
   assert.equal(
-    resolveShopUrl("https://ai.esmorang.dev/"),
-    "https://ai.esmorang.dev/",
+    resolveShopUrl("not a valid url"),
+    "https://esmorang.dev/workshop/gemini-3m/",
+  );
+  assert.equal(
+    resolveShopUrl("https://esmorang.dev/workshop/gemini-3m/"),
+    "https://esmorang.dev/workshop/gemini-3m/",
   );
   assert.equal(
     resolveTargetUrl("https://ai.esmorang.dev/", "http://insecure.example"),
@@ -170,8 +173,8 @@ test("redeem.esmorang.dev serves self-hosted /sub3-guide tutorial page with upda
   assert.match(html, /常见报错排查/);
   assert.match(html, /href="\/"/);
   assert.match(html, /redeem\.esmorang\.dev/);
-  assert.match(html, /href="https:\/\/ai\.esmorang\.dev\/"/);
-  assert.doesNotMatch(html, /PassAI|passai\.vip|ai\.esmorang\.dev\/sub3/i);
+  assert.match(html, /href="https:\/\/esmorang\.dev\/workshop\/gemini-3m\/"/);
+  assert.doesNotMatch(html, /PassAI|passai\.vip|ai\.esmorang\.dev/i);
 });
 
 test("API proxy /api/orders forwards checkCard and realtimeStats with forced channel=sub3", async () => {

@@ -7,6 +7,6 @@ routes = [
 ]
 
 [vars]
-SHOP_URL = "https://ai.esmorang.dev/"
+SHOP_URL = "https://esmorang.dev/workshop/gemini-3m/"
 TARGET_URL = "https://linlinai.com/r/E08B8B"
 UPSTREAM_API_BASE = "https://passai.vip"

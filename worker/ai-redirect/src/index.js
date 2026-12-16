@@ -3,7 +3,7 @@ import { renderSub3Page } from "./sub3-page.js";
 import { renderGuidePage } from "./guide-page.js";
 
 const DEFAULT_TARGET_URL = "https://linlinai.com/r/E08B8B";
-const DEFAULT_SHOP_URL = "https://ai.esmorang.dev/";
+const DEFAULT_SHOP_URL = "https://esmorang.dev/workshop/gemini-3m/";
 
 const HTML_CSP = [
   "default-src 'self'",

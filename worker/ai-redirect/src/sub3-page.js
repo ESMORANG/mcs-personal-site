@@ -946,7 +946,7 @@ const CLIENT_SCRIPT = `
 })();
 `;
 
-export function renderSub3Page({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
+export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini-3m/" } = {}) {
   const safeShopUrl = String(shopUrl).replace(/"/g, "&quot;");
   return `<!DOCTYPE html>
 <html lang="zh-CN">

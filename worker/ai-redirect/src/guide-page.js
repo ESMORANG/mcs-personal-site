@@ -11,7 +11,7 @@ const BRAND_MARK_SVG = `<svg width="26" height="26" viewBox="0 0 100 100" fill="
 
 const FAVICON_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F6F5F0' stroke='%23DEDCD3' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-family='Georgia,serif' font-size='34' font-weight='700' fill='%231E4D8C'%3EE%3C/text%3E%3C/svg%3E";
 
-export function renderGuidePage({ shopUrl = "https://ai.esmorang.dev/" } = {}) {
+export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemini-3m/" } = {}) {
   const safeShopUrl = String(shopUrl).replace(/"/g, "&quot;");
   return `<!DOCTYPE html>
 <html lang="zh-CN">
