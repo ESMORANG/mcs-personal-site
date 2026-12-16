@@ -1822,6 +1822,9 @@ test("知识宝库新增多机调度中枢教程：事实基线完整、架构�
     "My-Knowledge-Library",
     "VOICE_STYLE",
     "lieflat",
+    "丑话",
+    "大白话说",
+    "值回票价",
   ];
   const realEmailRe = /[A-Za-z0-9._%+-]{3,}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
   for (const item of allTextsToAudit) {
