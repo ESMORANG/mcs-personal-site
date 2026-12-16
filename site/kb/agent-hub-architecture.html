@@ -54,7 +54,8 @@
 <p>这套系统的代码目前不开源，文章里不放仓库链接也不提供下载包，因为里面嵌了不少我自己的本机脚本和私有工作流配置，硬剥出来维护成本太高。这篇内容只把真实跑通的架构图、设计取舍和真实使用数据摊开讲清楚，顺带复盘我踩过的五个大坑。如果你也有两台电脑想串起来用 AI 干活，顺着后面的最小复刻路径自己拼一套其实很快。</p>
 <p>最初做这个，是因为平时用 AI 写代码老碰上三个麻烦：</p>
 <ul><li><strong>单机单账号额度总在关键时候撞墙</strong>：写个稍微大一点的改动，一个账号 5 小时窗口很快掉底，手动切号又容易把本地配置和正在跑的会话弄乱，切完还得重新喂一遍上下文。</li><li><strong>笔记本一合盖就全停</strong>：出门或者离开书桌，想趁这段时间让电脑把重构、跑测试或者长脚本跑完，结果没地方远程发任务，笔记本合盖睡着了也没法先把活排好等它醒来接着干。</li><li><strong>人得一直守在屏幕前点批准</strong>：很多本地 Agent 工具默认把安全确认设得很碎，改个文件或者跑个测试都要弹确认框，人一离开就卡在半路。反过来要是彻底关掉确认，又怕模型哪天抽风把仓库强推覆盖或者删错主目录。</li></ul>
-<p>为了把这三件事一次理顺，我干脆把手机入口、云端状态机和本地两台机器接成了一张网。</p>
+<p>为了把这三件事一次理顺，我干脆把手机入口、云端状态机和本地两台机器接成了一张网。下面这张对照图把改造前后的差别拆得很直观：</p>
+<figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/agent-hub/00-pain-points-vs-hub.svg" alt="单机单账号三痛点与多机调度中枢解法对照图" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：单机单账号三痛点与多机调度中枢解法对照图" /></figure>
 <hr />
 <h2 id="二-整体架构长什么样">二、整体架构长什么样</h2>
 <p>整套架构刻意做得非常轻，没有买云服务器，也没有上复杂的消息队列中间件。云端直接用 Cloudflare Workers 加 SQLite Durable Objects 扛状态机和网页看板，本地 Mac 和 Windows 各跑一个零第三方依赖的 Node 24 常驻守护进程，通过 WebSocket 主动往云端连。电脑藏在内网或校园网后面也无所谓，不需要公网 IP 和内网穿透。</p>
@@ -90,10 +91,14 @@
 <p>Hub 在每个任务结束时会把原生会话编号 <code>conversation_id</code> 和它当时跑的账号隔离目录记下来。后续调用 <code>continue_task</code> 续接时，守护进程直接把请求路由回原来的隔离账号和原会话（Antigravity 走 <code>--conversation</code>，Codex 走 <code>exec resume</code>），上下文无缝接着聊。要是第一轮用 Neon 啃完最难的部分，第二轮收尾还可以直接覆写参数切成 Hydrogen High，既保上下文又省额度。</p>
 <h3 id="8-给-agy-cli-自动补齐浏览器工具">8. 给 <code>agy</code> CLI 自动补齐浏览器工具</h3>
 <p>平时做网站改版，最烦命令行里的 Agent 盲改 CSS。代码看着没语法错，真打开页面却发现按钮换行或者图片撑破屏幕。命令行跑的 <code>agy</code> CLI 默认不带桌面端那套内置浏览器控制，所以我给守护进程加了一段自动配置逻辑：每次启动或同步隔离 HOME 时，自动把一份指向稳定目录的 <code>chrome-devtools</code> MCP 启动器写进对应账号的 <code>mcp_config.json</code>。这样不管切到三个账号里的哪一个，命令行里的 Agent 都能直接起无头浏览器打开本地或线上页面，查控制台报错、测手机视口并截屏核对排版，真正能把前端验收跑完。</p>
+<p>把上面第 5 到第 8 节串起来看，安全门、零闲置汇报、原会话续聊和浏览器验收正好围成一条顺手的执行闭环：</p>
+<figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/agent-hub/05-safety-gate-and-lifecycle.svg" alt="极简安全门、零闲置事件汇报、续接上下文与浏览器工具闭环图" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：极简安全门、零闲置事件汇报、续接上下文与浏览器工具闭环图" /></figure>
 <hr />
 <h2 id="四-真实使用数据与看板现状">四、真实使用数据与看板现状</h2>
+<p>先看一张 <code>hub.esmorang.dev</code> 实际运行时的深色看板截图（账号邮箱已按规则打码，点击可放大看细节）。顶部栏能直接看到 <code>Windows 100% 队列1</code>（离线排队）和 <code>MacBook 0/2 71.9%</code>（每节点 2 个并发槽）；中间是三账号共享池全局总览；下面两张节点卡片分别标出了 Windows 的 <code>节点离线</code> 与 <code>数据过期</code> 徽标、MacBook 的 <code>推荐派活</code> 状态、5 小时与周限额重置倒计时，以及底部自动切号记录。</p>
+<figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/agent-hub/04-hub-dashboard-quota-real.jpg" alt="hub.esmorang.dev 真实运行看板截图：三账号共享池总览与 Mac/Windows 双节点额度卡片（邮箱已打码）" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：hub.esmorang.dev 真实运行看板截图：三账号共享池总览与 Mac/Windows 双节点额度卡片（邮箱已打码）" /></figure>
 <p>为了弄清楚这套系统到底烧了多少额度、远程派单有没有比本机直连更费 Token，我顺手给它加了一套<strong>零额度精确统计</strong>：守护进程直接用 Node 24 内置的 <code>node:sqlite</code> 只读解析本地 CLI 留下的会话元数据表和日志增量，统计过程本身不发任何一次大模型请求，零额外消耗，汇总完同步到云端看板。</p>
-<p>下面这张图左边是 2026-12-13 双机首次全量零额度同步的真实实测数据，右边是脱敏后的三账号池看板卡片结构（数值还原了 2026-12-10 一次真实的线上周额度切号现场，所有邮箱均匿名打码）。</p>
+<p>下面这张数据图左边是 2026-12-13 双机首次全量零额度同步的真实实测数据，右边还原了 2026-12-10 一次真实的线上周额度触发切号现场（所有邮箱均匿名打码）。</p>
 <figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/agent-hub/03-real-usage-and-pool-overview.svg" alt="ESMORANG Agent Hub 真实用量统计与三账号脱敏看板视图" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：ESMORANG Agent Hub 真实用量统计与三账号脱敏看板视图" /></figure>
 <p>把那次双端全量同步的真实口径拉成一张明细表，方便看清各个入口的实际占比：</p>
 <div class="kb-table-wrap"><table data-cols="4"><thead><tr><th>运行来源</th><th>累计 Tokens</th><th>会话 / 任务数</th><th>备注与实测观察</th></tr></thead><tbody><tr><td data-label="运行来源">Codex 客户端</td><td data-label="累计 Tokens"><code>1.03B</code></td><td data-label="会话 / 任务数"><code>295</code> 会话</td><td data-label="备注与实测观察">早期主力与大量独立只读代码审查累计</td></tr><tr><td data-label="运行来源">Antigravity 客户端</td><td data-label="累计 Tokens"><code>538.6M</code></td><td data-label="会话 / 任务数"><code>102</code> 会话</td><td data-label="备注与实测观察">本机直连开发，实测缓存命中率 <code>93.7%</code></td></tr><tr><td data-label="运行来源">Hub 远程工作台任务</td><td data-label="累计 Tokens"><code>265.9M</code></td><td data-label="会话 / 任务数"><code>118</code> 任务</td><td data-label="备注与实测观察">远程多机派单，缓存命中率 <code>89.2%</code></td></tr><tr><td data-label="运行来源">AGY CLI 独立会话</td><td data-label="累计 Tokens"><code>989.5k</code></td><td data-label="会话 / 任务数"><code>46</code> 会话</td><td data-label="备注与实测观察">轻量单次命令行任务</td></tr><tr><td data-label="运行来源"><strong>双端合并总计</strong></td><td data-label="累计 Tokens"><strong><code>1.84B</code>（18.36 亿）</strong></td><td data-label="会话 / 任务数"><strong><code>561</code> 会话 / <code>5,569</code> 次推理</strong></td><td data-label="备注与实测观察"><strong>100% 本地 SQLite 精确采集，统计额外消耗 <code>0</code> Token</strong></td></tr></tbody></table></div>
@@ -101,7 +106,8 @@
 <p>2026-12-10 的线上切号日志里还有一条很实在的记录：当时账号 A 的 5 小时窗口其实还剩 <strong>83.1%</strong>，表面看非常充裕，但它的周总配额已经掉到了 <strong>1.1%</strong>，踩进了周窗口小于 1.5% 的仅轻任务区。双窗取严规则生效后，Mac 和 Windows 双节点自动通过备用号恢复探测切到了满额健康的账号 B，后续派下去的重任务两边都一次跑过，没有把账号 A 的周配额一口气榨穿。</p>
 <hr />
 <h2 id="五-五个最痛的踩坑复盘">五、五个最痛的踩坑复盘</h2>
-<p>架构图画起来看着都很规整，真正花时间的是上线之后陆陆续续冒出来的怪毛病。下面这五个坑都是真正在日常跑任务时撞上的，每个都折腾了不少功夫。</p>
+<p>架构图画起来看着都很规整，真正花时间的是上线之后陆陆续续冒出来的怪毛病。下面这五个坑都是真正在日常跑任务时撞上的，上面真实看板截图里亮出来的 <code>节点离线</code> 和 <code>数据过期</code> 徽标，其实就是踩完坑 3 和坑 5 后才补上的。先用一张总览图把现象、根因和修法收拢在一起，后面逐个展开：</p>
+<figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/agent-hub/06-five-pitfalls-map.svg" alt="多机调度中枢五个真实踩坑复盘与修复对照图" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：多机调度中枢五个真实踩坑复盘与修复对照图" /></figure>
 <h3 id="坑-1-假完成与僵尸槽位">坑 1：假完成与僵尸槽位</h3>
 <p>有一阵子老遇到一种怪现象：日志里明明已经打出完整的最终回复，可任务状态死活卡在运行中，占着一个并发槽不放。还有一次续聊刚起新一轮，上一轮延迟到达的完成回包把新这一轮的并发槽给提前释放了，导致节点以为自己闲着，又塞进来一个任务把机器压爆。</p>
 <p>排查后发现是两层问题叠在了一起。底层原因是有些 CLI 子进程在吐完结果事件后，因为后台 MCP 子进程或者 stdio 句柄没关干净，主进程一直挂着不退出。上层原因是云端中枢释放活跃槽位时没有校验执行轮次编号。最后的修法是双管齐下：驱动层收到明确的结果事件后挂一个短收敛定时器，超时不退就强制清理进程树并正常结算（同时保证手动取消的优先级高于自动结算）。中枢侧给每次执行绑定递增的 <code>run_id</code>，过期回包一律丢弃，再配合心跳上报的活跃任务列表做槽位对账，才把假完成和僵尸槽位彻底按死。</p>
@@ -122,7 +128,8 @@
 <p>修完之后立了三条铁律：撞 429 进入退避时立即标 <code>stale</code> 并清空不可信旧值，退避到期必须实测探测不能信缓存。超过 30 分钟没刷新或者已经跨过重置时刻的备用号自动触发 <code>standby_recovered</code> 恢复探测。看板的账号池卡片上直接把 <code>stale</code>、<code>offline</code> 徽标和周重置倒计时亮出来，一眼就能看出哪张卡片的数据已经过时。</p>
 <hr />
 <h2 id="六-最小复刻路径-怎么从零拼一套能用的">六、最小复刻路径：怎么从零拼一套能用的</h2>
-<p>虽然我这套自用代码没开源，但把花哨的边角功能剥掉，真正撑起体验的核心骨架其实很小。如果你手头有两台电脑、懂一点 Node.js 和 Cloudflare Workers，顺着下面这个最小路径，一个周末就能跑出能用的初版。</p>
+<p>虽然我这套自用代码没开源，但把花哨的边角功能剥掉，真正撑起体验的核心骨架其实很小。如果你手头有两台电脑、懂一点 Node.js 和 Cloudflare Workers，顺着下面这张三步路线图，一个周末就能跑出能用的初版。</p>
+<figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/agent-hub/07-minimal-rebuild-roadmap.svg" alt="多机调度中枢最小复刻三步路线与底座私货边界图" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：多机调度中枢最小复刻三步路线与底座私货边界图" /></figure>
 <h3 id="1-先备齐这四样东西">1. 先备齐这四样东西</h3>
 <ul><li><strong>一个 Cloudflare 免费账号和自定义域名</strong>：Workers Free 计划加 Durable Objects 足够个人调度用，几乎零成本。</li><li><strong>一到两台常开或常联的电脑</strong>：装好 Node 24（自带原生 <code>fetch</code>、<code>WebSocket</code> 和 <code>node:sqlite</code>，守护进程可以零第三方依赖）以及你平时用的命令行 Agent 工具。</li><li><strong>鉴权随机长 Token</strong>：云端环境变量存一份，本地守护进程和手机浏览器各存一份，全接口统一走 Bearer 校验，千万别裸奔公网。</li><li><strong>开机自启守护方式</strong>：macOS 用 <code>launchd</code> 的 plist，Windows 用任务计划程序，保证重启机器后守护进程自己拉起来。</li></ul>
 <h3 id="2-哪些通用设计可以直接照思路抄-哪些是我自己的私货">2. 哪些通用设计可以直接照思路抄，哪些是我自己的私货</h3>

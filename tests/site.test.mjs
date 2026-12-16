@@ -1769,22 +1769,33 @@ test("知识宝库新增多机调度中枢教程：事实基线完整、架构�
   }
 
   const svgs = [
+    "/kb/assets/agent-hub/00-pain-points-vs-hub.svg",
     "/kb/assets/agent-hub/01-hub-architecture.svg",
     "/kb/assets/agent-hub/02-quota-tier-and-switching.svg",
     "/kb/assets/agent-hub/03-real-usage-and-pool-overview.svg",
+    "/kb/assets/agent-hub/05-safety-gate-and-lifecycle.svg",
+    "/kb/assets/agent-hub/06-five-pitfalls-map.svg",
+    "/kb/assets/agent-hub/07-minimal-rebuild-roadmap.svg",
   ];
-  for (const imgRel of svgs) {
-    assert.ok(md.includes(imgRel), `${mdRel} 缺少图表引用: ${imgRel}`);
+  const realShot = "/kb/assets/agent-hub/04-hub-dashboard-quota-real.jpg";
+  for (const imgRel of [...svgs, realShot]) {
+    assert.ok(md.includes(imgRel), `${mdRel} 缺少图表或截图引用: ${imgRel}`);
     assert.ok(html.includes(`class="kb-zoomable" src="${imgRel}"`), `${htmlRel} 应以可放大灯箱图嵌入: ${imgRel}`);
-    const siteSvgPath = path.join(ROOT, "site", imgRel.replace(/^\/+/, ""));
-    const srcSvgPath = path.join(ROOT, "kb-studio", imgRel.replace(/^\/kb\//, ""));
-    assert.ok(fs.existsSync(srcSvgPath) && fs.existsSync(siteSvgPath), `SVG 资产缺失: ${imgRel}`);
-    const svgText = fs.readFileSync(siteSvgPath, "utf8");
-    assert.ok(svgText.includes("<svg ") && svgText.includes("viewBox="), `SVG 缺少根元素或 viewBox: ${imgRel}`);
-    assert.equal(svgText.includes("&ge;"), false, `SVG 不应包含非法 XML 实体 &ge;: ${imgRel}`);
+    const siteImgPath = path.join(ROOT, "site", imgRel.replace(/^\/+/, ""));
+    const srcImgPath = path.join(ROOT, "kb-studio", imgRel.replace(/^\/kb\//, ""));
+    assert.ok(fs.existsSync(srcImgPath) && fs.existsSync(siteImgPath), `资产缺失: ${imgRel}`);
+    if (imgRel.endsWith(".svg")) {
+      const svgText = fs.readFileSync(siteImgPath, "utf8");
+      assert.ok(svgText.includes("<svg ") && svgText.includes("viewBox="), `SVG 缺少根元素或 viewBox: ${imgRel}`);
+      assert.equal(svgText.includes("&ge;"), false, `SVG 不应包含非法 XML 实体 &ge;: ${imgRel}`);
+    } else {
+      assert.ok(fs.statSync(siteImgPath).size > 20 * 1024, `真实看板截图异常偏小: ${imgRel}`);
+    }
   }
+  assert.equal(md.includes("muse.ai/files"), false, `${mdRel} 不得外链 muse.ai 临时图床`);
+  assert.equal(html.includes("muse.ai/files"), false, `${htmlRel} 不得外链 muse.ai 临时图床`);
 
-  // Validate all 3 SVGs parse cleanly with Python xml.etree.ElementTree
+  // Validate all 7 SVGs parse cleanly with Python xml.etree.ElementTree
   execFileSync(
     "python3",
     [
@@ -1792,7 +1803,7 @@ test("知识宝库新增多机调度中枢教程：事实基线完整、架构�
       [
         "import glob, xml.etree.ElementTree as ET",
         `files = sorted(glob.glob(${JSON.stringify(path.join(ROOT, "site/kb/assets/agent-hub/*.svg"))}))`,
-        "assert len(files) == 3, f'预期 3 张 SVG，实际 {len(files)}'",
+        "assert len(files) == 7, f'预期 7 张 SVG，实际 {len(files)}'",
         "for f in files: ET.parse(f)",
       ].join("\n"),
     ],

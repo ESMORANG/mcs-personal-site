@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 430" width="1120" height="430" role="img" aria-label="单机单账号三痛点与多机调度中枢解法对照图">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 19px; font-weight: 700; fill: #161B22; }
+      .sub { font-size: 13px; fill: #55606E; }
+      .col-h-red { font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; fill: #A62B2B; }
+      .col-h-blue { font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; fill: #1E4D8C; }
+      .card-t { font-size: 14.5px; font-weight: 700; fill: #161B22; }
+      .txt { font-size: 12.5px; fill: #161B22; }
+      .muted { font-size: 12px; fill: #55606E; }
+      .tag { font-size: 11px; font-weight: 700; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#1E4D8C"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="430" rx="14" fill="#F6F5F0"/>
+  <rect x="0.5" y="0.5" width="1119" height="429" rx="13.5" fill="none" stroke="#DEDCD3"/>
+
+  <text x="32" y="38" class="f title">为什么要折腾这套中枢：三个日常痛点与对应解法</text>
+  <text x="32" y="60" class="f sub">从单机手动守着跑，切到手机随时派活、双机并行与三账号自动切号</text>
+  <line x1="32" y1="76" x2="1088" y2="76" stroke="#DEDCD3" stroke-width="1"/>
+
+  <!-- Column headers -->
+  <text x="48" y="102" class="f col-h-red">改造前 · 单机单账号的三个卡点</text>
+  <text x="610" y="102" class="f col-h-blue">接入 hub.esmorang.dev 后的工作流</text>
+
+  <!-- Row 1 -->
+  <rect x="32" y="114" width="494" height="86" rx="10" fill="#FFFFFF" stroke="#E8C2C2"/>
+  <rect x="32" y="114" width="5" height="86" rx="2.5" fill="#B33A3A"/>
+  <text x="52" y="139" class="f card-t">1. 单机单账号额度很快撞墙</text>
+  <text x="52" y="162" class="f muted">稍微大一点的改动很快打空 5 小时窗口；手动切号容易弄乱本地配置，</text>
+  <text x="52" y="182" class="f muted">切完新号还得重新把仓库背景和上下文喂一遍。</text>
+
+  <path d="M 536 157 L 584 157" stroke="#1E4D8C" stroke-width="2" fill="none" marker-end="url(#arr-b)"/>
+
+  <rect x="594" y="114" width="494" height="86" rx="10" fill="#FFFFFF" stroke="#C5D7EE"/>
+  <rect x="594" y="114" width="5" height="86" rx="2.5" fill="#1E4D8C"/>
+  <text x="614" y="139" class="f card-t">三账号隔离池 + 双窗门槛自动切号</text>
+  <rect x="970" y="124" width="102" height="20" rx="10" fill="#EBF2FA"/>
+  <text x="1021" y="138" text-anchor="middle" class="f tag" fill="#1E4D8C">双机共享 3 号</text>
+  <text x="614" y="162" class="f muted">5h / 周双窗取严判定，触及全停线或 429 自动切换隔离 HOME 并带快照重试，</text>
+  <text x="614" y="182" class="f muted">服务端白名单管住 Hydrogen / Neon 选型，避免日常小活误烧重档。</text>
+
+  <!-- Row 2 -->
+  <rect x="32" y="214" width="494" height="86" rx="10" fill="#FFFFFF" stroke="#E8C2C2"/>
+  <rect x="32" y="214" width="5" height="86" rx="2.5" fill="#B33A3A"/>
+  <text x="52" y="239" class="f card-t">2. 笔记本一合盖就停，没法提前排活</text>
+  <text x="52" y="262" class="f muted">离开书桌或者出门在外，没法远程丢任务给电脑；机器休眠期间想先排好队，</text>
+  <text x="52" y="282" class="f muted">只能记在备忘录里等回家开机再手动一条条跑。</text>
+
+  <path d="M 536 257 L 584 257" stroke="#1E4D8C" stroke-width="2" fill="none" marker-end="url(#arr-b)"/>
+
+  <rect x="594" y="214" width="494" height="86" rx="10" fill="#FFFFFF" stroke="#C5D7EE"/>
+  <rect x="594" y="214" width="5" height="86" rx="2.5" fill="#1F6E58"/>
+  <text x="614" y="239" class="f card-t">云端 SQLite 持久排队 + 双机各 2 并发</text>
+  <rect x="964" y="224" width="108" height="20" rx="10" fill="#E3F2EC"/>
+  <text x="1018" y="238" text-anchor="middle" class="f tag" fill="#1F6E58">最高 4 路并行</text>
+  <text x="614" y="262" class="f muted">电脑在线时 WebSocket 1 秒拉起；合盖离线照常入队，开机联网自动补跑；</text>
+  <text x="614" y="282" class="f muted">MacBook + Windows 双机并行，同仓撞车自动开隔离 worktree 不打架。</text>
+
+  <!-- Row 3 -->
+  <rect x="32" y="314" width="494" height="86" rx="10" fill="#FFFFFF" stroke="#E8C2C2"/>
+  <rect x="32" y="314" width="5" height="86" rx="2.5" fill="#B33A3A"/>
+  <text x="52" y="339" class="f card-t">3. 守着屏幕点确认，离开就卡半路</text>
+  <text x="52" y="362" class="f muted">默认安全弹窗过碎，改文件或跑测试都要人工点批准；可如果彻底关掉确认，</text>
+  <text x="52" y="382" class="f muted">又怕误执行 force push 或删错主目录导致不可逆损失。</text>
+
+  <path d="M 536 357 L 584 357" stroke="#1E4D8C" stroke-width="2" fill="none" marker-end="url(#arr-b)"/>
+
+  <rect x="594" y="314" width="494" height="86" rx="10" fill="#FFFFFF" stroke="#E5D5B0"/>
+  <rect x="594" y="314" width="5" height="86" rx="2.5" fill="#9A7230"/>
+  <text x="614" y="339" class="f card-t">极简 PreToolUse 安全门 + 零闲置汇报</text>
+  <rect x="968" y="324" width="104" height="20" rx="10" fill="#F7F1E3"/>
+  <text x="1020" y="338" text-anchor="middle" class="f tag" fill="#9A7230">只拦 3 类毁灭</text>
+  <text x="614" y="362" class="f muted">日常读写、测试和常规 push 全放行；仅极高危命令挂起推手机看板审批，</text>
+  <text x="614" y="382" class="f muted">任务跑完由轻量事件游标脚本即时汇报，闲置时零轮询、零额度消耗。</text>
+</svg>

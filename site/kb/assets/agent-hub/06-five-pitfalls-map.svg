@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 490" width="1120" height="490" role="img" aria-label="多机调度中枢五个真实踩坑复盘与修复对照图">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 19px; font-weight: 700; fill: #161B22; }
+      .sub { font-size: 13px; fill: #55606E; }
+      .col { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; fill: #55606E; }
+      .pit { font-size: 13.5px; font-weight: 700; fill: #161B22; }
+      .txt { font-size: 12.2px; fill: #161B22; }
+      .muted { font-size: 11.8px; fill: #55606E; }
+      .fix { font-size: 12.2px; font-weight: 600; fill: #1F6E58; }
+      .num { font-size: 12px; font-weight: 700; fill: #FFFFFF; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="490" rx="14" fill="#F6F5F0"/>
+  <rect x="0.5" y="0.5" width="1119" height="489" rx="13.5" fill="none" stroke="#DEDCD3"/>
+
+  <text x="32" y="38" class="f title">五个最痛的真实踩坑：现象、根因与最终修法</text>
+  <text x="32" y="60" class="f sub">全部来自上线后的真实故障与跨端独立审计，每一条都补了自动化回归测试防复发</text>
+  <line x1="32" y1="76" x2="1088" y2="76" stroke="#DEDCD3" stroke-width="1"/>
+
+  <!-- Table column titles -->
+  <text x="48" y="100" class="f col">踩坑项目</text>
+  <text x="278" y="100" class="f col">线上现象与真实根因</text>
+  <text x="720" y="100" class="f col">最终修复机制</text>
+
+  <!-- Row 1 -->
+  <rect x="32" y="112" width="1056" height="64" rx="9" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <circle cx="56" cy="144" r="11" fill="#1E4D8C"/>
+  <text x="56" y="148" text-anchor="middle" class="f num">1</text>
+  <text x="78" y="140" class="f pit">假完成与僵尸槽位</text>
+  <text x="78" y="159" class="mono muted">run_id + post-turn</text>
+  <text x="278" y="138" class="f txt">结果已输出但子进程挂着 stdio 不退；旧轮次延迟回包误释</text>
+  <text x="278" y="157" class="f muted">放新并发槽，导致节点状态错乱或超载塞入新任务。</text>
+  <text x="720" y="138" class="f fix">结果后短收敛定时器强清进程树 + 递增 run_id 校验</text>
+  <text x="720" y="157" class="f muted">取消优先级高于自动结算，心跳上报活跃列表双向对账。</text>
+
+  <!-- Row 2 -->
+  <rect x="32" y="186" width="1056" height="64" rx="9" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <circle cx="56" cy="218" r="11" fill="#1E4D8C"/>
+  <text x="56" y="222" text-anchor="middle" class="f num">2</text>
+  <text x="78" y="214" class="f pit">完成监听漏报</text>
+  <text x="78" y="233" class="mono muted">/api/events?since=</text>
+  <text x="278" y="212" class="f txt">对话侧间歇轮询要么空转烧额，要么跑久超时或漏推游标，</text>
+  <text x="278" y="231" class="f muted">任务早跑完了聊天窗口却一直静默无提醒。</text>
+  <text x="720" y="212" class="f fix">单调递增事件游标 + 仅活跃期运行的 watch_active.py</text>
+  <text x="720" y="231" class="f muted">游标落盘不漏事件，遇终态/审批即报，空闲自动退出。</text>
+
+  <!-- Row 3 -->
+  <rect x="32" y="260" width="1056" height="64" rx="9" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <circle cx="56" cy="292" r="11" fill="#9A7230"/>
+  <text x="56" y="296" text-anchor="middle" class="f num">3</text>
+  <text x="78" y="288" class="f pit">休眠假在线</text>
+  <text x="78" y="307" class="mono muted">NODE_OFFLINE 去重</text>
+  <text x="278" y="286" class="f txt">笔记本合盖冻住进程，WebSocket 变半开僵尸连；开盖重连</text>
+  <text x="278" y="305" class="f muted">时旧连接晚关又误报 NODE_OFFLINE，状态来回闪。</text>
+  <text x="720" y="286" class="f fix">DO 心跳超时清剿僵尸 Socket + replaced/timedOut 去重</text>
+  <text x="720" y="305" class="f muted">超时直接标「节点离线」，顶替重连不再误发掉线抖动。</text>
+
+  <!-- Row 4 (P0 highlighted) -->
+  <rect x="32" y="334" width="1056" height="64" rx="9" fill="#FDF7F7" stroke="#E0A5A5"/>
+  <circle cx="56" cy="366" r="11" fill="#A62B2B"/>
+  <text x="56" y="370" text-anchor="middle" class="f num">4</text>
+  <text x="78" y="362" class="f pit" fill="#A62B2B">隔离 HOME 安全门失效</text>
+  <text x="78" y="381" class="mono" font-size="11" fill="#A62B2B">P0 独立审计揪出</text>
+  <text x="278" y="360" class="f txt">改写 HOME/USERPROFILE 做账号隔离后，PreToolUse 继承假主</text>
+  <text x="278" y="379" class="f muted">目录，只护住隔离目录，宿主机 Documents/.ssh 竟直接放行。</text>
+  <text x="720" y="360" class="f fix">显式透传 AGENT_HUB_REAL_HOME，双主目录同时加锁</text>
+  <text x="720" y="379" class="f muted">补齐 Mac/Win 一级敏感目录正则，绕过用例写进回归测试。</text>
+
+  <!-- Row 5 -->
+  <rect x="32" y="408" width="1056" height="64" rx="9" fill="#FFFFFF" stroke="#DEDCD3"/>
+  <circle cx="56" cy="440" r="11" fill="#9A7230"/>
+  <text x="56" y="444" text-anchor="middle" class="f num">5</text>
+  <text x="78" y="436" class="f pit">额度数据过期不切号</text>
+  <text x="78" y="455" class="mono muted">stale + 重置探测</text>
+  <text x="278" y="434" class="f txt">429 退避到期拿旧缓存 15% 当真切回 1% 号震荡；或备用号</text>
+  <text x="278" y="453" class="f muted">已跨重置点回满血，旧快照未过期导致死守低额号不切。</text>
+  <text x="720" y="434" class="f fix">429 标 stale 清旧值 + 过重置点触发 standby_recovered</text>
+  <text x="720" y="453" class="f muted">看板卡片直接亮起「数据过期」徽标和 5h/周重置倒计时。</text>
+</svg>
