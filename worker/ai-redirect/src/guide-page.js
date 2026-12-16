@@ -11,8 +11,18 @@ const BRAND_MARK_SVG = `<svg width="26" height="26" viewBox="0 0 100 100" fill="
 
 const FAVICON_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F6F5F0' stroke='%23DEDCD3' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-family='Georgia,serif' font-size='34' font-weight='700' fill='%231E4D8C'%3EE%3C/text%3E%3C/svg%3E";
 
-export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemini-3m/" } = {}) {
-  const safeShopUrl = String(shopUrl).replace(/"/g, "&quot;");
+function escapeHtmlAttr(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemini-3m/", cspNonce = "" } = {}) {
+  const safeShopUrl = escapeHtmlAttr(shopUrl);
+  const nonceAttr = cspNonce ? ` nonce="${escapeHtmlAttr(cspNonce)}"` : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -23,7 +33,7 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="${FAVICON_DATA_URI}" />
   <style>${SHARED_STYLES}</style>
-  <script>
+  <script${nonceAttr}>
     (function () {
       try {
         if (localStorage.getItem("esmo_sub3_theme") === "dark") {
@@ -93,7 +103,7 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
         <li>
           使用准备开通的 Google 账号登录并打开
           <a href="https://payments.google.com/gp/w/home/settings" target="_blank" rel="noopener noreferrer">payments.google.com 设置页 ↗</a>。
-          <img class="guide-img" src="https://i.ibb.co/DD6LFv7C/image.png" alt="Google 付款设置" loading="lazy" onerror="this.style.display='none'" />
+          <img class="guide-img" src="https://i.ibb.co/DD6LFv7C/image.png" alt="Google 付款设置" loading="lazy" />
         </li>
         <li>进入「<strong>设置</strong>」，拉到页面最底部，点击「<strong>关闭支付资料</strong>」并按提示确认关闭。</li>
         <li>
@@ -123,35 +133,35 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
       <ol class="guide-ol">
         <li>
           打开 <a href="https://myaccount.google.com/" target="_blank" rel="noopener noreferrer">myaccount.google.com ↗</a>，左侧点击「<strong>安全性与登录</strong>（Security &amp; sign-in）」，再点击「<strong>两步验证</strong>（2-Step Verification）」。
-          <img class="guide-img" src="https://i.ibb.co/Mk39rsyS/image.png" alt="两步验证入口" loading="lazy" onerror="this.style.display='none'" />
+          <img class="guide-img" src="https://i.ibb.co/Mk39rsyS/image.png" alt="两步验证入口" loading="lazy" />
         </li>
         <li>
           点击「<strong>身份验证器</strong>（Authenticator）」。
-          <img class="guide-img" src="https://i.ibb.co/5XgyhcB3/image.png" alt="选择身份验证器" loading="lazy" onerror="this.style.display='none'" />
+          <img class="guide-img" src="https://i.ibb.co/5XgyhcB3/image.png" alt="选择身份验证器" loading="lazy" />
         </li>
         <li>
           如果已有旧验证器，点击右侧<strong>垃圾桶图标</strong>删掉；没有则跳过。
-          <img class="guide-img" src="https://i.ibb.co/5g1DFQF5/image.png" alt="删除旧验证器" loading="lazy" onerror="this.style.display='none'" />
+          <img class="guide-img" src="https://i.ibb.co/5g1DFQF5/image.png" alt="删除旧验证器" loading="lazy" />
         </li>
         <li>
           点击「<strong>+ 设置身份验证器</strong>」。
-          <img class="guide-img" src="https://i.ibb.co/wNT6vJhY/image.png" alt="设置身份验证器" loading="lazy" onerror="this.style.display='none'" />
+          <img class="guide-img" src="https://i.ibb.co/wNT6vJhY/image.png" alt="设置身份验证器" loading="lazy" />
         </li>
         <li>
           弹出二维码时，点击下方「<strong>无法扫描？</strong>」，页面会显示一串密钥。
-          <img class="guide-img" src="https://i.ibb.co/j9BnvV7t/image.png" alt="无法扫描查看密钥" loading="lazy" onerror="this.style.display='none'" />
+          <img class="guide-img" src="https://i.ibb.co/j9BnvV7t/image.png" alt="无法扫描查看密钥" loading="lazy" />
         </li>
         <li>
           用身份验证器（或 <a href="https://2fa.run" target="_blank" rel="noopener noreferrer">2fa.run ↗</a>）输入密钥生成 6 位动态码，并将<strong>去掉空格</strong>后的密钥保存好（第 3 步提交时使用）。
-          <img class="guide-img" src="https://i.ibb.co/JRPGbqN5/image.png" alt="获取 6 位动态码" loading="lazy" onerror="this.style.display='none'" />
+          <img class="guide-img" src="https://i.ibb.co/JRPGbqN5/image.png" alt="获取 6 位动态码" loading="lazy" />
         </li>
         <li>
           回到 Google 点击「下一步」，填入刚刚生成的 <strong>6 位验证码</strong> 并点击「<strong>验证</strong>」。
-          <img class="guide-img" src="https://i.ibb.co/Kj6714Dz/image.png" alt="验证 6 位验证码" loading="lazy" onerror="this.style.display='none'" />
+          <img class="guide-img" src="https://i.ibb.co/Kj6714Dz/image.png" alt="验证 6 位验证码" loading="lazy" />
         </li>
         <li>
           回到「两步验证」页面，<strong>确认两步验证已开启</strong>：底部显示「关闭两步验证」说明已开启，<strong>不要点击它</strong>；若显示「开启」，请点击开启。
-          <img class="guide-img" src="https://i.ibb.co/6RJmY1rg/image.png" alt="确认两步验证已开启" loading="lazy" onerror="this.style.display='none'" />
+          <img class="guide-img" src="https://i.ibb.co/6RJmY1rg/image.png" alt="确认两步验证已开启" loading="lazy" />
         </li>
       </ol>
       <div class="guide-note" style="background:var(--amber-soft);border:1px solid var(--amber-border);color:var(--amber-text);">
@@ -291,8 +301,13 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
     </div>
   </footer>
 
-  <script>
+  <script${nonceAttr}>
     (function () {
+      document.querySelectorAll("img.guide-img").forEach(function (img) {
+        function hideBroken() { img.style.display = "none"; }
+        img.addEventListener("error", hideBroken);
+        if (img.complete && img.naturalWidth === 0) hideBroken();
+      });
       var btn = document.getElementById("themeToggle");
       if (!btn) return;
       btn.addEventListener("click", function () {

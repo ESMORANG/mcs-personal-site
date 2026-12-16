@@ -5,16 +5,36 @@ import { renderGuidePage } from "./guide-page.js";
 const DEFAULT_TARGET_URL = "https://linlinai.com/r/E08B8B";
 const DEFAULT_SHOP_URL = "https://esmorang.dev/workshop/gemini-3m/";
 
-const HTML_CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://i.ibb.co",
-  "connect-src 'self'",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join("; ");
+function createCspNonce() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin);
+}
+
+function buildHtmlCsp(nonce) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}'`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https://i.ibb.co",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ");
+}
+
+const SECURITY_BASE_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+};
 
 export function resolveShopUrl(configuredShopUrl) {
   try {
@@ -48,17 +68,18 @@ export function resolveTargetUrl(requestUrl, configuredTarget) {
   return target.toString();
 }
 
-function htmlResponse(html, method) {
-  return new Response(method === "HEAD" ? null : html, {
+function htmlResponse(renderFn, renderArgs, method) {
+  const nonce = createCspNonce();
+  const html = method === "HEAD" ? null : renderFn({ ...renderArgs, cspNonce: nonce });
+  return new Response(html, {
     status: 200,
     headers: {
+      ...SECURITY_BASE_HEADERS,
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-cache",
+      "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex, nofollow",
-      "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
-      "Referrer-Policy": "strict-origin-when-cross-origin",
-      "Content-Security-Policy": HTML_CSP,
+      "Content-Security-Policy": buildHtmlCsp(nonce),
     },
   });
 }
@@ -67,11 +88,10 @@ function redirectResponse(location) {
   return new Response(null, {
     status: 302,
     headers: {
+      ...SECURITY_BASE_HEADERS,
       Location: location,
       "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex, nofollow",
-      "Referrer-Policy": "strict-origin-when-cross-origin",
-      "X-Content-Type-Options": "nosniff",
     },
   });
 }
@@ -94,9 +114,9 @@ export async function handleFetch(request, env = {}, fetchImpl = fetch) {
     return new Response("Method Not Allowed", {
       status: 405,
       headers: {
+        ...SECURITY_BASE_HEADERS,
         Allow: "GET, HEAD",
         "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
       },
     });
   }
@@ -106,9 +126,9 @@ export async function handleFetch(request, env = {}, fetchImpl = fetch) {
     return new Response(body, {
       status: 200,
       headers: {
+        ...SECURITY_BASE_HEADERS,
         "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "public, max-age=3600",
-        "X-Content-Type-Options": "nosniff",
       },
     });
   }
@@ -118,10 +138,10 @@ export async function handleFetch(request, env = {}, fetchImpl = fetch) {
 
   // 3-month card redemption pages
   if (pathname === "/sub3" || pathname === "/sub3/") {
-    return htmlResponse(renderSub3Page({ shopUrl }), method);
+    return htmlResponse(renderSub3Page, { shopUrl }, method);
   }
   if (pathname === "/sub3-guide" || pathname === "/sub3-guide/") {
-    return htmlResponse(renderGuidePage({ shopUrl }), method);
+    return htmlResponse(renderGuidePage, { shopUrl }, method);
   }
   if (pathname === "/guide" || pathname === "/guide/") {
     return redirectResponse(new URL("/sub3-guide", incoming.origin).toString());
@@ -142,7 +162,7 @@ export async function handleFetch(request, env = {}, fetchImpl = fetch) {
 
   // Dedicated redemption domain (redeem.esmorang.dev): root serves redemption center directly
   if (pathname === "/") {
-    return htmlResponse(renderSub3Page({ shopUrl }), method);
+    return htmlResponse(renderSub3Page, { shopUrl }, method);
   }
 
   return redirectResponse(new URL("/", incoming.origin).toString());

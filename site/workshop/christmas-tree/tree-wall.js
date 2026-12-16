@@ -32,6 +32,8 @@
   const STORAGE_SAVED_PASSCODES = "esmorang_blessing_passcodes_v1";
   const STORAGE_RECENT_TREES = "esmorang_blessing_recent_v1";
   const SLOTS_PER_PAGE = 12;
+  const MAX_ORNAMENTS_PER_TREE = 120;
+  const MAX_PAGES = Math.ceil(MAX_ORNAMENTS_PER_TREE / SLOTS_PER_PAGE);
   const VALID_TREE_CODE_RE = /^[A-Z0-9]{4,12}$/;
   const SAFE_AVATAR_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
@@ -139,6 +141,23 @@
       .replace(/'/g, "&#39;");
   }
 
+  async function safeParseJson(res, fallbackMsg = "服务响应异常，请稍后重试") {
+    try {
+      return await res.json();
+    } catch {
+      return { ok: false, message: fallbackMsg };
+    }
+  }
+
+  function defaultChristmasDayIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const target = new Date(`${y}-12-25T00:00:00+08:00`);
+    if (now.getTime() > target.getTime() + 7 * 86400 * 1000) {
+      return new Date(`${y + 1}-12-25T00:00:00+08:00`).toISOString();
+    }
+    return target.toISOString();
+  }
   function defaultChristmasEveIso() {
     const now = new Date();
     const y = now.getFullYear();
@@ -359,9 +378,9 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ code: clean }),
         });
-        const data = await res.json();
+        const data = await safeParseJson(res, "认证码服务暂时异常，请稍后重试");
         if (!res.ok || !data.ok) {
-          return { ok: false, message: data.message || "认证码无效或已失效，请核对后重试" };
+          return { ok: false, status: res.status, message: data.message || "认证码无效或已失效，请核对后重试" };
         }
         return data;
       }
@@ -393,8 +412,8 @@
           headers,
           cache: "no-store",
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) return { ok: false, message: data.message || "未找到该树号对应的圣诞树" };
+        const data = await safeParseJson(res, "加载圣诞树失败，请稍后重试");
+        if (!res.ok || !data.ok) return { ok: false, status: res.status, message: data.message || "未找到该树号对应的圣诞树" };
         return data;
       }
       const db = loadLocalDb();
@@ -443,7 +462,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        const data = await res.json();
+        const data = await safeParseJson(res, "种树请求失败，请稍后重试");
         if (!res.ok || !data.ok) return { ok: false, status: res.status, ...data };
         return data;
       }
@@ -481,8 +500,8 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) return { ok: false, message: data.message || "挂上祝福失败" };
+        const data = await safeParseJson(res, "挂上祝福失败，请稍后重试");
+        if (!res.ok || !data.ok) return { ok: false, status: res.status, message: data.message || "挂上祝福失败" };
         return data;
       }
       const db = loadLocalDb();
@@ -518,7 +537,9 @@
             body: JSON.stringify({ reply }),
           }
         );
-        return res.json();
+        const data = await safeParseJson(res, "保存回复失败，请稍后重试");
+        if (!res.ok || !data.ok) return { ok: false, status: res.status, message: data.message || "保存回复失败" };
+        return data;
       }
       const db = loadLocalDb();
       const tree = db[code];
@@ -539,7 +560,9 @@
             headers: { "X-Owner-Token": ownerToken },
           }
         );
-        return res.json();
+        const data = await safeParseJson(res, "移除失败，请稍后重试");
+        if (!res.ok || !data.ok) return { ok: false, status: res.status, message: data.message || "移除失败" };
+        return data;
       }
       const db = loadLocalDb();
       const tree = db[code];
@@ -556,7 +579,9 @@
           headers: { "Content-Type": "application/json", "X-Owner-Token": ownerToken },
           body: JSON.stringify(patch),
         });
-        return res.json();
+        const data = await safeParseJson(res, "保存设置失败，请稍后重试");
+        if (!res.ok || !data.ok) return { ok: false, status: res.status, message: data.message || "保存设置失败" };
+        return data;
       }
       const db = loadLocalDb();
       const tree = db[code];
@@ -674,6 +699,9 @@
   let createAvatarDataUrl = "";
   let manageAvatarDataUrl = null; // null = untouched, "" = cleared, "data:..." = new avatar
   let countdownTimer = null;
+  let lastAutoUnlockSyncAt = 0;
+  let autoUnlockSyncing = false;
+  let isSubmittingHang = false;
 
   const MAX_AVATAR_FILE_BYTES = 10 * 1024 * 1024;
   const MAX_AVATAR_DATA_URL_LEN = 65000;
@@ -1207,18 +1235,32 @@
     const diff = unlockMs - Date.now();
     const unlockedNow = simulateUnlocked || diff <= 0;
 
-    if (unlockedNow !== currentUnlocked && backendMode === "local") {
-      // Automatically reload local tree once countdown reaches 0
-      loadTree(currentCode, { preservePage: true });
-      return;
+    if (unlockedNow !== currentUnlocked) {
+      if (backendMode === "local") {
+        loadTree(currentCode, { preservePage: true });
+        return;
+      }
+      if (unlockedNow && !currentUnlocked && !autoUnlockSyncing && Date.now() - lastAutoUnlockSyncAt >= 5000) {
+        autoUnlockSyncing = true;
+        lastAutoUnlockSyncAt = Date.now();
+        loadTree(currentCode, { preservePage: true }).finally(() => {
+          autoUnlockSyncing = false;
+        });
+      }
     }
 
-    if (unlockedNow) {
+    if (currentUnlocked || (backendMode === "local" && unlockedNow)) {
       elUnlockBadge.classList.add("is-unlocked");
       if (elLockIcon) elLockIcon.textContent = "🔓";
       if (elUnlockText) elUnlockText.textContent = "已到拆开时间 · 点击树上挂件拆信";
       elCountdown.textContent = `共收到 ${currentTree.ornaments.length} 份温暖祝福`;
       if (elMetaLock) elMetaLock.textContent = "已解锁可拆开";
+    } else if (unlockedNow) {
+      elUnlockBadge.classList.remove("is-unlocked");
+      if (elLockIcon) elLockIcon.textContent = "⏳";
+      if (elUnlockText) elUnlockText.textContent = "已到拆开时间 · 正在同步拆信…";
+      elCountdown.textContent = "正在等待服务端解锁祝福正文…";
+      if (elMetaLock) elMetaLock.textContent = "正在同步解锁";
     } else {
       elUnlockBadge.classList.remove("is-unlocked");
       if (elLockIcon) elLockIcon.textContent = "🔒";
@@ -1251,10 +1293,13 @@
     if (elMetaCode) elMetaCode.textContent = currentTree.code;
     if (elMetaCount) elMetaCount.textContent = String(currentTree.ornaments.length);
 
-    // Pagination when > 12 ornaments
+    // Pagination when > 12 ornaments (capped at MAX_PAGES = 10 / 120 ornaments)
     const maxSlot = currentTree.ornaments.reduce((mx, o) => Math.max(mx, o.slot), -1);
-    const totalPages = Math.max(1, Math.floor(Math.max(maxSlot, 0) / SLOTS_PER_PAGE) + 1);
-    const showNextBlankPage = currentTree.ornaments.length >= totalPages * SLOTS_PER_PAGE;
+    const totalPages = Math.min(MAX_PAGES, Math.max(1, Math.floor(Math.max(maxSlot, 0) / SLOTS_PER_PAGE) + 1));
+    const showNextBlankPage =
+      currentTree.ornaments.length < MAX_ORNAMENTS_PER_TREE &&
+      currentTree.ornaments.length >= totalPages * SLOTS_PER_PAGE &&
+      totalPages < MAX_PAGES;
     const pageCount = showNextBlankPage ? totalPages + 1 : totalPages;
     if (currentPage < 0) currentPage = 0;
     if (currentPage >= pageCount) currentPage = pageCount - 1;
@@ -1275,7 +1320,14 @@
       }
     });
 
-    if (elSlots) {
+    document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".modal-backdrop:not([hidden])").forEach((m) => {
+      m.hidden = true;
+    });
+  });
+
+  if (elSlots) {
       elSlots.innerHTML = SLOT_COORDS.map((pos, idx) => {
         const globalSlot = pageStart + idx;
         const orn = slotMap.get(idx);
@@ -1355,6 +1407,10 @@
       ui.showToast("树主已暂停接收新祝福");
       return;
     }
+    if ((currentTree.ornaments || []).length >= MAX_ORNAMENTS_PER_TREE) {
+      ui.showToast("这棵圣诞树已经挂满 120 份祝福啦");
+      return;
+    }
     pendingSlotIndex = typeof slotIndex === "number" ? slotIndex : null;
     if (elHangAnon) {
       elHangAnon.disabled = !currentTree.allowAnonymous;
@@ -1388,7 +1444,12 @@
           <p style="margin:0;font-size:0.8rem;color:var(--muted);">挂上时间：${escapeHtml(createdStr)}</p>
         </div>`;
       if (elViewOwnerActions) elViewOwnerActions.hidden = !currentIsOwner;
-      if (elOwnerReplyInput) elOwnerReplyInput.disabled = true;
+      if (elOwnerReplyInput) {
+        elOwnerReplyInput.disabled = true;
+        elOwnerReplyInput.value = "";
+      }
+      const replySubmitBtn = elOwnerReplyForm ? elOwnerReplyForm.querySelector('button[type="submit"]') : null;
+      if (replySubmitBtn) replySubmitBtn.disabled = true;
     } else if (orn.lockedPrivate) {
       elViewBody.innerHTML = `
         <div class="letter-box letter-sealed-state">
@@ -1420,6 +1481,8 @@
         elOwnerReplyInput.disabled = false;
         elOwnerReplyInput.value = orn.ownerReply || "";
       }
+      const replySubmitBtn = elOwnerReplyForm ? elOwnerReplyForm.querySelector('button[type="submit"]') : null;
+      if (replySubmitBtn) replySubmitBtn.disabled = false;
     }
     openModal("modal-view");
   }
@@ -1982,10 +2045,22 @@
     const clean = String(code || "ESMO26").trim().toUpperCase();
     const passcodes = getSavedPasscodes();
     const ownerToken = passcodes[clean] || "";
-    const res = await TREE_API_ADAPTER.getTree(clean, ownerToken);
+    let res;
+    try {
+      res = await TREE_API_ADAPTER.getTree(clean, ownerToken);
+    } catch {
+      ui.showToast("网络请求失败，请稍后重试");
+      return { ok: false, status: 0, message: "网络请求失败" };
+    }
     if (!res.ok) {
-      ui.showToast(res.message || "加载圣诞树失败");
-      return false;
+      if (!options.silentError) {
+        ui.showToast(res.message || "加载圣诞树失败");
+      }
+      return { ok: false, status: res.status || 0, message: res.message || "加载圣诞树失败" };
+    }
+    // Automatically clear stale cached ownerToken so repeated page loads never trip 429 rate limits
+    if (ownerToken && !res.isOwner && !options.keepStaleToken) {
+      savePasscode(clean, "");
     }
     const sameTree = Boolean(currentTree && currentTree.code === res.tree.code);
     currentCode = res.tree.code;
@@ -2001,7 +2076,7 @@
     updateUrlParam(currentCode);
     renderTreeStage();
     syncManageModalState();
-    return true;
+    return { ok: true, status: 200, isOwner: currentIsOwner };
   }
 
   function syncManageModalState() {
@@ -2038,6 +2113,13 @@
     if (e.target.classList && e.target.classList.contains("modal-backdrop")) {
       e.target.hidden = true;
     }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".modal-backdrop:not([hidden])").forEach((m) => {
+      m.hidden = true;
+    });
   });
 
   if (elSlots) {
@@ -2103,7 +2185,7 @@
   if (elHangForm) {
     elHangForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!currentTree) return;
+      if (!currentTree || isSubmittingHang) return;
       const msg = (elHangMessage ? elHangMessage.value : "").trim();
       if (!msg) {
         ui.showToast("请先写下你的祝福语");
@@ -2114,33 +2196,49 @@
       const privateToOwner = Boolean(elHangPrivate && elHangPrivate.checked);
 
       const submittedSlot = pendingSlotIndex;
-      const res = await TREE_API_ADAPTER.addOrnament(currentCode, {
-        slot: submittedSlot,
-        ornamentType: selectedOrnamentType,
-        senderName,
-        anonymous,
-        privateToOwner,
-        message: msg,
-      });
-      if (!res.ok) {
-        ui.showToast(res.message || "挂上祝福失败，请重试");
-        return;
+      const submitBtn = document.getElementById("btn-submit-hang");
+      isSubmittingHang = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "正在挂上圣诞树…";
       }
-      const placedSlot = Number.isInteger(res.slot)
-        ? res.slot
-        : res.ornament && Number.isInteger(res.ornament.slot)
-          ? res.ornament.slot
-          : submittedSlot;
-      const targetPage = Number.isInteger(placedSlot) && placedSlot >= 0
-        ? Math.floor(placedSlot / SLOTS_PER_PAGE)
-        : currentPage;
-      pendingSlotIndex = null;
-      elHangForm.reset();
-      if (elHangCharCount) elHangCharCount.textContent = "0";
-      if (elHangSender) elHangSender.disabled = false;
-      closeModal("modal-hang");
-      await loadTree(currentCode, { targetPage });
-      ui.showToast("祝福已封存并挂上圣诞树！");
+      try {
+        const res = await TREE_API_ADAPTER.addOrnament(currentCode, {
+          slot: submittedSlot,
+          ornamentType: selectedOrnamentType,
+          senderName,
+          anonymous,
+          privateToOwner,
+          message: msg,
+        });
+        if (!res.ok) {
+          ui.showToast(res.message || "挂上祝福失败，请重试");
+          return;
+        }
+        const placedSlot = Number.isInteger(res.slot)
+          ? res.slot
+          : res.ornament && Number.isInteger(res.ornament.slot)
+            ? res.ornament.slot
+            : submittedSlot;
+        const targetPage = Number.isInteger(placedSlot) && placedSlot >= 0
+          ? Math.floor(placedSlot / SLOTS_PER_PAGE)
+          : currentPage;
+        pendingSlotIndex = null;
+        elHangForm.reset();
+        if (elHangCharCount) elHangCharCount.textContent = "0";
+        if (elHangSender) elHangSender.disabled = false;
+        closeModal("modal-hang");
+        await loadTree(currentCode, { targetPage });
+        ui.showToast("祝福已封存并挂上圣诞树！");
+      } catch {
+        ui.showToast("网络请求失败，请稍后重试");
+      } finally {
+        isSubmittingHang = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "封存并挂上圣诞树";
+        }
+      }
     });
   }
 
@@ -2336,12 +2434,18 @@
 
       let unlockAt = defaultChristmasEveIso();
       if (preset === "xmas00") {
-        const y = new Date().getFullYear();
-        unlockAt = new Date(`${y}-12-25T00:00:00+08:00`).toISOString();
+        unlockAt = defaultChristmasDayIso();
       } else if (preset === "now") {
         unlockAt = new Date(Date.now() - 60000).toISOString();
-      } else if (preset === "custom" && elCreateCustomInput && elCreateCustomInput.value) {
-        unlockAt = new Date(elCreateCustomInput.value).toISOString();
+      } else if (preset === "custom") {
+        const rawCustom = elCreateCustomInput ? elCreateCustomInput.value : "";
+        const customDate = rawCustom ? new Date(rawCustom) : null;
+        if (!customDate || Number.isNaN(customDate.getTime())) {
+          ui.showToast("请选择有效的自定义拆开时间");
+          if (elCreateCustomInput) elCreateCustomInput.focus();
+          return;
+        }
+        unlockAt = customDate.toISOString();
       }
 
       if (btnSubmitCreate) {
@@ -2484,13 +2588,25 @@
       e.preventDefault();
       const pass = (elManagePasscodeInput ? elManagePasscodeInput.value : "").trim();
       if (!pass) return;
-      savePasscode(currentCode, pass);
-      await loadTree(currentCode, { preservePage: true });
-      if (currentIsOwner) {
-        ui.showToast("树主身份验证成功！");
-      } else {
-        savePasscode(currentCode, "");
-        ui.showToast("管理口令不匹配，请核对后重试");
+      const authBtn = elManageAuthForm.querySelector('button[type="submit"]');
+      if (authBtn) authBtn.disabled = true;
+      try {
+        savePasscode(currentCode, pass);
+        const result = await loadTree(currentCode, { preservePage: true, silentError: true });
+        if (result.ok && currentIsOwner) {
+          ui.showToast("树主身份验证成功！");
+        } else {
+          savePasscode(currentCode, "");
+          if (result.status === 429) {
+            ui.showToast(result.message || "口令尝试过于频繁，请 10 分钟后再试");
+          } else if (!result.ok) {
+            ui.showToast(result.message || "验证失败，请稍后重试");
+          } else {
+            ui.showToast("管理口令不匹配，请核对后重试");
+          }
+        }
+      } finally {
+        if (authBtn) authBtn.disabled = false;
       }
     });
   }
@@ -2504,16 +2620,31 @@
       const accepting = Boolean(document.getElementById("manage-accepting")?.checked);
       const allowAnonymous = Boolean(document.getElementById("manage-allow-anon")?.checked);
       const patch = { title, accepting, allowAnonymous };
-      if (unlockRaw) patch.unlockAt = new Date(unlockRaw).toISOString();
-      if (manageAvatarDataUrl !== null) patch.ownerAvatarDataUrl = manageAvatarDataUrl;
-      const res = await TREE_API_ADAPTER.updateTree(currentCode, patch, token);
-      if (!res.ok) {
-        ui.showToast(res.message || "保存设置失败");
-        return;
+      if (unlockRaw) {
+        const unlockDate = new Date(unlockRaw);
+        if (Number.isNaN(unlockDate.getTime())) {
+          ui.showToast("拆开时间格式无效，请重新选择");
+          return;
+        }
+        patch.unlockAt = unlockDate.toISOString();
       }
-      closeModal("modal-manage");
-      await loadTree(currentCode, { preservePage: true });
-      ui.showToast("圣诞树设置已更新");
+      if (manageAvatarDataUrl !== null) patch.ownerAvatarDataUrl = manageAvatarDataUrl;
+      const saveBtn = elManageSettingsForm.querySelector('button[type="submit"]');
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const res = await TREE_API_ADAPTER.updateTree(currentCode, patch, token);
+        if (!res.ok) {
+          ui.showToast(res.message || "保存设置失败");
+          return;
+        }
+        closeModal("modal-manage");
+        await loadTree(currentCode, { preservePage: true });
+        ui.showToast("圣诞树设置已更新");
+      } catch {
+        ui.showToast("网络请求失败，请稍后重试");
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
     });
   }
 
@@ -2531,31 +2662,52 @@
     elOwnerReplyForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!viewingOrnamentId) return;
-      const reply = (elOwnerReplyInput ? elOwnerReplyInput.value : "").trim();
-      const token = getSavedPasscodes()[currentCode] || "";
-      const res = await TREE_API_ADAPTER.replyOrnament(currentCode, viewingOrnamentId, reply, token);
-      if (!res.ok) {
-        ui.showToast(res.message || "保存回复失败");
+      const targetOrn = currentTree && (currentTree.ornaments || []).find((o) => o.id === viewingOrnamentId);
+      if (targetOrn && targetOrn.sealed) {
+        ui.showToast("尚未到拆开时间，拆开后即可回复祝福");
         return;
       }
-      await loadTree(currentCode, { preservePage: true });
-      openViewModal(viewingOrnamentId);
-      ui.showToast("树主回复已保存");
+      const reply = (elOwnerReplyInput ? elOwnerReplyInput.value : "").trim();
+      const token = getSavedPasscodes()[currentCode] || "";
+      const replyBtn = elOwnerReplyForm.querySelector('button[type="submit"]');
+      if (replyBtn) replyBtn.disabled = true;
+      try {
+        const res = await TREE_API_ADAPTER.replyOrnament(currentCode, viewingOrnamentId, reply, token);
+        if (!res.ok) {
+          ui.showToast(res.message || "保存回复失败");
+          return;
+        }
+        await loadTree(currentCode, { preservePage: true });
+        openViewModal(viewingOrnamentId);
+        ui.showToast("树主回复已保存");
+      } catch {
+        ui.showToast("网络请求失败，请稍后重试");
+      } finally {
+        if (replyBtn) replyBtn.disabled = false;
+      }
     });
   }
 
   if (btnDeleteOrnament) {
     btnDeleteOrnament.addEventListener("click", async () => {
       if (!viewingOrnamentId) return;
+      if (!window.confirm("确认永久移除这个挂件祝福？移除后无法恢复。")) return;
       const token = getSavedPasscodes()[currentCode] || "";
-      const res = await TREE_API_ADAPTER.deleteOrnament(currentCode, viewingOrnamentId, token);
-      if (!res.ok) {
-        ui.showToast(res.message || "移除失败");
-        return;
+      btnDeleteOrnament.disabled = true;
+      try {
+        const res = await TREE_API_ADAPTER.deleteOrnament(currentCode, viewingOrnamentId, token);
+        if (!res.ok) {
+          ui.showToast(res.message || "移除失败");
+          return;
+        }
+        closeModal("modal-view");
+        await loadTree(currentCode, { preservePage: true });
+        ui.showToast("已移除该挂件");
+      } catch {
+        ui.showToast("网络请求失败，请稍后重试");
+      } finally {
+        btnDeleteOrnament.disabled = false;
       }
-      closeModal("modal-view");
-      await loadTree(currentCode, { preservePage: true });
-      ui.showToast("已移除该挂件");
     });
   }
 
@@ -2569,8 +2721,8 @@
         ui.showToast("请输入树号");
         return;
       }
-      const ok = await loadTree(target);
-      if (ok) {
+      const result = await loadTree(target);
+      if (result.ok) {
         lookupInput.value = "";
         ui.showToast(`已到达 ${target} 的圣诞树`);
       }
@@ -2625,7 +2777,7 @@
     const requested = (STANDALONE_CFG && STANDALONE_CFG.code) || (params.get("tree") || "").trim().toUpperCase();
     const initialCode = requested || "ESMO26";
     const loaded = await loadTree(initialCode);
-    if (!loaded && !STANDALONE_CFG && initialCode !== "ESMO26") {
+    if (!loaded.ok && !STANDALONE_CFG && initialCode !== "ESMO26") {
       await loadTree("ESMO26");
     }
 

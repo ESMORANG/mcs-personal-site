@@ -1,5 +1,76 @@
 const DEFAULT_UPSTREAM_API_BASE = "https://passai.vip";
 const UPSTREAM_TIMEOUT_MS = 25000;
+const MAX_POST_BODY_BYTES = 16 * 1024;
+const RATE_WINDOW_MS = 5 * 60 * 1000;
+const RATE_LIMIT_LOOKUP_MAX = 40;
+const RATE_LIMIT_WRITE_MAX = 120;
+const RATE_MAP_MAX_KEYS = 2000;
+
+const rateBuckets = new Map();
+
+export function resetProxyRateLimits() {
+  rateBuckets.clear();
+}
+
+export function normalizeRateLimitIp(rawIp) {
+  let ip = String(rawIp || "").trim();
+  if (!ip) return "unknown";
+  if (ip.startsWith("[") && ip.endsWith("]")) ip = ip.slice(1, -1);
+  const zoneIdx = ip.indexOf("%");
+  if (zoneIdx !== -1) ip = ip.slice(0, zoneIdx);
+  if (!ip.includes(":")) return ip.slice(0, 64);
+
+  const lower = ip.toLowerCase();
+  const mappedV4 = lower.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (mappedV4) return mappedV4[1];
+
+  const dblIdx = lower.indexOf("::");
+  let groups = [];
+  if (dblIdx !== -1) {
+    if (lower.indexOf("::", dblIdx + 2) !== -1) return lower.slice(0, 64);
+    const leftRaw = lower.slice(0, dblIdx);
+    const rightRaw = lower.slice(dblIdx + 2);
+    const left = leftRaw ? leftRaw.split(":") : [];
+    const right = rightRaw ? rightRaw.split(":") : [];
+    const fill = 8 - (left.length + right.length);
+    if (fill < 1) return lower.slice(0, 64);
+    groups = [...left, ...Array(fill).fill("0"), ...right];
+  } else {
+    groups = lower.split(":");
+  }
+  if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) {
+    return lower.slice(0, 64);
+  }
+  const prefix = groups
+    .slice(0, 4)
+    .map((g) => g.padStart(4, "0"))
+    .join(":");
+  return `${prefix}::/64`;
+}
+
+function checkEdgeRateLimit(request, scope, maxAllowed) {
+  const ip = normalizeRateLimitIp(request.headers.get("CF-Connecting-IP") || "");
+  if (ip === "unknown") return true;
+  const key = `${scope}:${ip}`;
+  const now = Date.now();
+  if (rateBuckets.size > RATE_MAP_MAX_KEYS) {
+    for (const [k, tsList] of rateBuckets.entries()) {
+      const kept = tsList.filter((t) => now - t < RATE_WINDOW_MS);
+      if (kept.length === 0) rateBuckets.delete(k);
+      else rateBuckets.set(k, kept);
+    }
+  }
+  const existing = (rateBuckets.get(key) || []).filter(
+    (t) => now - t < RATE_WINDOW_MS,
+  );
+  if (existing.length >= maxAllowed) {
+    rateBuckets.set(key, existing);
+    return false;
+  }
+  existing.push(now);
+  rateBuckets.set(key, existing);
+  return true;
+}
 
 export function resolveUpstreamBase(configuredBase) {
   try {
@@ -23,6 +94,8 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
       "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
       "Referrer-Policy": "strict-origin-when-cross-origin",
       ...extraHeaders,
     },
@@ -31,7 +104,91 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
 
 function sanitizeText(value, maxLen = 512) {
   if (typeof value !== "string") return "";
-  return value.trim().slice(0, maxLen);
+  return value
+    .replace(/[\x00-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069]/g, "")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function sanitizeSecretInput(value, maxLen = 256) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/[\x00-\x1F\x7F]/g, "")
+    .slice(0, maxLen);
+}
+
+function validateSameOriginWrite(request, incomingUrl) {
+  const origin = (request.headers.get("Origin") || "").trim();
+  if (origin && origin !== incomingUrl.origin) {
+    return { ok: false, status: 403, error: "请求来源不被允许" };
+  }
+  const fetchSite = (request.headers.get("Sec-Fetch-Site") || "")
+    .trim()
+    .toLowerCase();
+  if (fetchSite === "cross-site") {
+    return { ok: false, status: 403, error: "禁止跨站写请求" };
+  }
+  const contentType = (request.headers.get("Content-Type") || "")
+    .trim()
+    .toLowerCase();
+  if (!/^application\/json(?:\s*;|$)/.test(contentType)) {
+    return {
+      ok: false,
+      status: 415,
+      error: "仅支持 application/json 请求",
+    };
+  }
+  return { ok: true };
+}
+
+async function readJsonBodyWithLimit(request, maxBytes) {
+  const contentLen = request.headers.get("Content-Length");
+  if (contentLen !== null) {
+    const declared = Number(contentLen);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      return { ok: false, status: 413, error: "请求内容过大" };
+    }
+  }
+  if (!request.body) {
+    return { ok: false, status: 400, error: "请求体不能为空" };
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          try {
+            await reader.cancel();
+          } catch {}
+          return { ok: false, status: 413, error: "请求内容过大" };
+        }
+        chunks.push(value);
+      }
+    }
+  } catch {
+    return { ok: false, status: 400, error: "读取请求体失败" };
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const ch of chunks) {
+    merged.set(ch, offset);
+    offset += ch.byteLength;
+  }
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(merged);
+    const data = JSON.parse(text);
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { ok: false, status: 400, error: "请求体格式无效" };
+    }
+    return { ok: true, data };
+  } catch {
+    return { ok: false, status: 400, error: "请求体必须是合法 JSON" };
+  }
 }
 
 async function fetchUpstreamJson(targetUrl, init, fetchImpl = fetch) {
@@ -101,6 +258,18 @@ export async function handleApiOrders(request, env = {}, fetchImpl = fetch) {
     upstreamUrl.searchParams.set("realtimeStats", "1");
     upstreamUrl.searchParams.set("channel", "sub3");
   } else if (checkCard) {
+    if (checkCard.length < 4) {
+      return jsonResponse(
+        { success: false, error: "卡密格式过短，请核对后重试" },
+        400,
+      );
+    }
+    if (!checkEdgeRateLimit(request, "orders-check", RATE_LIMIT_LOOKUP_MAX)) {
+      return jsonResponse(
+        { success: false, error: "预检请求过于频繁，请 5 分钟后再试" },
+        429,
+      );
+    }
     upstreamUrl.searchParams.set("checkCard", checkCard);
     upstreamUrl.searchParams.set("channel", "sub3");
   } else {
@@ -126,10 +295,10 @@ export async function handleApiGeminiPro(
   fetchImpl = fetch,
 ) {
   const method = (request.method || "GET").toUpperCase();
+  const incoming = new URL(request.url);
   const upstreamBase = resolveUpstreamBase(env?.UPSTREAM_API_BASE);
 
   if (method === "GET") {
-    const incoming = new URL(request.url);
     const mode = sanitizeText(incoming.searchParams.get("mode"), 32);
     const q = sanitizeText(incoming.searchParams.get("q"), 128);
     const orderIds = sanitizeText(incoming.searchParams.get("orderIds"), 2048);
@@ -145,6 +314,21 @@ export async function handleApiGeminiPro(
       }
       upstreamUrl.searchParams.set("mode", mode);
     } else if (q) {
+      if (q.length < 4) {
+        return jsonResponse(
+          {
+            success: false,
+            error: "查询关键字过短，请输入完整的邮箱、卡密或单号",
+          },
+          400,
+        );
+      }
+      if (!checkEdgeRateLimit(request, "geminipro-q", RATE_LIMIT_LOOKUP_MAX)) {
+        return jsonResponse(
+          { success: false, error: "查询过于频繁，请 5 分钟后再试" },
+          429,
+        );
+      }
       upstreamUrl.searchParams.set("q", q);
     } else if (orderIds) {
       const cleanedIds = orderIds
@@ -177,22 +361,28 @@ export async function handleApiGeminiPro(
   }
 
   if (method === "POST") {
-    let body;
-    try {
-      body = await request.json();
-    } catch {
+    const originCheck = validateSameOriginWrite(request, incoming);
+    if (!originCheck.ok) {
       return jsonResponse(
-        { success: false, error: "请求体必须是合法 JSON" },
-        400,
+        { success: false, error: originCheck.error },
+        originCheck.status,
+      );
+    }
+    if (!checkEdgeRateLimit(request, "geminipro-post", RATE_LIMIT_WRITE_MAX)) {
+      return jsonResponse(
+        { success: false, error: "提交请求过于频繁，请稍后再试" },
+        429,
       );
     }
 
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
+    const parsedBody = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES);
+    if (!parsedBody.ok) {
       return jsonResponse(
-        { success: false, error: "请求体格式无效" },
-        400,
+        { success: false, error: parsedBody.error },
+        parsedBody.status,
       );
     }
+    const body = parsedBody.data;
 
     const action = sanitizeText(body.action || "submit_sub3", 32);
     let forwardPayload;
@@ -200,8 +390,7 @@ export async function handleApiGeminiPro(
     if (action === "submit_sub3") {
       const cardCode = sanitizeText(body.cardCode, 128);
       const email = sanitizeText(body.email, 254);
-      const password =
-        typeof body.password === "string" ? body.password.slice(0, 256) : "";
+      const password = sanitizeSecretInput(body.password, 256);
       const twofa = sanitizeText(body.twofa, 256);
       const recoveryEmail = sanitizeText(body.recovery_email, 254);
 
@@ -218,6 +407,23 @@ export async function handleApiGeminiPro(
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return jsonResponse(
           { success: false, error: "Google 账号邮箱格式不正确" },
+          400,
+        );
+      }
+
+      if (/^\d{6}$/.test(twofa.replace(/\s+/g, ""))) {
+        return jsonResponse(
+          {
+            success: false,
+            error: "请填写 16～32 位 2FA 密钥或 8 位备用码，不要填写 6 位动态验证码",
+          },
+          400,
+        );
+      }
+
+      if (recoveryEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)) {
+        return jsonResponse(
+          { success: false, error: "辅助邮箱格式不正确" },
           400,
         );
       }

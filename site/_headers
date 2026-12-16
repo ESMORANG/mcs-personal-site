@@ -9,6 +9,8 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'self'
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()
 
 # 2. Production domain HSTS (without includeSubDomains to keep subdomain flexibility & safe rollback)
 https://esmorang.dev/*

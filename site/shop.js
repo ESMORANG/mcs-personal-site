@@ -211,6 +211,14 @@
     }
   }
 
+  async function safeParseJson(res, fallbackMsg = "服务响应异常，请稍后重试") {
+    try {
+      return await res.json();
+    } catch {
+      return { ok: false, message: fallbackMsg };
+    }
+  }
+
   // Scheme B Invite Adapter connected to Cloudflare Worker + Durable Objects
   const INVITE_ADAPTER = {
     mode: "scheme_b_worker",
@@ -220,9 +228,9 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
       });
-      const data = await res.json();
+      const data = await safeParseJson(res, "校验服务返回异常，请稍后重试");
       if (!res.ok || !data.ok) {
-        return { ok: false, message: data.message || "邀请码无效或已失效，请核对后重试" };
+        return { ok: false, status: res.status, message: data.message || "邀请码无效或已失效，请核对后重试" };
       }
       return data;
     },
@@ -232,7 +240,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const data = await safeParseJson(res, "发卡服务返回异常，请稍后重试");
       if (!res.ok || !data.ok) {
         return { ok: false, status: res.status, ...data };
       }
@@ -244,7 +252,7 @@
         cache: "no-store",
         headers: { "X-Poll-Token": String(token || "") },
       });
-      return res.json();
+      return safeParseJson(res, "查询订单状态异常");
     },
   };
   window.ESMORANG_INVITE_ADAPTER = INVITE_ADAPTER;
@@ -442,7 +450,12 @@
         }
       }
 
-      const safeJson = JSON.stringify(data).replace(/<\/script>/gi, "<\\/script>");
+      const safeJson = JSON.stringify(data)
+        .replace(/</g, "\\u003c")
+        .replace(/>/g, "\\u003e")
+        .replace(/&/g, "\\u0026")
+        .replace(/\u2028/g, "\\u2028")
+        .replace(/\u2029/g, "\\u2029");
       let patchedHtml = rawHtml.replace(re, () => `${match[1]}${safeJson}${match[3]}`);
       if (fontMeta) {
         patchedHtml = patchTemplateFont(patchedHtml, fontMeta);
@@ -733,7 +746,20 @@
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
-          uploadedPhotoDataUrl = c.toDataURL("image/jpeg", 0.85);
+          let encodedPhoto = c.toDataURL("image/jpeg", 0.85);
+          if (encodedPhoto.length > 3.6 * 1024 * 1024) {
+            encodedPhoto = c.toDataURL("image/jpeg", 0.72);
+          }
+          if (encodedPhoto.length > 3.9 * 1024 * 1024) {
+            uploadedPhotoDataUrl = null;
+            uploadedPhotoName = "";
+            custPhoto.value = "";
+            if (btnClearPhoto) btnClearPhoto.hidden = true;
+            if (custPhotoHint) custPhotoHint.textContent = "压缩后的照片体积仍超过 3MB 上限，请换一张照片";
+            ui.showToast("照片压缩后仍过大，请换一张小一点的图片");
+            return;
+          }
+          uploadedPhotoDataUrl = encodedPhoto;
           uploadedPhotoName = file.name;
           if (btnClearPhoto) btnClearPhoto.hidden = false;
           if (custPhotoHint) custPhotoHint.textContent = `已加载自选照片：${file.name}`;
@@ -814,6 +840,18 @@
     });
   }
 
+  if (inviteInput) {
+    inviteInput.addEventListener("input", () => {
+      const currentRaw = inviteInput.value.trim().toUpperCase();
+      if (verifiedInviteCode && currentRaw !== verifiedInviteCode) {
+        lockCustomizer();
+        if (inviteStatus) {
+          inviteStatus.textContent = "邀请码已更改，请重新点击「验证邀请码」。";
+        }
+      }
+    });
+  }
+
   if (btnRedeemSubmit) {
     btnRedeemSubmit.addEventListener("click", async () => {
       if (!verifiedInviteCode || !verifiedToken) {
@@ -828,6 +866,15 @@
         ui.showToast("请先写下祝福语");
         return;
       }
+      if (msgVal.length > 500) {
+        ui.showToast("祝福语请控制在 500 字以内");
+        return;
+      }
+      const sigVal = (custSignature ? custSignature.value : "").trim() || "ESMORANG";
+      if (sigVal.length > 24) {
+        ui.showToast("背面署名请控制在 24 字以内");
+        return;
+      }
 
       btnRedeemSubmit.disabled = true;
       btnRedeemSubmit.textContent = "正在生成链接…";
@@ -838,7 +885,7 @@
           style: selectedSlug,
           fontId: selectedFontId,
           message: msgVal,
-          signature: (custSignature ? custSignature.value : "").trim() || "ESMORANG",
+          signature: sigVal,
           foil: custFoil ? custFoil.value : "gold",
           effects: buildEffectsConfig(),
           photoDataUrl: uploadedPhotoDataUrl,
@@ -848,6 +895,10 @@
             saveHistoryItem({ slug: res.slug || "", cardUrl: res.cardUrl, ready: true });
             showRecoveredBanner(res.cardUrl, "该邀请码已使用，上次生成的链接：");
             lockCustomizer();
+          } else if (res.status === 403) {
+            lockCustomizer();
+            if (inviteStatus) inviteStatus.textContent = res.message || "验证会话已过期，请重新验证邀请码。";
+            if (inviteInput) inviteInput.focus();
           } else {
             btnRedeemSubmit.disabled = false;
             btnRedeemSubmit.textContent = "提交并生成我的独立贺卡链接";

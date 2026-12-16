@@ -31,7 +31,11 @@ const CLIENT_SCRIPT = `
     pollCountdown: POLL_INTERVAL_SEC,
     batchRunning: false,
     batchStopRequested: false,
-    tickerIdx: 0
+    tickerIdx: 0,
+    checkSeq: 0,
+    querySeq: 0,
+    pollSeq: 0,
+    pollInFlight: false
   };
 
   var TICKER_MESSAGES = [
@@ -50,7 +54,17 @@ const CLIENT_SCRIPT = `
       var arr = JSON.parse(raw);
       if (!Array.isArray(arr)) return [];
       return arr
-        .filter(function (item) { return item && typeof item.id === "string" && item.id.trim(); })
+        .filter(function (item) {
+          return item && (typeof item.id === "string" || typeof item.id === "number") && String(item.id).trim();
+        })
+        .map(function (item) {
+          return {
+            id: String(item.id).trim(),
+            cardCode: typeof item.cardCode === "string" ? item.cardCode : "",
+            orderNo: typeof item.orderNo === "string" ? item.orderNo : "",
+            email: typeof item.email === "string" ? item.email : ""
+          };
+        })
         .slice(0, 40);
     } catch (e) {
       return [];
@@ -63,15 +77,22 @@ const CLIENT_SCRIPT = `
     } catch (e) {}
   }
 
+  function normalizeOrderId(id) {
+    if (id == null) return "";
+    return String(id).trim();
+  }
+
   function rememberOrder(order, cardCode) {
-    if (!order || !order.id) return;
-    state.ordersMap[order.id] = Object.assign({}, state.ordersMap[order.id] || {}, order);
-    var idx = state.tracked.findIndex(function (t) { return t.id === order.id; });
+    var oid = order ? normalizeOrderId(order.id) : "";
+    if (!oid) return;
+    var normalized = Object.assign({}, order, { id: oid });
+    state.ordersMap[oid] = Object.assign({}, state.ordersMap[oid] || {}, normalized);
+    var idx = state.tracked.findIndex(function (t) { return normalizeOrderId(t.id) === oid; });
     var entry = {
-      id: order.id,
-      cardCode: cardCode || order.cardCode || (idx >= 0 ? state.tracked[idx].cardCode : ""),
-      orderNo: order.orderNo || "",
-      email: order.email || ""
+      id: oid,
+      cardCode: cardCode || normalized.cardCode || (idx >= 0 ? state.tracked[idx].cardCode : ""),
+      orderNo: normalized.orderNo || "",
+      email: normalized.email || ""
     };
     if (idx >= 0) {
       state.tracked.splice(idx, 1);
@@ -83,7 +104,8 @@ const CLIENT_SCRIPT = `
 
   function getStoredCardCode(order) {
     if (order && order.cardCode) return order.cardCode;
-    var found = state.tracked.find(function (t) { return t.id === order.id; });
+    var oid = order ? normalizeOrderId(order.id) : "";
+    var found = state.tracked.find(function (t) { return normalizeOrderId(t.id) === oid; });
     return found ? found.cardCode : "";
   }
 
@@ -244,11 +266,13 @@ const CLIENT_SCRIPT = `
       setCardStatus("", "");
       return null;
     }
+    var mySeq = ++state.checkSeq;
     var btn = $("checkCardBtn");
     btn.disabled = true;
     btn.textContent = "检测中...";
     try {
       var res = await apiJson("/api/orders?checkCard=" + encodeURIComponent(trimmed) + "&channel=sub3");
+      if (mySeq !== state.checkSeq) return null;
       var d = res.data || {};
       if (d.valid && d.card) {
         var c = d.card;
@@ -261,11 +285,14 @@ const CLIENT_SCRIPT = `
       setCardStatus("err", d.message || d.error || "卡密无效或不属于 3 个月代开通道");
       return d;
     } catch (err) {
+      if (mySeq !== state.checkSeq) return null;
       setCardStatus("err", err.message || "卡密预检失败，请稍后重试");
       return null;
     } finally {
-      btn.disabled = false;
-      btn.textContent = "预检卡密";
+      if (mySeq === state.checkSeq) {
+        btn.disabled = false;
+        btn.textContent = "预检卡密";
+      }
     }
   }
 
@@ -349,6 +376,10 @@ const CLIENT_SCRIPT = `
       setAlert(alertEl, "err", "请输入 Google 账号密码。");
       return;
     }
+    if (recoveryEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recoveryEmail)) {
+      setAlert(alertEl, "err", "辅助邮箱格式不正确，请核对或留空。");
+      return;
+    }
 
     var twofaCheck = buildSingleTwofa();
     if (twofaCheck.error) {
@@ -425,6 +456,7 @@ const CLIENT_SCRIPT = `
     if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email2)) return { error: "邮箱格式错误" };
     if (!password2) return { error: "密码为空" };
     if (secret.length < 16 || /^\\d{6}$/.test(secret)) return { error: "2FA 密钥需为 16～32 位（非 6 位动态码）" };
+    if (recovery && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recovery)) return { error: "辅助邮箱格式错误" };
     return { email: email2, password: password2, twofa: secret, recovery_email: recovery };
   }
 
@@ -557,8 +589,12 @@ const CLIENT_SCRIPT = `
       setAlert(
         alertEl,
         failCount === 0 ? "ok" : "info",
-        "批量提交完成：成功 " + okCount + " 条，失败 " + failCount + " 条。"
+        "批量提交完成：成功 " + okCount + " 条，失败 " + failCount + " 条。" + (failCount === 0 && okCount > 0 ? "（已自动清空明文账号密码输入）" : "")
       );
+      if (failCount === 0 && okCount > 0) {
+        $("batchAccounts").value = "";
+        updateBatchCounts();
+      }
     }
 
     state.batchRunning = false;
@@ -633,8 +669,9 @@ const CLIENT_SCRIPT = `
       ]);
       if (results[0].status === "fulfilled" && results[0].value.ok) {
         var stats = results[0].value.data || {};
-        if (stats.passRate != null) {
-          $("passRateValue").textContent = Number(stats.passRate).toFixed(1) + "%";
+        var rateNum = Number(stats.passRate);
+        if (stats.passRate != null && stats.passRate !== "" && Number.isFinite(rateNum)) {
+          $("passRateValue").textContent = rateNum.toFixed(1) + "%";
         }
         renderMatrix(stats.blocks);
       }
@@ -778,9 +815,10 @@ const CLIENT_SCRIPT = `
 
     var cancelBtn = e.target.closest("[data-cancel-id]");
     if (cancelBtn) {
-      var orderId = cancelBtn.getAttribute("data-cancel-id");
+      if (cancelBtn.disabled) return;
+      var orderId = normalizeOrderId(cancelBtn.getAttribute("data-cancel-id"));
       var list = getDisplayedOrders();
-      var order = list.find(function (x) { return x.id === orderId; }) || state.ordersMap[orderId];
+      var order = list.find(function (x) { return normalizeOrderId(x.id) === orderId; }) || state.ordersMap[orderId];
       if (!order) return;
 
       var cardCode = getStoredCardCode(order);
@@ -811,14 +849,15 @@ const CLIENT_SCRIPT = `
           cancelBtn.textContent = "取消排队并退回额度";
           return;
         }
+        state.pollSeq += 1;
         if (d.order) {
-          state.ordersMap[orderId] = Object.assign({}, order, d.order);
+          state.ordersMap[orderId] = Object.assign({}, order, d.order, { id: orderId });
         } else {
-          state.ordersMap[orderId] = Object.assign({}, order, { status: "Failed", refunded: 1, message: d.message || "任务已取消，卡密额度已退回" });
+          state.ordersMap[orderId] = Object.assign({}, order, { id: orderId, status: "Failed", refunded: 1, message: d.message || "任务已取消，卡密额度已退回" });
         }
         if (state.searchMode) {
           state.searchResults = state.searchResults.map(function (item) {
-            return item.id === orderId ? state.ordersMap[orderId] : item;
+            return normalizeOrderId(item.id) === orderId ? state.ordersMap[orderId] : item;
           });
         }
         renderOrders();
@@ -831,37 +870,49 @@ const CLIENT_SCRIPT = `
   });
 
   async function pollTrackedOrders() {
+    if (state.pollInFlight) return;
     if (state.searchMode) {
       if (state.searchQuery) await runQuery(state.searchQuery, true);
       return;
     }
-    var ids = state.tracked.map(function (t) { return t.id; }).slice(0, 30);
+    var ids = state.tracked.map(function (t) { return normalizeOrderId(t.id); }).filter(Boolean).slice(0, 30);
     if (ids.length === 0) return;
+    var myPollSeq = ++state.pollSeq;
+    state.pollInFlight = true;
     try {
       var res = await apiJson("/api/geminipro?orderIds=" + encodeURIComponent(ids.join(",")));
-      if (!res.ok) return;
+      if (!res.ok || myPollSeq !== state.pollSeq || state.searchMode) return;
       var d = res.data || {};
       applyConfig(d);
       if (Array.isArray(d.orders)) {
         d.orders.forEach(function (o) {
-          if (o && o.id) {
-            state.ordersMap[o.id] = Object.assign({}, state.ordersMap[o.id] || {}, o);
+          var oid = o ? normalizeOrderId(o.id) : "";
+          if (oid) {
+            state.ordersMap[oid] = Object.assign({}, state.ordersMap[oid] || {}, o, { id: oid });
           }
         });
       }
       renderOrders();
-    } catch (e) {}
+    } catch (e) {} finally {
+      state.pollInFlight = false;
+    }
   }
 
   async function runQuery(q, silent) {
     var trimmed = String(q || "").trim();
     if (!trimmed) {
+      state.querySeq += 1;
       state.searchMode = false;
       state.searchQuery = "";
       renderOrders();
       await pollTrackedOrders();
       return;
     }
+    if (trimmed.length < 4) {
+      if (!silent) window.alert("查询关键字过短，请输入完整的邮箱、卡密或单号（至少 4 个字符）。");
+      return;
+    }
+    var myQuerySeq = ++state.querySeq;
     var btn = $("refreshOrdersBtn");
     if (!silent) {
       btn.disabled = true;
@@ -869,21 +920,30 @@ const CLIENT_SCRIPT = `
     }
     try {
       var res = await apiJson("/api/geminipro?q=" + encodeURIComponent(trimmed));
+      if (myQuerySeq !== state.querySeq) return;
       var d = res.data || {};
+      if (!res.ok) {
+        if (!silent) window.alert(d.error || d.message || "查询失败，请稍后重试");
+        return;
+      }
       applyConfig(d);
       state.searchMode = true;
       state.searchQuery = trimmed;
-      state.searchResults = Array.isArray(d.orders) ? d.orders : [];
+      state.searchResults = Array.isArray(d.orders) ? d.orders.map(function (o) {
+        var oid = o ? normalizeOrderId(o.id) : "";
+        return oid ? Object.assign({}, o, { id: oid }) : o;
+      }) : [];
       state.searchResults.forEach(function (o) {
-        if (o && o.id) {
-          state.ordersMap[o.id] = Object.assign({}, state.ordersMap[o.id] || {}, o);
+        var oid = o ? normalizeOrderId(o.id) : "";
+        if (oid) {
+          state.ordersMap[oid] = Object.assign({}, state.ordersMap[oid] || {}, o, { id: oid });
         }
       });
       renderOrders();
     } catch (err) {
-      if (!silent) window.alert(err.message || "查询失败，请稍后重试");
+      if (!silent && myQuerySeq === state.querySeq) window.alert(err.message || "查询失败，请稍后重试");
     } finally {
-      if (!silent) {
+      if (!silent && myQuerySeq === state.querySeq) {
         btn.disabled = false;
         btn.textContent = "↻ 刷新";
       }
@@ -896,6 +956,7 @@ const CLIENT_SCRIPT = `
   });
 
   $("exitSearchBtn").addEventListener("click", function () {
+    state.querySeq += 1;
     $("queryInput").value = "";
     state.searchMode = false;
     state.searchQuery = "";
@@ -946,8 +1007,18 @@ const CLIENT_SCRIPT = `
 })();
 `;
 
-export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini-3m/" } = {}) {
-  const safeShopUrl = String(shopUrl).replace(/"/g, "&quot;");
+function escapeHtmlAttr(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini-3m/", cspNonce = "" } = {}) {
+  const safeShopUrl = escapeHtmlAttr(shopUrl);
+  const nonceAttr = cspNonce ? ` nonce="${escapeHtmlAttr(cspNonce)}"` : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -958,7 +1029,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="${FAVICON_DATA_URI}" />
   <style>${SHARED_STYLES}</style>
-  <script>
+  <script${nonceAttr}>
     (function () {
       try {
         if (localStorage.getItem("esmo_sub3_theme") === "dark") {
@@ -1292,7 +1363,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
     </div>
   </footer>
 
-  <script>${CLIENT_SCRIPT}</script>
+  <script${nonceAttr}>${CLIENT_SCRIPT}</script>
 </body>
 </html>`;
 }

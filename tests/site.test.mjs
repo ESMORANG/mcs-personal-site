@@ -1805,8 +1805,9 @@ test("知识宝库新增多机调度中枢教程：事实基线完整、架构�
   assert.equal(html.includes("muse.ai/files"), false, `${htmlRel} 不得外链 muse.ai 临时图床`);
 
   // Validate all 7 SVGs parse cleanly with Python xml.etree.ElementTree
+  const pyBin = process.platform === "win32" ? "python" : "python3";
   execFileSync(
-    "python3",
+    pyBin,
     [
       "-c",
       [
@@ -2251,4 +2252,169 @@ test("知识宝库新增校园网自动重连开源教程：五张原绘 SVG、�
   assert.ok(kbIndex.includes('href="/kb/campus-autologin.html"'), "知识宝库列表页必须展示校园网自动重连卡片");
   assert.ok(roadmapHtml.includes('href="/kb/campus-autologin.html"'), "知识宝库目录页必须登记校园网自动重连教程");
   assert.ok(sitemap.includes("https://esmorang.dev/kb/campus-autologin.html"), "sitemap.xml 必须收录校园网自动重连教程");
+});
+
+test("上线前全站安全审计与逻辑边界回归：blessing-tree 竞态/越界/封存回复/robots、shop.js 脚本转义与 _headers 响应头", async () => {
+  const mod = await import("../worker/blessing-tree/src/index.js");
+  const { InviteRegistryDO, TreeRoomDO, sha256Hex, normalizeInviteCode } = mod;
+  const worker = mod.default;
+
+  const makeStorage = () => {
+    const map = new Map();
+    return {
+      async get(k) { return map.get(k); },
+      async put(k, v) { map.set(k, structuredClone(v)); },
+    };
+  };
+  const wrapStub = (doInstance) => ({
+    fetch: (input, init) =>
+      doInstance.fetch(
+        input instanceof Request
+          ? input
+          : new Request(input, init && init.body ? { ...init, duplex: "half" } : init)
+      ),
+  });
+
+  const env = {
+    ALLOWED_ORIGINS: "https://esmorang.dev,https://tree.esmorang.dev",
+    PUBLIC_SITE_BASE: "https://esmorang.dev",
+    DELIVERY_SITE_BASE: "https://tree.esmorang.dev",
+    INVITE_HMAC_SECRET: "audit-hmac-secret-0123456789",
+    ADMIN_SECRET: "audit-admin-secret-0123456789",
+  };
+  const inviteDO = new InviteRegistryDO({ storage: makeStorage() }, env);
+  const rooms = new Map();
+  let lastCreatePayload = null;
+  env.INVITE_REGISTRY = { idFromName: () => "global", get: () => wrapStub(inviteDO) };
+  env.TREE_ROOMS = {
+    idFromName: (name) => name,
+    get: (name) => {
+      if (!rooms.has(name)) rooms.set(name, new TreeRoomDO({ storage: makeStorage() }, env));
+      const stub = wrapStub(rooms.get(name));
+      return {
+        fetch: (input, init) => {
+          const url = typeof input === "string" ? input : input.url;
+          if (url.endsWith("/internal/create") && init?.body) {
+            lastCreatePayload = JSON.parse(init.body);
+          }
+          return stub.fetch(input, init);
+        },
+      };
+    },
+  };
+
+  // 1. tree.esmorang.dev /robots.txt & root 302 security headers
+  const robotsRes = await worker.fetch(new Request("https://tree.esmorang.dev/robots.txt"), env);
+  assert.equal(robotsRes.status, 200);
+  assert.equal(await robotsRes.text(), "User-agent: *\nDisallow: /\n");
+  assert.ok((robotsRes.headers.get("Strict-Transport-Security") || "").includes("max-age=31536000"));
+
+  const rootRes = await worker.fetch(new Request("https://tree.esmorang.dev/"), env);
+  assert.equal(rootRes.status, 302);
+  assert.ok((rootRes.headers.get("Strict-Transport-Security") || "").includes("max-age=31536000"));
+  assert.equal(rootRes.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(rootRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+
+  // 2. Seed single-use invite, verify, ensure invalid payload does NOT lock or burn invite, and inviteCode never leaks to TreeRoomDO
+  const singleCode = "XMAS-AUDT-0001";
+  const singleHash = await sha256Hex(normalizeInviteCode(singleCode));
+  await worker.fetch(new Request("https://tree-api.esmorang.dev/api/admin/invites/seed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Secret": env.ADMIN_SECRET },
+    body: JSON.stringify({ singleUseHashes: [{ hash: singleHash, label: "audit" }] }),
+  }), env);
+
+  const vRes = await (await worker.fetch(new Request("https://tree-api.esmorang.dev/api/invite/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.50" },
+    body: JSON.stringify({ code: singleCode }),
+  }), env)).json();
+  assert.equal(vRes.ok, true);
+
+  const badTreeRes = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/trees", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.50" },
+    body: JSON.stringify({
+      inviteCode: singleCode,
+      verifyToken: vRes.verifyToken,
+      ownerName: "   ",
+      unlockAt: new Date(Date.now() + 86400_000).toISOString(),
+    }),
+  }), env);
+  assert.equal(badTreeRes.status, 400, "非法空昵称应在预占一次性码之前拦截返回 400");
+
+  const okTreeRes = await worker.fetch(new Request("https://tree-api.esmorang.dev/api/trees", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.50" },
+    body: JSON.stringify({
+      inviteCode: singleCode,
+      verifyToken: vRes.verifyToken,
+      ownerName: "AuditOwner",
+      unlockAt: new Date(Date.now() + 86400_000).toISOString(),
+    }),
+  }), env);
+  assert.equal(okTreeRes.status, 201);
+  const createdTree = await okTreeRes.json();
+  assert.equal(lastCreatePayload.inviteCode, undefined, "明文 inviteCode 严禁透传至 TreeRoomDO");
+  assert.equal(lastCreatePayload.verifyToken, undefined, "verifyToken 严禁透传至 TreeRoomDO");
+
+  // 3. Slot jump abuse prevented & sealed tree rejects owner reply before unlockAt
+  const addJump = await worker.fetch(new Request(`https://tree-api.esmorang.dev/api/trees/${createdTree.code}/ornaments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.51" },
+    body: JSON.stringify({ slot: 119, ornamentType: "gift", senderName: "Tester", message: "防跳页测试" }),
+  }), env);
+  assert.equal(addJump.status, 201);
+  const jumped = await addJump.json();
+  assert.equal(jumped.slot, 0, "只有 0 个挂件时恶意指定 slot=119 不得跳到第 10 页，应回落至最小空闲槽位");
+
+  const sealedReply = await worker.fetch(new Request(`https://tree-api.esmorang.dev/api/trees/${createdTree.code}/ornaments/${jumped.id}/reply`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Owner-Token": createdTree.ownerToken },
+    body: JSON.stringify({ reply: "提前回复" }),
+  }), env);
+  assert.equal(sealedReply.status, 403, "未到拆开时间服务端必须拒绝提前回复祝福");
+
+  // 4. InviteRegistryDO reservationId guards stale release/commit races
+  const raceCode = "XMAS-RACE-0002";
+  const raceHash = await sha256Hex(normalizeInviteCode(raceCode));
+  await worker.fetch(new Request("https://tree-api.esmorang.dev/api/admin/invites/seed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Secret": env.ADMIN_SECRET },
+    body: JSON.stringify({ singleUseHashes: [{ hash: raceHash, label: "race" }] }),
+  }), env);
+  const vRace = await (await worker.fetch(new Request("https://tree-api.esmorang.dev/api/invite/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.52" },
+    body: JSON.stringify({ code: raceCode }),
+  }), env)).json();
+  const resv = await (await inviteDO.fetch(new Request("https://invite.internal/internal/reserve", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.52" },
+    body: JSON.stringify({ code: raceCode, verifyToken: vRace.verifyToken }),
+  }))).json();
+  assert.ok(resv.ok && resv.reservationId);
+  // Mismatched reservationId cannot commit
+  const badCommit = await inviteDO.fetch(new Request("https://invite.internal/internal/commit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ codeHash: raceHash, reservationId: "WRONG-TOKEN", treeCode: "FAKE1234", treeUrl: "https://tree.esmorang.dev/FAKE1234" }),
+  }));
+  assert.equal(badCommit.status, 409, "不匹配的 reservationId 不得核销一次性码");
+
+  // 5. Frontend security & logic regressions in shop.js, tree-wall.js, and site/_headers
+  const shopJs = readUtf8("site/shop.js");
+  assert.ok(shopJs.includes('.replace(/</g, "\\\\u003c")'), "shop.js 实时预览必须完整转义 < 防止 </script > 截断注入");
+  assert.ok(shopJs.includes("msgVal.length > 500"), "shop.js 必须与后端对齐 500 字祝福语校验");
+  assert.ok(shopJs.includes("res.status === 403"), "shop.js 应处理验证会话 403 过期");
+
+  const wallJs = readUtf8("site/workshop/christmas-tree/tree-wall.js");
+  assert.ok(wallJs.includes("autoUnlockSyncing"), "tree-wall.js 在线模式倒计时归零必须自动同步服务端解锁状态");
+  assert.ok(wallJs.includes("MAX_PAGES"), "tree-wall.js 挂满 120 份后不应多渲染第 11 页空白树");
+  assert.ok(wallJs.includes("ownerToken && !res.isOwner"), "tree-wall.js 应自动清理失效的本地管理口令避免误触 429");
+  assert.ok(wallJs.includes("defaultChristmasDayIso"), "tree-wall.js 圣诞节预设跨年后应自动顺延至下一年");
+
+  const headersRaw = readUtf8("site/_headers");
+  assert.ok(headersRaw.includes("Content-Security-Policy: frame-ancestors 'self'"), "site/_headers 应设置 HTTP 级 frame-ancestors 'self'");
+  assert.ok(headersRaw.includes("Permissions-Policy: camera=(self)"), "site/_headers 应配置 Permissions-Policy 且保留同源摄像头权限");
 });

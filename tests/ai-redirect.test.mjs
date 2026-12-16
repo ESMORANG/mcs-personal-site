@@ -9,7 +9,11 @@ import worker, {
   resolveShopUrl,
   resolveTargetUrl,
 } from "../worker/ai-redirect/src/index.js";
-import { resolveUpstreamBase } from "../worker/ai-redirect/src/proxy.js";
+import {
+  normalizeRateLimitIp,
+  resetProxyRateLimits,
+  resolveUpstreamBase,
+} from "../worker/ai-redirect/src/proxy.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
@@ -414,4 +418,165 @@ test("redeem pages adopt esmorang.dev paper-light cobalt/gilt visual system with
     assert.match(html, /id="themeToggle"/);
     assert.match(html, /\[data-theme="dark"\]/);
   }
+});
+
+test("redeem security hardening: nonce CSP (zero unsafe-inline script), HSTS, CSRF/Content-Type/size/query/rate limits, and client bug fixes", async () => {
+  resetProxyRateLimits();
+
+  // 1. HTML pages emit per-request CSP nonce (no script-src unsafe-inline), HSTS, Permissions-Policy, and zero inline onerror
+  for (const pathUrl of ["https://redeem.esmorang.dev/", "https://redeem.esmorang.dev/sub3-guide"]) {
+    const res = await worker.fetch(new Request(pathUrl, { method: "GET" }));
+    assert.equal(res.status, 200);
+    const csp = res.headers.get("content-security-policy") || "";
+    const scriptSrc = (csp.match(/script-src[^;]+/) || [""])[0];
+    assert.equal(scriptSrc.includes("'unsafe-inline'"), false, `${pathUrl} script-src 不应包含 unsafe-inline`);
+    assert.match(scriptSrc, /'nonce-[A-Za-z0-9+/=]{16,}'/, `${pathUrl} script-src 必须包含随机 nonce`);
+    assert.ok(csp.includes("object-src 'none'"), `${pathUrl} CSP 必须包含 object-src 'none'`);
+    assert.ok((res.headers.get("strict-transport-security") || "").includes("max-age=31536000"), `${pathUrl} 必须返回 HSTS`);
+    assert.ok((res.headers.get("permissions-policy") || "").includes("camera=()"), `${pathUrl} 必须返回 Permissions-Policy`);
+
+    const html = await res.text();
+    assert.equal(/\bonerror\s*=/.test(html), false, `${pathUrl} 不应残留内联 onerror 事件属性`);
+    const nonce = (scriptSrc.match(/'nonce-([^']+)'/) || [])[1];
+    assert.ok(html.includes(`nonce="${nonce}"`), `${pathUrl} 脚本标签必须绑定响应头中的 CSP nonce`);
+  }
+
+  // 2. Nonces must differ across requests
+  const rA = await worker.fetch(new Request("https://redeem.esmorang.dev/"));
+  const rB = await worker.fetch(new Request("https://redeem.esmorang.dev/"));
+  assert.notEqual(
+    rA.headers.get("content-security-policy"),
+    rB.headers.get("content-security-policy"),
+    "每次请求的 CSP nonce 必须独立随机生成",
+  );
+
+  // 3. Cross-origin / Sec-Fetch-Site CSRF, non-JSON Content-Type, and oversized POST rejected before upstream
+  let upstreamCalls = 0;
+  const mockFetch = async () => {
+    upstreamCalls += 1;
+    return new Response(JSON.stringify({ success: true, orders: [] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  const crossOrigin = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/geminipro", {
+      method: "POST",
+      headers: { Origin: "https://evil.example", "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "cancel_sub3", orderId: "sub3_1", cardCode: "CARD-1234" }),
+    }),
+    {},
+    mockFetch,
+  );
+  assert.equal(crossOrigin.status, 403);
+
+  const crossSiteFetch = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/geminipro", {
+      method: "POST",
+      headers: { "Sec-Fetch-Site": "cross-site", "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "cancel_sub3", orderId: "sub3_1", cardCode: "CARD-1234" }),
+    }),
+    {},
+    mockFetch,
+  );
+  assert.equal(crossSiteFetch.status, 403);
+
+  const plainPost = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/geminipro", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ action: "cancel_sub3", orderId: "sub3_1", cardCode: "CARD-1234" }),
+    }),
+    {},
+    mockFetch,
+  );
+  assert.equal(plainPost.status, 415);
+
+  const hugePost = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/geminipro", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "submit_sub3", cardCode: "A".repeat(20000) }),
+    }),
+    {},
+    mockFetch,
+  );
+  assert.equal(hugePost.status, 413);
+
+  // 4. Short q / short checkCard / 6-digit TOTP / invalid recovery_email blocked locally
+  const shortQ = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/geminipro?q=a"),
+    {},
+    mockFetch,
+  );
+  assert.equal(shortQ.status, 400);
+
+  const shortCard = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/orders?checkCard=ab"),
+    {},
+    mockFetch,
+  );
+  assert.equal(shortCard.status, 400);
+
+  const badTotp = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/geminipro", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "submit_sub3",
+        cardCode: "DEMO-CARD-0001",
+        email: "demo@gmail.com",
+        password: "demo-password",
+        twofa: "123456",
+      }),
+    }),
+    {},
+    mockFetch,
+  );
+  assert.equal(badTotp.status, 400);
+
+  const badRecovery = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/geminipro", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "submit_sub3",
+        cardCode: "DEMO-CARD-0001",
+        email: "demo@gmail.com",
+        password: "demo-password",
+        twofa: "JBSWY3DPEHPK3PXP",
+        recovery_email: "not-an-email",
+      }),
+    }),
+    {},
+    mockFetch,
+  );
+  assert.equal(badRecovery.status, 400);
+  assert.equal(upstreamCalls, 0, "所有非法拦截均不得打到上游");
+
+  // 5. Edge IPv6 /64 rate limit on lookup endpoints
+  assert.equal(normalizeRateLimitIp("2001:db8:abcd:1234::1"), "2001:0db8:abcd:1234::/64");
+  let hit429 = false;
+  for (let i = 0; i < 45; i += 1) {
+    const r = await handleFetch(
+      new Request("https://redeem.esmorang.dev/api/orders?checkCard=DEMO-CARD-0001", {
+        headers: { "CF-Connecting-IP": `2001:db8:abcd:1234::${i + 1}` },
+      }),
+      {},
+      mockFetch,
+    );
+    if (r.status === 429) {
+      hit429 = true;
+      break;
+    }
+  }
+  assert.equal(hit429, true, "同一 IPv6 /64 频繁预检卡密应触发 429 限流");
+  resetProxyRateLimits();
+
+  // 6. Client script regression assertions (numeric ID safe, batch secret clear, NaN guard)
+  const sub3Html = await (await worker.fetch(new Request("https://redeem.esmorang.dev/"))).text();
+  assert.ok(sub3Html.includes("normalizeOrderId"), "sub3 客户端应规范化订单 ID 兼容数字型 ID");
+  assert.ok(sub3Html.includes("Number.isFinite(rateNum)"), "passRate 展示应防止 NaN%");
+  assert.ok(sub3Html.includes('$("batchAccounts").value = ""'), "批量全部提交成功后应自动清空明文账号密码");
 });

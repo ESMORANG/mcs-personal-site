@@ -38,6 +38,10 @@ const OWNER_AUTH_WINDOW_MS = 10 * 60 * 1000;
 const OWNER_AUTH_MAX_FAILS = 8;
 const ADMIN_AUTH_WINDOW_MS = 5 * 60 * 1000;
 const ADMIN_AUTH_MAX_FAILS = 10;
+const ORNAMENT_COOLDOWN_MS = 8000;
+const ORNAMENT_BURST_WINDOW_MS = 10 * 60 * 1000;
+const ORNAMENT_BURST_MAX = 10;
+const SLOTS_PER_PAGE = 12;
 
 export function normalizeRateLimitIp(rawIp) {
   let ip = String(rawIp || "").trim();
@@ -278,6 +282,8 @@ function jsonResponse(payload, status = 200, corsHeaders = {}, { headOnly = fals
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
       "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
       ...corsHeaders,
     },
@@ -548,23 +554,32 @@ export class InviteRegistryDO {
         return jsonResponse({ ok: false, message: "该认证码正在处理中，请稍候" }, 409);
       }
 
+      const reservationId = randomChars(12);
       rec.pending = true;
       rec.pendingAt = Date.now();
+      rec.pendingToken = reservationId;
       await this.saveRegistry(reg);
-      return jsonResponse({ ok: true, reusable: false, codeHash });
+      return jsonResponse({ ok: true, reusable: false, codeHash, reservationId });
     }
 
     // POST /internal/commit
     if (method === "POST" && url.pathname === "/internal/commit") {
       const body = await request.json().catch(() => null);
-      const { codeHash, treeCode, treeUrl } = body || {};
+      const { codeHash, treeCode, treeUrl, reservationId } = body || {};
       if (!isValidSha256Hex(codeHash)) {
         return jsonResponse({ ok: false, message: "参数无效" }, 400);
       }
       const reg = await this.loadRegistry();
       const rec = reg.singleUse ? reg.singleUse[codeHash] : null;
       if (rec) {
+        if (rec.used) {
+          return jsonResponse({ ok: false, message: "认证码已核销" }, 409);
+        }
+        if (reservationId && rec.pendingToken && !timingSafeEqual(String(reservationId), String(rec.pendingToken))) {
+          return jsonResponse({ ok: false, message: "预占令牌不匹配" }, 409);
+        }
         rec.pending = false;
+        rec.pendingToken = null;
         rec.used = true;
         rec.redeemedAt = new Date().toISOString();
         rec.treeCode = treeCode;
@@ -577,15 +592,18 @@ export class InviteRegistryDO {
     // POST /internal/release (rollback reservation if tree creation failed)
     if (method === "POST" && url.pathname === "/internal/release") {
       const body = await request.json().catch(() => null);
-      const { codeHash } = body || {};
+      const { codeHash, reservationId } = body || {};
       if (!isValidSha256Hex(codeHash)) {
         return jsonResponse({ ok: false, message: "参数无效" }, 400);
       }
       const reg = await this.loadRegistry();
       const rec = reg.singleUse ? reg.singleUse[codeHash] : null;
       if (rec && !rec.used) {
-        rec.pending = false;
-        await this.saveRegistry(reg);
+        if (!reservationId || !rec.pendingToken || timingSafeEqual(String(reservationId), String(rec.pendingToken))) {
+          rec.pending = false;
+          rec.pendingToken = null;
+          await this.saveRegistry(reg);
+        }
       }
       return jsonResponse({ ok: true });
     }
@@ -639,13 +657,25 @@ export class TreeRoomDO {
     const now = Date.now();
     const writeMap = (await this.state.storage.get("ornamentRateMap")) || {};
     for (const k of Object.keys(writeMap)) {
-      if (typeof writeMap[k] !== "number" || now - writeMap[k] > 60000) {
+      const entry = writeMap[k];
+      if (typeof entry === "number") {
+        if (now - entry > ORNAMENT_BURST_WINDOW_MS) delete writeMap[k];
+        else writeMap[k] = [entry];
+      } else if (Array.isArray(entry)) {
+        const kept = entry.filter((t) => typeof t === "number" && now - t < ORNAMENT_BURST_WINDOW_MS);
+        if (kept.length === 0) delete writeMap[k];
+        else writeMap[k] = kept;
+      } else {
         delete writeMap[k];
       }
     }
-    const lastWrite = writeMap[ip] || 0;
-    if (now - lastWrite < 8000) {
-      return { allowed: false, writeMap };
+    const history = writeMap[ip] || [];
+    const lastWrite = history.length > 0 ? history[history.length - 1] : 0;
+    if (now - lastWrite < ORNAMENT_COOLDOWN_MS) {
+      return { allowed: false, reason: "cooldown", writeMap };
+    }
+    if (history.length >= ORNAMENT_BURST_MAX) {
+      return { allowed: false, reason: "burst", writeMap };
     }
     return { allowed: true, writeMap, ip, now };
   }
@@ -819,7 +849,10 @@ export class TreeRoomDO {
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
       const rate = await this.checkOrnamentRateLimit(clientIp);
       if (!rate.allowed) {
-        return jsonResponse({ ok: false, message: "提交太快啦，请稍等几秒再挂下一份祝福" }, 429);
+        const rateMsg = rate.reason === "burst"
+          ? "同一网络短时间内挂件过多，请 10 分钟后再试"
+          : "提交太快啦，请稍等几秒再挂下一份祝福";
+        return jsonResponse({ ok: false, message: rateMsg }, 429);
       }
 
       const body = await request.json().catch(() => null);
@@ -836,8 +869,14 @@ export class TreeRoomDO {
         : (sanitizeText(body.senderName, 16) || "热心好友");
       const privateToOwner = Boolean(body.privateToOwner);
 
-      const usedSlots = new Set((tree.ornaments || []).map((o) => o.slot));
-      let slot = Number.isInteger(body.slot) && body.slot >= 0 && body.slot < MAX_ORNAMENTS_PER_TREE && !usedSlots.has(body.slot)
+      const ornamentsList = tree.ornaments || [];
+      const usedSlots = new Set(ornamentsList.map((o) => o.slot));
+      const maxExistingSlot = ornamentsList.reduce((mx, o) => Math.max(mx, o.slot), -1);
+      const maxAllowedSlot = Math.min(
+        MAX_ORNAMENTS_PER_TREE - 1,
+        (Math.floor(Math.max(maxExistingSlot, 0) / SLOTS_PER_PAGE) + 2) * SLOTS_PER_PAGE - 1
+      );
+      let slot = Number.isInteger(body.slot) && body.slot >= 0 && body.slot <= maxAllowedSlot && !usedSlots.has(body.slot)
         ? body.slot
         : 0;
       while (usedSlots.has(slot)) slot += 1;
@@ -856,17 +895,24 @@ export class TreeRoomDO {
 
       tree.ornaments.push(item);
       await this.state.storage.put("tree", tree);
-      rate.writeMap[rate.ip] = rate.now;
+      const prevHist = Array.isArray(rate.writeMap[rate.ip]) ? rate.writeMap[rate.ip] : [];
+      prevHist.push(rate.now);
+      rate.writeMap[rate.ip] = prevHist;
       await this.state.storage.put("ornamentRateMap", rate.writeMap);
       return jsonResponse({ ok: true, id: item.id, slot: item.slot }, 201);
     }
 
-    // POST /internal/ornaments/:id/reply (owner only)
+    // POST /internal/ornaments/:id/reply (owner only, unlocked trees only)
     const replyMatch = url.pathname.match(/^\/internal\/ornaments\/([a-zA-Z0-9_-]+)\/reply$/);
     if (method === "POST" && replyMatch) {
       const auth = await this.verifyOwnerRequest(request, tree);
       if (auth.limited) return jsonResponse({ ok: false, message: "口令尝试过于频繁，请 10 分钟后再试" }, 429);
       if (!auth.isOwner) return jsonResponse({ ok: false, message: "树主口令无效" }, 403);
+      const unlockMs = new Date(tree.unlockAt).getTime();
+      const unlocked = Number.isFinite(unlockMs) ? Date.now() >= unlockMs : false;
+      if (!unlocked) {
+        return jsonResponse({ ok: false, message: "尚未到拆开时间，拆开后即可回复祝福" }, 403);
+      }
       const body = await request.json().catch(() => null);
       const reply = sanitizeText(body?.reply, 120);
       const target = (tree.ornaments || []).find((o) => o.id === replyMatch[1]);
@@ -1042,6 +1088,24 @@ export default {
         if (!parsed.ok) return jsonResponse({ ok: false, message: parsed.message }, parsed.status, cors);
         const body = parsed.data;
 
+        if (!normalizeInviteCode(body.inviteCode) || !body.verifyToken) {
+          return jsonResponse({ ok: false, message: "请先完成认证码验证" }, 403, cors);
+        }
+
+        // Pre-validate tree fields before reserving single-use invite lock
+        const preOwnerName = sanitizeText(body.ownerName, 18);
+        if (!preOwnerName) {
+          return jsonResponse({ ok: false, message: "昵称不能为空" }, 400, cors);
+        }
+        const preAvatarDataUrl = sanitizeAvatarDataUrl(body.ownerAvatarDataUrl);
+        if (preAvatarDataUrl === null) {
+          return jsonResponse({ ok: false, message: "头像格式或体积不合要求，请换一张图片" }, 400, cors);
+        }
+        const preUnlockDate = new Date(body.unlockAt || "");
+        if (!isReasonableUnlockDate(preUnlockDate)) {
+          return jsonResponse({ ok: false, message: "解锁时间格式无效" }, 400, cors);
+        }
+
         const inviteStub = getInviteStub(env);
         const reserveRes = await inviteStub.fetch("https://invite.internal/internal/reserve", {
           method: "POST",
@@ -1054,6 +1118,15 @@ export default {
         }
 
         const deliveryBase = String(env.DELIVERY_SITE_BASE || "https://tree.esmorang.dev").replace(/\/+$/, "");
+        const createPayloadBase = {
+          ownerName: preOwnerName,
+          ownerAvatar: typeof body.ownerAvatar === "string" ? body.ownerAvatar : "",
+          ownerAvatarDataUrl: preAvatarDataUrl,
+          title: typeof body.title === "string" ? body.title : "",
+          theme: typeof body.theme === "string" ? body.theme : "twilight-lake",
+          unlockAt: preUnlockDate.toISOString(),
+          allowAnonymous: body.allowAnonymous !== false,
+        };
         let createdRes = null;
         let createdData = null;
         for (let attempt = 0; attempt < 5; attempt++) {
@@ -1062,7 +1135,7 @@ export default {
           const res = await stub.fetch("https://tree.internal/internal/create", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...body, code }),
+            body: JSON.stringify({ ...createPayloadBase, code }),
           });
           if (res.status !== 409) {
             createdRes = res;
@@ -1076,7 +1149,10 @@ export default {
             await inviteStub.fetch("https://invite.internal/internal/release", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ codeHash: reserveData.codeHash }),
+              body: JSON.stringify({
+                codeHash: reserveData.codeHash,
+                reservationId: reserveData.reservationId || "",
+              }),
             });
           }
           return jsonResponse(createdData || { ok: false, message: "分配树号冲突，请重试" }, createdRes?.status || 503, cors);
@@ -1089,6 +1165,7 @@ export default {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               codeHash: reserveData.codeHash,
+              reservationId: reserveData.reservationId || "",
               treeCode: createdData.code,
               treeUrl,
             }),
@@ -1159,8 +1236,31 @@ export default {
       // Dedicated standalone personal tree delivery pages: https://tree.esmorang.dev/<CODE>
       const publicBase = String(env.PUBLIC_SITE_BASE || "https://esmorang.dev").replace(/\/+$/, "");
       const deliveryBase = String(env.DELIVERY_SITE_BASE || "https://tree.esmorang.dev").replace(/\/+$/, "");
+      if ((method === "GET" || method === "HEAD") && url.pathname === "/robots.txt") {
+        return new Response(method === "HEAD" ? null : "User-agent: *\nDisallow: /\n", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "public, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+            "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+          },
+        });
+      }
       if ((method === "GET" || method === "HEAD") && (url.pathname === "/" || url.pathname === "")) {
-        return Response.redirect(`${publicBase}/workshop/christmas-tree/`, 302);
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: `${publicBase}/workshop/christmas-tree/`,
+            "Cache-Control": "no-store",
+            "X-Robots-Tag": "noindex, nofollow",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+            "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+          },
+        });
       }
 
       const standaloneMatch = url.pathname.match(/^\/([A-Za-z0-9]{4,12})\/?$/);
