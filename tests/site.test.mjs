@@ -1511,8 +1511,10 @@ test("知识宝库新增雪莲Pro教程：内容事实完整且列表、目录�
     "台湾 Hinet",
     "家庭宽带",
     "推荐理由之一",
-    "稳定性一般",
-    "备选",
+    "邀请链接注册页",
+    "登录后主页",
+    "充值时长选档位页",
+    "订阅页节点列表",
     "日本 Pulse",
     "日本 Max",
     "日本 NRT",
@@ -1535,8 +1537,10 @@ test("知识宝库新增雪莲Pro教程：内容事实完整且列表、目录�
     assert.ok(md.includes(required), `02-xuelian-pro-guide.md 缺少关键事实: ${required}`);
     assert.ok(html.includes(required), `xuelian-pro-guide.html 缺少关键事实: ${required}`);
   }
-  assert.equal(md.includes("重点推荐"), false, "雪莲Pro教程不应过度夸赞台湾节点（不应出现重点推荐）");
-  assert.equal(html.includes("重点推荐"), false, "雪莲Pro教程页面不应出现重点推荐");
+  for (const forbidden of ["重点推荐", "稳定性一般", "不稳定", "备选"]) {
+    assert.equal(md.includes(forbidden), false, `雪莲Pro教程不应过度夸赞或特地贬低台湾节点: ${forbidden}`);
+    assert.equal(html.includes(forbidden), false, `雪莲Pro教程页面不应出现: ${forbidden}`);
+  }
   assert.equal(html.includes("<figcaption>"), false, "雪莲Pro教程不应生成多余小字图注");
 
   const post = manifest.posts.find((p) => p.slug === "xuelian-pro-guide");
