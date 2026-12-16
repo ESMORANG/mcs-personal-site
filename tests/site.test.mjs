@@ -1112,19 +1112,21 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
     "site/kb/agent-hub-architecture.html",
     "site/kb/campus-autologin.html",
     "site/workshop/index.html",
+    "site/workshop/gemini-3m/index.html",
     "site/profile/index.html",
     "site/workshop/christmas-tree/index.html",
+    "site/shop/index.html",
     "site/404.html",
   ];
   for (const rel of versionedPages) {
     const html = readUtf8(rel);
     assert.ok(
-      html.includes('/styles.css?v=20261216g"'),
-      `${rel} 应统一引用最新 styles.css?v=20261216g`
+      html.includes('/styles.css?v=20261216h"'),
+      `${rel} 应统一引用最新 styles.css?v=20261216h`
     );
   }
   assert.ok(
-    readUtf8("site/workshop/christmas-tree/index.html").includes('tree-wall.css?v=20261216a"'),
+    readUtf8("site/workshop/christmas-tree/index.html").includes('tree-wall.css?v=20261216b"'),
     "圣诞树页应为 tree-wall.css 附加最新版本号防止缓存残留"
   );
 
@@ -1496,7 +1498,7 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.equal(guideHtml.includes("从原店铺下架"), false, "引导页标题下方导语不应再出现「从原店铺下架」字样");
   assert.ok(guideHtml.includes("添加下方客服 Telegram 或 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
-  assert.ok(guideHtml.includes('/styles.css?v=20261216c"'), "引导页应引用带最新版本号的 styles.css");
+  assert.ok(guideHtml.includes('/styles.css?v=20261216h"'), "引导页应引用带最新版本号的 styles.css");
   assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
@@ -1879,7 +1881,7 @@ test("圣诞祝福树海报保存链路适配 iOS Safari / 手机内置浏览器
     assert.ok(src.includes('id="poster-preview-img"'), `${label} 海报弹窗应包含可长按保存的 <img> 预览节点`);
     assert.ok(src.includes('id="poster-save-tip"'), `${label} 海报弹窗应包含明确保存提示区域`);
     assert.ok(src.includes("tree-wall.js?v=20261216a"), `${label} 应升级 tree-wall.js 版本号清除移动端缓存`);
-    assert.ok(src.includes("tree-wall.css?v=20261216a"), `${label} 应升级 tree-wall.css 版本号清除移动端缓存`);
+    assert.ok(src.includes("tree-wall.css?v=20261216b"), `${label} 应升级 tree-wall.css 版本号清除移动端缓存`);
   }
   assert.ok(
     /\.poster-preview-wrap \.poster-preview-img\s*\{[\s\S]*?-webkit-touch-callout:\s*default;/.test(treeCss),
@@ -2417,4 +2419,47 @@ test("上线前全站安全审计与逻辑边界回归：blessing-tree 竞态/�
   const headersRaw = readUtf8("site/_headers");
   assert.ok(headersRaw.includes("Content-Security-Policy: frame-ancestors 'self'"), "site/_headers 应设置 HTTP 级 frame-ancestors 'self'");
   assert.ok(headersRaw.includes("Permissions-Policy: camera=(self)"), "site/_headers 应配置 Permissions-Policy 且保留同源摄像头权限");
+});
+
+test("全站多尺寸 UI 精修回归：首页3D卡防裁切、对比度达标、隐藏select不占位、星海树HUD防重叠与移动端触控优化", () => {
+  const styles = readUtf8("site/styles.css");
+  const treeCss = readUtf8("site/workshop/christmas-tree/tree-wall.css");
+  const treeHtml = readUtf8("site/tree.html");
+  const buildKbPy = readUtf8("kb-studio/build_kb.py");
+
+  // 1. 构建模板同步最新样式版本
+  assert.ok(buildKbPy.includes('/styles.css?v=20261216h"'), "build_kb.py 应同步最新 styles.css 版本号");
+
+  // 2. 古铜金小字使用 --gilt-ink (#7A581F) 保障 WCAG AA 对比度
+  assert.match(styles, /--gilt-ink:\s*#7A581F/i);
+  assert.match(styles, /\.section-kicker\s*\{[\s\S]*?color:\s*var\(--gilt-ink\);/);
+  assert.match(styles, /\.eyebrow-tag\s*\{[\s\S]*?color:\s*var\(--gilt-ink\);/);
+  assert.match(styles, /\.order-price-badge\s*\{[\s\S]*?color:\s*var\(--gilt-ink\);/);
+
+  // 3. 首页桌面 3D 贺卡防顶部贴边裁切（宽高比 < 0.8 触发留白分支）
+  assert.match(styles, /\.hero-grid\s*\{[\s\S]*?minmax\(320px,\s*0\.78fr\)/);
+  assert.match(styles, /\.feature-frame\s*\{[\s\S]*?height:\s*540px;/);
+
+  // 4. .sr-only-select 权重覆盖 .field select，避免隐藏下拉框占位
+  assert.match(styles, /\.sr-only-select,\s*\.field \.sr-only-select\s*\{[\s\S]*?clip-path:\s*inset\(50%\);[\s\S]*?pointer-events:\s*none;/);
+
+  // 5. 移动端知识宝库筛选条不 3+1 孤立折行、代码复制按钮与分页触控达标、Gemini客服页双按钮不挤折
+  assert.match(styles, /@media \(max-width:\s*820px\)\s*\{[\s\S]*?\.btn-sm\s*\{[\s\S]*?min-height:\s*38px;[\s\S]*?\.btn-copy-code\s*\{[\s\S]*?min-height:\s*36px;/);
+  assert.match(styles, /@media \(max-width:\s*640px\)\s*\{[\s\S]*?\.kb-filter-bar\s*\{[\s\S]*?flex-wrap:\s*nowrap;[\s\S]*?overflow-x:\s*auto;/);
+  assert.match(styles, /@media \(max-width:\s*640px\)\s*\{[\s\S]*?\.kb-pager\s*\{[\s\S]*?flex-direction:\s*column;/);
+  assert.match(styles, /@media \(max-width:\s*640px\)\s*\{[\s\S]*?\.order-contact-actions\s*\{[\s\S]*?flex-direction:\s*column;/);
+
+  // 6. 404 页面居中卡片与移动端按钮网格
+  assert.match(styles, /\.not-found-card\s*\{[\s\S]*?max-width:\s*720px;[\s\S]*?margin-inline:\s*auto;/);
+  assert.match(styles, /@media \(max-width:\s*640px\)\s*\{[\s\S]*?\.not-found-actions\s*\{[\s\S]*?grid-template-columns:\s*1fr;/);
+
+  // 7. 圣诞祝福树触控高度与标签字号优化
+  assert.match(treeCss, /\.lookup-form input\s*\{[\s\S]*?min-height:\s*38px;/);
+  assert.match(treeCss, /\.tree-chip-btn\s*\{[\s\S]*?min-height:\s*36px;/);
+  assert.match(treeCss, /\.slot-sender-tag\s*\{[\s\S]*?font-size:\s*0\.75rem;/);
+
+  // 8. 星海照片圣诞树底部提示语与控制栏合并进 .hud-dock 彻底杜绝重叠
+  assert.ok(treeHtml.includes('class="hud-dock"'), "tree.html 应将提示语与控制栏整合进 .hud-dock 防止移动端重叠");
+  assert.match(treeHtml, /\.hud-dock\s*\{[\s\S]*?flex-direction:\s*column;/);
+  assert.match(treeHtml, /@media \(max-width:\s*640px\)\s*\{[\s\S]*?\.hud-bottom\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,/);
 });

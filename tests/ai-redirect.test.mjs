@@ -417,6 +417,11 @@ test("redeem pages adopt esmorang.dev paper-light cobalt/gilt visual system with
     // Manual dark mode toggle remains intact and harmonized
     assert.match(html, /id="themeToggle"/);
     assert.match(html, /\[data-theme="dark"\]/);
+
+    // Dark-mode primary button contrast token & mobile non-truncating topbar + card-stacked guide tables
+    assert.match(html, /--cobalt-btn:\s*#245AA3/i);
+    assert.match(html, /@media \(max-width:\s*640px\)\s*\{[\s\S]*?\.topbar-inner\s*\{[\s\S]*?flex-wrap:\s*wrap;/);
+    assert.match(html, /@media \(max-width:\s*640px\)\s*\{[\s\S]*?\.guide-table tbody tr\s*\{[\s\S]*?display:\s*block;/);
   }
 });
 

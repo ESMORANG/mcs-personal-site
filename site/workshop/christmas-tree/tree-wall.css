@@ -64,6 +64,7 @@
 
 .lookup-form input {
   width: 170px;
+  min-height: 38px;
   padding: 7px 10px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm, 8px);
@@ -341,17 +342,18 @@
 }
 
 .slot-sender-tag {
-  max-width: 72px;
+  max-width: 78px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(16, 22, 48, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(16, 22, 48, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: #FFFDF7;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 500;
+  line-height: 1.25;
 }
 
 /* Stage Footer Bar (mirrors screenshot bottom card) */
@@ -370,12 +372,13 @@
 }
 
 .pager-btn {
+  min-height: 36px;
   border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(15, 22, 52, 0.55);
+  background: rgba(15, 22, 52, 0.58);
   color: #FFFFFF;
   border-radius: 999px;
-  padding: 4px 12px;
-  font-size: 0.78rem;
+  padding: 5px 14px;
+  font-size: 0.8rem;
   cursor: pointer;
 }
 
@@ -435,6 +438,7 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
 }
 
 .panel-box {
@@ -442,6 +446,7 @@
   border: 1px solid var(--rule);
   border-radius: 12px;
   padding: 20px 22px;
+  min-width: 0;
 }
 
 .panel-box h2,
@@ -572,7 +577,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 320px;
+  max-width: 100%;
 }
 
 .feed-status {
@@ -581,6 +586,7 @@
   padding: 3px 8px;
   border-radius: 999px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .feed-status.is-sealed {
@@ -600,12 +606,14 @@
 }
 
 .tree-chip-btn {
+  min-height: 36px;
   border: 1px solid var(--rule);
   background: var(--paper);
   color: var(--ink);
   border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 0.82rem;
+  padding: 7px 14px;
+  font-size: 0.84rem;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -1102,14 +1110,14 @@
   }
 
   .slot-sender-tag {
-    max-width: 66px;
-    font-size: 0.66rem;
+    max-width: 72px;
+    font-size: 0.72rem;
   }
 }
 
 @media (max-width: 960px) {
   .blessing-workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .tree-stage-card {
     max-width: 480px;

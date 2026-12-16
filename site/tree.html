@@ -100,17 +100,26 @@
       background: #4ADE80;
       box-shadow: 0 0 10px #4ADE80;
     }
-    .hud-bottom {
+    .hud-dock {
       position: fixed;
       left: 50%;
-      bottom: max(18px, env(safe-area-inset-bottom));
+      bottom: max(16px, env(safe-area-inset-bottom));
       transform: translateX(-50%);
       z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: min(calc(100% - 24px), 740px);
+      pointer-events: none;
+    }
+    .hud-bottom {
+      pointer-events: auto;
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
       gap: 8px;
-      width: min(calc(100% - 24px), 720px);
+      width: 100%;
       padding: 10px 12px;
       background: var(--panel);
       border: 1px solid var(--border);
@@ -119,13 +128,18 @@
     }
     .ctrl-btn {
       appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
       border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.06);
       color: var(--text);
-      padding: 9px 14px;
+      padding: 8px 14px;
       border-radius: 10px;
       font-size: 0.86rem;
       font-weight: 500;
+      text-decoration: none;
       cursor: pointer;
       transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
     }
@@ -203,20 +217,62 @@
       font-size: 0.85rem;
     }
     .hint-badge {
-      position: fixed;
-      left: 50%;
-      bottom: 84px;
-      transform: translateX(-50%);
+      margin: 0;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(7, 11, 20, 0.58);
+      border: 1px solid rgba(214, 178, 110, 0.2);
       font-size: 0.78rem;
-      color: rgba(242, 239, 232, 0.65);
+      line-height: 1.4;
+      color: rgba(242, 239, 232, 0.88);
       pointer-events: none;
       text-align: center;
-      width: 90%;
+      max-width: 100%;
     }
     @media (max-width: 640px) {
+      .hud-top {
+        top: max(12px, env(safe-area-inset-top));
+        left: 12px;
+        right: 12px;
+      }
+      .hud-brand {
+        padding: 8px 12px;
+      }
+      .hud-brand a {
+        font-size: 0.8rem;
+      }
+      .hud-brand h1 {
+        font-size: 0.96rem;
+      }
+      .hud-brand p {
+        font-size: 0.74rem;
+      }
       .hud-status { display: none; }
-      .ctrl-btn { padding: 8px 11px; font-size: 0.8rem; }
-      .hint-badge { bottom: 118px; }
+      .hud-dock {
+        bottom: max(12px, env(safe-area-inset-bottom));
+        width: calc(100% - 20px);
+        gap: 6px;
+      }
+      .hud-bottom {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding: 8px;
+        border-radius: 14px;
+      }
+      .hud-bottom .ctrl-btn.is-primary {
+        grid-column: 1 / -1;
+      }
+      .ctrl-btn {
+        width: 100%;
+        min-height: 38px;
+        padding: 7px 10px;
+        font-size: 0.8rem;
+      }
+      .hint-badge {
+        font-size: 0.74rem;
+        padding: 3px 10px;
+      }
     }
   </style>
 </head>
@@ -235,19 +291,20 @@
     </div>
   </header>
 
-  <p class="hint-badge" id="hint-text">按空格或点下方按钮切换星海</p>
-
   <video id="cam-preview" playsinline muted></video>
 
-  <div class="hud-bottom">
-    <button type="button" class="ctrl-btn is-primary" id="btn-morph">炸裂成星海照片墙</button>
-    <button type="button" class="ctrl-btn" id="btn-gesture">开启 AI 手势控制</button>
-    <label class="ctrl-btn" for="photo-upload" style="display:inline-flex;align-items:center;">
-      上传照片挂上树
-      <input id="photo-upload" type="file" accept="image/*" multiple hidden />
-    </label>
-    <button type="button" class="ctrl-btn" id="btn-music">八音盒旋律：关</button>
-    <a class="ctrl-btn" href="/workshop/" style="text-decoration:none;">返回个人工坊</a>
+  <div class="hud-dock">
+    <p class="hint-badge" id="hint-text">按空格或点下方按钮切换星海</p>
+    <div class="hud-bottom">
+      <button type="button" class="ctrl-btn is-primary" id="btn-morph">炸裂成星海照片墙</button>
+      <button type="button" class="ctrl-btn" id="btn-gesture">开启 AI 手势控制</button>
+      <label class="ctrl-btn" for="photo-upload">
+        上传照片挂上树
+        <input id="photo-upload" type="file" accept="image/*" multiple hidden />
+      </label>
+      <button type="button" class="ctrl-btn" id="btn-music">八音盒旋律：关</button>
+      <a class="ctrl-btn" href="/workshop/">返回个人工坊</a>
+    </div>
   </div>
 
   <div class="photo-modal" id="photo-modal" role="dialog" aria-modal="true">
