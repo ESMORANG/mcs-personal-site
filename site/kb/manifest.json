@@ -1,6 +1,7 @@
 {
-  "count": 3,
+  "count": 4,
   "categories": [
+    "AI 工作流",
     "实践索引",
     "网络与工具"
   ],
@@ -22,6 +23,24 @@
       "summary": "介绍按分钟计费、时长可暂停且不限流量的雪莲Pro：全节点 CN2+9929+CMIN2 线路、含台湾 Hinet 家宽在内的纯净节点，以及从邀请注册、小额充值到官方客户端和 Clash 一键导入的完整用法。",
       "status": "已发布",
       "url": "/kb/xuelian-pro-guide.html"
+    },
+    {
+      "slug": "academic-report-deai-guide",
+      "title": "中文课程报告降 AIGC 率全流程（含开源脚本）：从 100% 压到 2.0% 的六阶段实操教程",
+      "category": "AI 工作流",
+      "tags": [
+        "降AIGC",
+        "课程报告",
+        "论文排版",
+        "Python脚本",
+        "开源工具",
+        "实践教程"
+      ],
+      "date": "2026-12-15",
+      "updated": "2026-12-15",
+      "summary": "完整分享并开源一套中文课程报告与学术写作降 AIGC 率的六阶段闭环流程：包含我的课程报告四轮实测数据（从 100% 降至网易有道学术猹 2.0%）、双杀文风量化标准、本地规则与离线神经网络体检脚本、纯黑高校传统 Word/PDF 排版脚本及常见避坑清单。",
+      "status": "已发布",
+      "url": "/kb/academic-report-deai-guide.html"
     },
     {
       "slug": "welcome-and-roadmap",

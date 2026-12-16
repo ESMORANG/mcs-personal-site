@@ -623,6 +623,7 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
     "site/kb/index.html",
     "site/kb/static-residential-ip-guide.html",
     "site/kb/xuelian-pro-guide.html",
+    "site/kb/academic-report-deai-guide.html",
     "site/profile/index.html",
     "site/shop/index.html",
     "site/404.html",
@@ -926,6 +927,7 @@ test("3D 贺卡性能与国内加载优化：舞台单卡懒加载、外置缓�
     "site/kb/welcome-and-roadmap.html",
     "site/kb/static-residential-ip-guide.html",
     "site/kb/xuelian-pro-guide.html",
+    "site/kb/academic-report-deai-guide.html",
     "site/profile/index.html",
     "site/404.html",
     "kb-studio/build_kb.py",
@@ -1018,6 +1020,7 @@ test("全站文案精简回归：无内部实现细节、码失效规则或多�
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
     "site/kb/xuelian-pro-guide.html",
+    "site/kb/academic-report-deai-guide.html",
     "site/404.html",
     "site/tree.html",
   ];
@@ -1106,6 +1109,7 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
     "site/kb/welcome-and-roadmap.html",
     "site/kb/static-residential-ip-guide.html",
     "site/kb/xuelian-pro-guide.html",
+    "site/kb/academic-report-deai-guide.html",
     "site/workshop/index.html",
     "site/profile/index.html",
     "site/workshop/christmas-tree/index.html",
@@ -1561,4 +1565,109 @@ test("知识宝库新增雪莲Pro教程：内容事实完整且列表、目录�
   assert.ok(kbIndex.includes('href="/kb/xuelian-pro-guide.html"'), "知识宝库列表页必须展示雪莲Pro教程卡片");
   assert.ok(roadmapHtml.includes('href="/kb/xuelian-pro-guide.html"'), "知识宝库目录页必须登记雪莲Pro教程");
   assert.ok(sitemap.includes("https://esmorang.dev/kb/xuelian-pro-guide.html"), "sitemap.xml 必须收录雪莲Pro教程");
+});
+
+test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下载包可用且列表目录与站点地图同步", () => {
+  const md = readUtf8("kb-studio/posts/03-academic-report-deai-guide.md");
+  const html = readUtf8("site/kb/academic-report-deai-guide.html");
+  const kbIndex = readUtf8("site/kb/index.html");
+  const roadmapHtml = readUtf8("site/kb/welcome-and-roadmap.html");
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  const sitemap = readUtf8("site/sitemap.xml");
+
+  const zipRelSrc = "kb-studio/assets/academic-report-deai/academic-report-deai-scripts.zip";
+  const zipRelSite = "site/kb/assets/academic-report-deai/academic-report-deai-scripts.zip";
+  for (const rel of [zipRelSrc, zipRelSite]) {
+    const abs = path.join(ROOT, rel);
+    assert.ok(fs.existsSync(abs), `缺少开源脚本打包文件: ${rel}`);
+    const buf = fs.readFileSync(abs);
+    assert.ok(buf.length > 5 * 1024, `开源脚本打包文件体积异常偏小: ${rel}`);
+    assert.equal(buf[0], 0x50, `${rel} 应为合法 ZIP 魔数 (PK)`);
+    assert.equal(buf[1], 0x4b, `${rel} 应为合法 ZIP 魔数 (PK)`);
+  }
+
+  // Verify zip contents via Python zipfile (cross-platform, zero deps)
+  const pyBin = process.platform === "win32" ? "python" : "python3";
+  execFileSync(
+    pyBin,
+    [
+      "-c",
+      [
+        "import zipfile, sys",
+        `zf = zipfile.ZipFile(${JSON.stringify(path.join(ROOT, zipRelSite))})`,
+        "names = set(zf.namelist())",
+        "required = [",
+        "  'academic-report-deai/README.md',",
+        "  'academic-report-deai/LICENSE',",
+        "  'academic-report-deai/SKILL.md',",
+        "  'academic-report-deai/requirements.txt',",
+        "  'academic-report-deai/examples/sample-report.md',",
+        "  'academic-report-deai/docs/deai-style-guide.md',",
+        "  'academic-report-deai/docs/free-detectors-and-audit.md',",
+        "  'academic-report-deai/scripts/check_text_metrics.py',",
+        "  'academic-report-deai/scripts/local_neural_detect.py',",
+        "  'academic-report-deai/scripts/build_report_docx.py',",
+        "  'academic-report-deai/scripts/export_word_pdf.ps1',",
+        "]",
+        "missing = [r for r in required if r not in names]",
+        "assert not missing, f'ZIP 缺少文件: {missing}'",
+        "forbidden = ['/Users/', '/home/', 'C:\\\\', 'D:\\\\', '机器人工程', '自动化学报', '自动控制原理', 'My-Knowledge-Library', 'esmorang-agent-hub', 'VOICE_STYLE', 'lieflat']",
+        "for n in names:",
+        "  if n.endswith('/'): continue",
+        "  txt = zf.read(n).decode('utf-8')",
+        "  for bad in forbidden:",
+        "    assert bad not in txt, f'ZIP 内文件 {n} 包含未脱敏/私密字段: {bad}'",
+      ].join("\n"),
+    ],
+    { cwd: ROOT, stdio: "pipe" }
+  );
+
+  for (const required of [
+    "我的课程报告实测",
+    "Phrasly.AI",
+    "100%",
+    "77.2%",
+    "62.6%",
+    "2.0%",
+    "197/8,881",
+    "0/8 低风险",
+    "yuchuantian/AIGC_detector_zhv3",
+    "check_text_metrics.py",
+    "local_neural_detect.py",
+    "build_report_docx.py",
+    "export_word_pdf.ps1",
+    "38–48 字",
+    "180–250 字",
+    "锁绿改红",
+    "/kb/assets/academic-report-deai/academic-report-deai-scripts.zip",
+    "https://github.com/ESMORANG/academic-report-deai",
+    "MIT 协议",
+  ]) {
+    assert.ok(md.includes(required), `03-academic-report-deai-guide.md 缺少关键事实或入口: ${required}`);
+    assert.ok(html.includes(required), `academic-report-deai-guide.html 缺少关键事实或入口: ${required}`);
+  }
+
+  const mainHtml = (html.match(/<main[\s\S]*<\/main>/) || [html])[0];
+  for (const forbidden of [
+    "机器人工程",
+    "自动化学报",
+    "自动控制原理",
+    "大二",
+    "保研",
+    "My-Knowledge-Library",
+    "VOICE_STYLE",
+    "lieflat-less-ai-tone",
+    "esmorang-agent-hub",
+    "/Users/",
+  ]) {
+    assert.equal(md.includes(forbidden), false, `降 AIGC 教程源码不应泄露脱敏外信息: ${forbidden}`);
+    assert.equal(mainHtml.includes(forbidden), false, `降 AIGC 教程正文不应泄露脱敏外信息: ${forbidden}`);
+  }
+
+  const post = manifest.posts.find((p) => p.slug === "academic-report-deai-guide");
+  assert.ok(post, "kb/manifest.json 必须登记 academic-report-deai-guide");
+  assert.equal(post.url, "/kb/academic-report-deai-guide.html");
+  assert.ok(kbIndex.includes('href="/kb/academic-report-deai-guide.html"'), "知识宝库列表页必须展示降 AIGC 教程卡片");
+  assert.ok(roadmapHtml.includes('href="/kb/academic-report-deai-guide.html"'), "知识宝库目录页必须登记降 AIGC 教程");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/academic-report-deai-guide.html"), "sitemap.xml 必须收录降 AIGC 教程");
 });
