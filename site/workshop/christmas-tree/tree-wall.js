@@ -642,6 +642,9 @@
   const btnOpenCreatedStandalone = document.getElementById("btn-open-created-standalone");
 
   const elPosterCanvas = document.getElementById("poster-canvas");
+  let elPosterImg = document.getElementById("poster-preview-img");
+  let elPosterSaveTip = document.getElementById("poster-save-tip");
+  const btnDownloadPoster = document.getElementById("btn-download-poster");
   const elManageAuthPanel = document.getElementById("manage-auth-panel");
   const elManageControlsPanel = document.getElementById("manage-controls-panel");
   const elManageAuthForm = document.getElementById("manage-auth-form");
@@ -663,6 +666,9 @@
   let lastCreatedInfo = null;
   let verifiedInviteCode = "";
   let verifiedInviteToken = "";
+  let posterAsset = null;
+  let posterRenderSeq = 0;
+  let isSavingPoster = false;
   let verifiedInviteReusable = false;
   let recoveredTreeInfo = null;
   let createAvatarDataUrl = "";
@@ -775,11 +781,355 @@
         return;
       }
       const img = new Image();
+      if (!/^(data|blob):/i.test(String(src))) {
+        img.crossOrigin = "anonymous";
+      }
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
       img.src = src;
     });
   }
+
+  function detectPosterPlatform(nav = window.navigator) {
+    const ua = String((nav && nav.userAgent) || "");
+    const platform = String((nav && nav.platform) || "");
+    const maxTouchPoints = Number((nav && nav.maxTouchPoints) || 0);
+    const isIOS =
+      /iP(hone|od|ad)/i.test(ua) ||
+      (/Macintosh/i.test(ua) && maxTouchPoints > 1) ||
+      (platform === "MacIntel" && maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+    const isInAppWebView = /MicroMessenger|QQ\/|Weibo|DingTalk|FBAN|FBAV|Line\//i.test(ua);
+    const isMobile = isIOS || isAndroid || /Mobile|Tablet/i.test(ua);
+    return { isIOS, isAndroid, isMobile, isInAppWebView };
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    if (typeof dataUrl !== "string") return null;
+    const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+    if (!match) return null;
+    const mimeType = match[1];
+    const binary = atob(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mimeType });
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve) => {
+      if (!blob || typeof FileReader !== "function") {
+        resolve("");
+        return;
+      }
+      try {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(blob);
+      } catch {
+        resolve("");
+      }
+    });
+  }
+
+  function canvasToBlob(canvas, mimeType = "image/png", quality) {
+    return new Promise((resolve) => {
+      if (!canvas) {
+        resolve(null);
+        return;
+      }
+      const fallbackDataUrl = () => {
+        try {
+          if (typeof canvas.toDataURL === "function") {
+            const url = quality !== undefined ? canvas.toDataURL(mimeType, quality) : canvas.toDataURL(mimeType);
+            resolve(dataUrlToBlob(url));
+            return;
+          }
+        } catch {
+          // Canvas tainted or memory constrained
+        }
+        resolve(null);
+      };
+      if (typeof canvas.toBlob === "function") {
+        try {
+          canvas.toBlob(
+            (blob) => {
+              if (blob && blob.size > 0) {
+                resolve(blob);
+              } else {
+                fallbackDataUrl();
+              }
+            },
+            mimeType,
+            quality
+          );
+          return;
+        } catch {
+          fallbackDataUrl();
+          return;
+        }
+      }
+      fallbackDataUrl();
+    });
+  }
+
+  function createScaledCanvas(sourceCanvas, scale) {
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(sourceCanvas.width * scale));
+    out.height = Math.max(1, Math.round(sourceCanvas.height * scale));
+    const ctx = out.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(sourceCanvas, 0, 0, out.width, out.height);
+    return out;
+  }
+
+  async function exportPosterAsset(canvas, code) {
+    const safeCode = String(code || "ESMO26").replace(/[^A-Za-z0-9_-]/g, "") || "ESMO26";
+    let blob = await canvasToBlob(canvas, "image/png");
+    let mimeType = "image/png";
+    let ext = "png";
+
+    // Low-memory mobile fallback: scale down to 720x1280 if full-res PNG export failed
+    if (!blob || !blob.size) {
+      const scaled = createScaledCanvas(canvas, 2 / 3);
+      if (scaled) {
+        blob = await canvasToBlob(scaled, "image/png");
+        if (!blob || !blob.size) {
+          blob = await canvasToBlob(scaled, "image/jpeg", 0.92);
+          if (blob && blob.size) {
+            mimeType = "image/jpeg";
+            ext = "jpg";
+          }
+        }
+      }
+    }
+
+    if (!blob || !blob.size) {
+      throw new Error("POSTER_EXPORT_FAILED");
+    }
+
+    const filename = `christmas-tree-${safeCode}.${ext}`;
+    let file = null;
+    if (typeof File === "function") {
+      try {
+        file = new File([blob], filename, { type: mimeType });
+      } catch {
+        file = null;
+      }
+    }
+
+    let objectUrl = "";
+    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+      try {
+        objectUrl = URL.createObjectURL(blob);
+      } catch {
+        objectUrl = "";
+      }
+    }
+
+    // Prefer data: URL for <img> preview so iOS Safari & WeChat WKWebView long-press save works reliably
+    const dataUrl = await blobToDataUrl(blob);
+    const previewUrl = dataUrl || objectUrl;
+    if (!previewUrl) {
+      throw new Error("POSTER_PREVIEW_FAILED");
+    }
+
+    return {
+      code: safeCode,
+      filename,
+      mimeType,
+      blob,
+      file,
+      objectUrl,
+      previewUrl,
+    };
+  }
+
+  function canUseFileShare(nav, file) {
+    if (!nav || typeof nav.share !== "function" || !file) return false;
+    if (typeof nav.canShare === "function") {
+      try {
+        return Boolean(nav.canShare({ files: [file] }));
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  function triggerBlobAnchorDownload(doc, url, filename) {
+    if (!doc || !url) return false;
+    const a = doc.createElement("a");
+    if (!("download" in a)) return false;
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    a.style.display = "none";
+    const host = doc.body || doc.documentElement;
+    if (!host) return false;
+    host.appendChild(a);
+    try {
+      a.click();
+    } finally {
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }
+    return true;
+  }
+
+  async function savePosterImage({
+    asset,
+    platform = detectPosterPlatform(window.navigator),
+    nav = window.navigator,
+    doc = document,
+    onToast = ui.showToast,
+    onEmphasizeTip = () => {},
+  }) {
+    if (!asset || (!asset.blob && !asset.previewUrl)) {
+      const msg = "海报尚未准备好，请稍候重试";
+      onEmphasizeTip(msg);
+      onToast(msg);
+      return { method: "not-ready", ok: false };
+    }
+
+    // 1. iOS Safari / iPadOS / In-App WebView (WeChat/QQ):
+    //    Prioritize native Web Share Sheet (files-only payload ensures "Save Image / 存储图像" appears on iOS).
+    //    Fall back to explicit long-press <img> guidance instead of silently broken <a download>.
+    if (platform.isIOS || platform.isInAppWebView) {
+      if (canUseFileShare(nav, asset.file)) {
+        try {
+          await nav.share({ files: [asset.file] });
+          onToast("已调起系统分享，点「存储图像」即可保存到相册");
+          return { method: "share", ok: true };
+        } catch (err) {
+          if (err && err.name === "AbortError") {
+            onToast("已取消分享，也可直接长按上方海报保存到相册");
+            return { method: "share-cancelled", ok: false };
+          }
+        }
+      }
+      const fallbackTip = platform.isIOS
+        ? "请直接长按上方海报图片，选择「存储到“照片”」保存到相册"
+        : "请直接长按上方海报图片，选择「保存图片」";
+      onEmphasizeTip(fallbackTip);
+      onToast("当前浏览器不支持一键保存，请长按上方海报保存");
+      return { method: "long-press-fallback", ok: false };
+    }
+
+    // 2. Android standard browser & Desktop:
+    //    Prefer DOM-attached <a href="blob:..." download> for reliable 1-click saving.
+    const downloadUrl = asset.objectUrl || asset.previewUrl;
+    try {
+      if (triggerBlobAnchorDownload(doc, downloadUrl, asset.filename)) {
+        onToast("已开始下载高清海报 PNG");
+        return { method: "anchor-download", ok: true };
+      }
+    } catch {
+      // Fall through to share / manual fallback
+    }
+
+    if (platform.isMobile && canUseFileShare(nav, asset.file)) {
+      try {
+        await nav.share({ files: [asset.file] });
+        onToast("已调起系统分享，选择保存到相册即可");
+        return { method: "share", ok: true };
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          onToast("已取消分享，也可直接长按上方海报保存");
+          return { method: "share-cancelled", ok: false };
+        }
+      }
+    }
+
+    const manualTip = platform.isMobile
+      ? "自动下载未生效，请直接长按上方海报图片选择「保存图片」"
+      : "自动下载未生效，请右键点击上方海报图片选择「图片另存为」";
+    onEmphasizeTip(manualTip);
+    onToast(platform.isMobile ? "请长按上方海报保存图片" : "请右键海报选择「图片另存为」");
+    return { method: platform.isMobile ? "long-press-fallback" : "manual-fallback", ok: false };
+  }
+
+  function ensurePosterModalElements() {
+    if (!elPosterCanvas) return;
+    if (!elPosterImg && elPosterCanvas.parentElement) {
+      elPosterImg = document.createElement("img");
+      elPosterImg.id = "poster-preview-img";
+      elPosterImg.className = "poster-preview-img";
+      elPosterImg.alt = "专属圣诞祝福树分享海报";
+      elPosterImg.hidden = true;
+      elPosterCanvas.parentElement.appendChild(elPosterImg);
+    }
+    if (!elPosterSaveTip && elPosterCanvas.parentElement && elPosterCanvas.parentElement.parentElement) {
+      elPosterSaveTip = document.createElement("p");
+      elPosterSaveTip.id = "poster-save-tip";
+      elPosterSaveTip.className = "poster-save-tip";
+      elPosterSaveTip.setAttribute("role", "status");
+      elPosterSaveTip.setAttribute("aria-live", "polite");
+      elPosterSaveTip.hidden = true;
+      elPosterCanvas.parentElement.insertAdjacentElement("afterend", elPosterSaveTip);
+    }
+  }
+
+  function revokePosterAsset() {
+    if (posterAsset && posterAsset.objectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      try {
+        URL.revokeObjectURL(posterAsset.objectUrl);
+      } catch {
+        // Ignore revoke errors
+      }
+    }
+    posterAsset = null;
+  }
+
+  function setPosterSaveTip(text, emphasized = false) {
+    ensurePosterModalElements();
+    if (!elPosterSaveTip) return;
+    elPosterSaveTip.textContent = text || "";
+    elPosterSaveTip.hidden = !text;
+    elPosterSaveTip.classList.toggle("is-emphasized", Boolean(emphasized));
+  }
+
+  function getPosterPrimaryButtonLabel(platform, asset) {
+    if (platform.isIOS) {
+      return canUseFileShare(window.navigator, asset && asset.file) ? "保存 / 分享海报" : "查看保存方法";
+    }
+    if (platform.isInAppWebView) {
+      return canUseFileShare(window.navigator, asset && asset.file) ? "保存 / 分享海报" : "长按上方海报保存";
+    }
+    return "下载高清海报 PNG";
+  }
+
+  function syncPosterSaveUi(asset) {
+    const platform = detectPosterPlatform(window.navigator);
+    if (btnDownloadPoster) {
+      btnDownloadPoster.disabled = false;
+      btnDownloadPoster.textContent = getPosterPrimaryButtonLabel(platform, asset);
+    }
+    if (platform.isIOS) {
+      const tip = canUseFileShare(window.navigator, asset && asset.file)
+        ? "点下方按钮选「存储图像」存入相册，也可直接长按上方海报保存"
+        : "直接长按上方海报图片，选择「存储到“照片”」即可保存到相册";
+      setPosterSaveTip(tip, false);
+    } else if (platform.isInAppWebView) {
+      setPosterSaveTip("请直接长按上方海报图片，选择「保存图片」", false);
+    } else if (platform.isAndroid) {
+      setPosterSaveTip("点击下载高清 PNG，也可直接长按上方海报图片保存", false);
+    } else {
+      setPosterSaveTip("", false);
+    }
+  }
+
+  window.ESMORANG_POSTER_API = {
+    detectPosterPlatform,
+    dataUrlToBlob,
+    canUseFileShare,
+    triggerBlobAnchorDownload,
+    exportPosterAsset,
+    savePosterImage,
+  };
+
+  window.addEventListener("pagehide", revokePosterAsset);
 
   function openModal(id) {
     const el = document.getElementById(id);
@@ -1086,11 +1436,34 @@
   }
 
   async function renderSharePoster() {
-    if (!elPosterCanvas || !currentTree) return;
+    if (!elPosterCanvas || !currentTree) return null;
+    ensurePosterModalElements();
+    const renderSeq = ++posterRenderSeq;
+    revokePosterAsset();
+    elPosterCanvas.hidden = false;
+    if (elPosterImg) {
+      elPosterImg.hidden = true;
+      elPosterImg.removeAttribute("src");
+    }
+    if (btnDownloadPoster) {
+      btnDownloadPoster.disabled = true;
+      btnDownloadPoster.textContent = "正在生成海报…";
+    }
+    setPosterSaveTip("正在生成高清分享海报…", false);
+
     const avatarImg = isSafeAvatarDataUrl(currentTree.ownerAvatarDataUrl)
       ? await loadImageAsync(currentTree.ownerAvatarDataUrl)
       : null;
+    if (renderSeq !== posterRenderSeq) return null;
     const ctx = elPosterCanvas.getContext("2d");
+    if (!ctx) {
+      setPosterSaveTip("当前浏览器无法初始化海报画布，请刷新后重试", true);
+      if (btnDownloadPoster) {
+        btnDownloadPoster.disabled = false;
+        btnDownloadPoster.textContent = "重试生成海报";
+      }
+      return null;
+    }
     const W = 1080;
     const H = 1920;
     ctx.clearRect(0, 0, W, H);
@@ -1265,10 +1638,17 @@
     ctx.beginPath();
     ctx.arc(avX, avY, avR, 0, Math.PI * 2);
     ctx.closePath();
-    if (avatarImg) {
-      ctx.clip();
-      ctx.drawImage(avatarImg, avX - avR, avY - avR, avR * 2, avR * 2);
-    } else {
+    let avatarDrawn = false;
+    if (avatarImg && avatarImg.naturalWidth > 0 && avatarImg.naturalHeight > 0) {
+      try {
+        ctx.clip();
+        ctx.drawImage(avatarImg, avX - avR, avY - avR, avR * 2, avR * 2);
+        avatarDrawn = true;
+      } catch {
+        avatarDrawn = false;
+      }
+    }
+    if (!avatarDrawn) {
       ctx.fillStyle = "#F7E09E";
       ctx.fill();
       ctx.fillStyle = "#2A2216";
@@ -1567,6 +1947,35 @@
     ctx.fillStyle = "#FFFFFF";
     ctx.fill(); ctx.stroke();
     ctx.restore();
+
+    try {
+      const exported = await exportPosterAsset(elPosterCanvas, currentTree.code);
+      if (renderSeq !== posterRenderSeq) {
+        if (exported.objectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+          try { URL.revokeObjectURL(exported.objectUrl); } catch { /* ignore */ }
+        }
+        return null;
+      }
+      posterAsset = exported;
+      if (elPosterImg) {
+        elPosterImg.src = exported.previewUrl;
+        elPosterImg.hidden = false;
+        elPosterCanvas.hidden = true;
+      }
+      syncPosterSaveUi(exported);
+      return exported;
+    } catch {
+      if (renderSeq !== posterRenderSeq) return null;
+      elPosterCanvas.hidden = false;
+      if (elPosterImg) elPosterImg.hidden = true;
+      setPosterSaveTip("海报导出受限，请尝试截图保存或稍后重试", true);
+      if (btnDownloadPoster) {
+        btnDownloadPoster.disabled = false;
+        btnDownloadPoster.textContent = "重试导出海报";
+      }
+      ui.showToast("海报导出失败，请重试或截图保存");
+      return null;
+    }
   }
 
   async function loadTree(code, options = {}) {
@@ -2012,19 +2421,36 @@
   const btnOpenPoster = document.getElementById("btn-open-poster");
   if (btnOpenPoster) {
     btnOpenPoster.addEventListener("click", async () => {
-      await renderSharePoster();
       openModal("modal-poster");
+      await renderSharePoster();
     });
   }
 
-  const btnDownloadPoster = document.getElementById("btn-download-poster");
   if (btnDownloadPoster && elPosterCanvas) {
-    btnDownloadPoster.addEventListener("click", () => {
-      const a = document.createElement("a");
-      a.download = `christmas-tree-${currentCode}.png`;
-      a.href = elPosterCanvas.toDataURL("image/png");
-      a.click();
-      ui.showToast("已开始下载高清海报 PNG");
+    btnDownloadPoster.addEventListener("click", async () => {
+      if (isSavingPoster) return;
+      const platform = detectPosterPlatform(window.navigator);
+      if (!posterAsset || posterAsset.code !== currentCode) {
+        const rebuilt = await renderSharePoster();
+        if (!rebuilt) return;
+        if (platform.isIOS) {
+          ui.showToast("海报已就绪，请再次点击保存或长按上方海报");
+          return;
+        }
+      }
+      isSavingPoster = true;
+      try {
+        await savePosterImage({
+          asset: posterAsset,
+          platform,
+          nav: window.navigator,
+          doc: document,
+          onToast: ui.showToast,
+          onEmphasizeTip: (msg) => setPosterSaveTip(msg, true),
+        });
+      } finally {
+        isSavingPoster = false;
+      }
     });
   }
 

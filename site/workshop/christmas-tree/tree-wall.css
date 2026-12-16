@@ -815,18 +815,53 @@
 .poster-preview-wrap {
   display: flex;
   justify-content: center;
+  align-items: center;
   background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: 10px;
   padding: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
-.poster-preview-wrap canvas {
+.poster-preview-wrap canvas,
+.poster-preview-wrap .poster-preview-img {
+  display: block;
   width: min(100%, 290px);
   height: auto;
   border-radius: 10px;
   box-shadow: 0 12px 28px rgba(15, 22, 52, 0.22);
+}
+
+.poster-preview-wrap .poster-preview-img {
+  -webkit-touch-callout: default;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.poster-save-tip {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(24, 52, 92, 0.05);
+  border: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  text-align: center;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.poster-save-tip.is-emphasized {
+  background: var(--gilt-soft);
+  border-color: #D8B46C;
+  color: #5A3E10;
+  font-weight: 600;
+}
+
+.poster-modal-actions {
+  justify-content: center;
+  flex-wrap: wrap;
 }
 
 .created-secret-box {

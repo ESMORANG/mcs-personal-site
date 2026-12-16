@@ -89,7 +89,7 @@ export function renderStandaloneTreePage({ tree, publicBase, deliveryBase }) {
   <meta property="og:description" content="留言先保密，到点才能拆开。点开链接即可给 ${ownerName} 的圣诞树挂上挂件与祝福。" />
   <link rel="icon" type="image/svg+xml" href="${escapeHtml(publicBase)}/favicon.svg" />
   <link rel="stylesheet" href="${escapeHtml(publicBase)}/styles.css?v=20261215a" />
-  <link rel="stylesheet" href="${escapeHtml(publicBase)}/workshop/christmas-tree/tree-wall.css?v=20261215a" />
+  <link rel="stylesheet" href="${escapeHtml(publicBase)}/workshop/christmas-tree/tree-wall.css?v=20261216a" />
 </head>
 <body class="standalone-tree-body" data-theme="${theme}">
   <main class="standalone-shell">
@@ -352,8 +352,10 @@ export function renderStandaloneTreePage({ tree, publicBase, deliveryBase }) {
       </div>
       <div class="poster-preview-wrap">
         <canvas id="poster-canvas" width="1080" height="1920"></canvas>
+        <img id="poster-preview-img" class="poster-preview-img" alt="专属圣诞祝福树分享海报" hidden />
       </div>
-      <div class="modal-actions" style="justify-content: center;">
+      <p id="poster-save-tip" class="poster-save-tip" role="status" aria-live="polite" hidden></p>
+      <div class="modal-actions poster-modal-actions">
         <button type="button" class="btn btn-primary" id="btn-download-poster">下载高清海报 PNG</button>
         <button type="button" class="btn btn-secondary" id="btn-copy-share-text">复制邀请文案 + 链接</button>
       </div>
@@ -416,7 +418,7 @@ export function renderStandaloneTreePage({ tree, publicBase, deliveryBase }) {
   <script id="tree-standalone-config" type="application/json">${standaloneConfig}</script>
   <script src="${escapeHtml(publicBase)}/app.js"></script>
   <script src="${escapeHtml(publicBase)}/workshop/christmas-tree/qr-lite.js"></script>
-  <script src="${escapeHtml(publicBase)}/workshop/christmas-tree/tree-wall.js?v=20261215b"></script>
+  <script src="${escapeHtml(publicBase)}/workshop/christmas-tree/tree-wall.js?v=20261216a"></script>
 </body>
 </html>`;
 }

@@ -1120,8 +1120,8 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
     );
   }
   assert.ok(
-    readUtf8("site/workshop/christmas-tree/index.html").includes('tree-wall.css?v=20261215a"'),
-    "圣诞树页应为 tree-wall.css 附加版本号防止缓存残留"
+    readUtf8("site/workshop/christmas-tree/index.html").includes('tree-wall.css?v=20261216a"'),
+    "圣诞树页应为 tree-wall.css 附加最新版本号防止缓存残留"
   );
 
   // 1. 知识宝库长链接移动端防溢出与表格移动端卡片化防挤压
@@ -1838,4 +1838,251 @@ test("知识宝库新增多机调度中枢教程：事实基线完整、架构�
   assert.ok(kbIndex.includes('href="/kb/agent-hub-architecture.html"'), "知识宝库列表页必须展示多机调度中枢卡片");
   assert.ok(roadmapHtml.includes('href="/kb/agent-hub-architecture.html"'), "知识宝库目录页必须登记多机调度中枢教程");
   assert.ok(sitemap.includes("https://esmorang.dev/kb/agent-hub-architecture.html"), "sitemap.xml 必须收录多机调度中枢教程");
+});
+
+test("圣诞祝福树海报保存链路适配 iOS Safari / 手机内置浏览器 / 安卓 / 桌面端并具备长按兜底", async () => {
+  const vm = await import("node:vm");
+  const treeHtml = readUtf8("site/workshop/christmas-tree/index.html");
+  const treeCss = readUtf8("site/workshop/christmas-tree/tree-wall.css");
+  const wallJs = readUtf8("site/workshop/christmas-tree/tree-wall.js");
+  const deliveryJs = readUtf8("worker/blessing-tree/src/delivery-page.js");
+
+  // 1. HTML / Worker template / CSS / cache-busting checks
+  for (const [label, src] of [
+    ["site/workshop/christmas-tree/index.html", treeHtml],
+    ["worker/blessing-tree/src/delivery-page.js", deliveryJs],
+  ]) {
+    assert.ok(src.includes('id="poster-preview-img"'), `${label} 海报弹窗应包含可长按保存的 <img> 预览节点`);
+    assert.ok(src.includes('id="poster-save-tip"'), `${label} 海报弹窗应包含明确保存提示区域`);
+    assert.ok(src.includes("tree-wall.js?v=20261216a"), `${label} 应升级 tree-wall.js 版本号清除移动端缓存`);
+    assert.ok(src.includes("tree-wall.css?v=20261216a"), `${label} 应升级 tree-wall.css 版本号清除移动端缓存`);
+  }
+  assert.ok(
+    /\.poster-preview-wrap \.poster-preview-img\s*\{[\s\S]*?-webkit-touch-callout:\s*default;/.test(treeCss),
+    "tree-wall.css 必须显式启用 -webkit-touch-callout: default 以保障 iOS 长按保存"
+  );
+  assert.ok(
+    /\.poster-save-tip\.is-emphasized\s*\{/.test(treeCss),
+    "tree-wall.css 应提供兜底提示高亮样式"
+  );
+  assert.equal(
+    wallJs.includes('a.href = elPosterCanvas.toDataURL("image/png");'),
+    false,
+    "tree-wall.js 不应再使用 detached <a href=data:...> 导致 iOS Safari 静默下载失败"
+  );
+
+  // 2. Execute tree-wall.js in lightweight VM sandbox to unit-test ESMORANG_POSTER_API across platforms
+  const sandboxWindow = {
+    location: { origin: "https://esmorang.dev", hostname: "esmorang.dev", search: "" },
+    navigator: { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", platform: "MacIntel", maxTouchPoints: 0 },
+    addEventListener: () => {},
+    history: { replaceState: () => {} },
+    ESMORANG_UI: { showToast: () => {}, copyText: async () => {} },
+  };
+  const noopClassList = { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false };
+  const sandbox = {
+    window: sandboxWindow,
+    self: sandboxWindow,
+    document: {
+      body: { classList: noopClassList, appendChild: () => {}, removeChild: () => {} },
+      documentElement: { classList: noopClassList },
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({ style: {}, classList: noopClassList, setAttribute: () => {}, appendChild: () => {} }),
+      addEventListener: () => {},
+    },
+    navigator: sandboxWindow.navigator,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    URL,
+    URLSearchParams,
+    AbortController,
+    Blob,
+    File,
+    Uint8Array,
+    atob,
+    Intl,
+    console,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    fetch: () => new Promise(() => {}),
+  };
+  sandboxWindow.window = sandboxWindow;
+  vm.runInNewContext(wallJs, sandbox);
+
+  const api = sandboxWindow.ESMORANG_POSTER_API;
+  assert.ok(api && typeof api.savePosterImage === "function", "应暴露 ESMORANG_POSTER_API 供海报保存链路校验");
+
+  // 2a. Platform detection (iPhone Safari, iPadOS desktop UA, WeChat, Android, Desktop)
+  const iosSafari = api.detectPosterPlatform({
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+    platform: "iPhone",
+    maxTouchPoints: 5,
+  });
+  assert.equal(iosSafari.isIOS, true);
+  assert.equal(iosSafari.isMobile, true);
+  assert.equal(iosSafari.isInAppWebView, false);
+
+  const ipadDesktopUa = api.detectPosterPlatform({
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+    platform: "MacIntel",
+    maxTouchPoints: 5,
+  });
+  assert.equal(ipadDesktopUa.isIOS, true, "iPadOS 桌面模式 UA 也应识别为 iOS");
+
+  const wechatIos = api.detectPosterPlatform({
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 MicroMessenger/8.0.50",
+    platform: "iPhone",
+    maxTouchPoints: 5,
+  });
+  assert.equal(wechatIos.isIOS, true);
+  assert.equal(wechatIos.isInAppWebView, true);
+
+  const androidChrome = api.detectPosterPlatform({
+    userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36",
+    platform: "Linux armv8l",
+    maxTouchPoints: 5,
+  });
+  assert.equal(androidChrome.isIOS, false);
+  assert.equal(androidChrome.isAndroid, true);
+
+  const macDesktop = api.detectPosterPlatform({
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+    platform: "MacIntel",
+    maxTouchPoints: 0,
+  });
+  assert.equal(macDesktop.isIOS, false);
+  assert.equal(macDesktop.isMobile, false);
+
+  // 2b. dataUrlToBlob pure base64 decoding (CSP-safe without fetch(data:))
+  const tinyPngDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  const blob = api.dataUrlToBlob(tinyPngDataUrl);
+  assert.ok(blob instanceof Blob && blob.type === "image/png" && blob.size > 0, "dataUrlToBlob 应无须 fetch 即可正确解码 PNG Blob");
+  const file = new File([blob], "christmas-tree-ESMO26.png", { type: "image/png" });
+  const asset = {
+    code: "ESMO26",
+    filename: "christmas-tree-ESMO26.png",
+    mimeType: "image/png",
+    blob,
+    file,
+    objectUrl: "blob:https://esmorang.dev/fake-poster-id",
+    previewUrl: tinyPngDataUrl,
+  };
+
+  // 2c. iOS Safari with Web Share file support -> invokes navigator.share({ files: [file] }) only
+  let sharedPayload = null;
+  let toasts = [];
+  let tips = [];
+  const iosShareRes = await api.savePosterImage({
+    asset,
+    platform: iosSafari,
+    nav: {
+      canShare: (payload) => Array.isArray(payload?.files) && payload.files.length === 1,
+      share: async (payload) => { sharedPayload = payload; },
+    },
+    doc: null,
+    onToast: (m) => toasts.push(m),
+    onEmphasizeTip: (m) => tips.push(m),
+  });
+  assert.equal(iosShareRes.method, "share");
+  assert.equal(iosShareRes.ok, true);
+  assert.deepEqual(Object.keys(sharedPayload), ["files"], "iOS Safari share 应仅传 files 字段以确保系统弹出「存储图像」选项");
+  assert.equal(sharedPayload.files[0].name, "christmas-tree-ESMO26.png");
+  assert.ok(toasts.some((t) => t.includes("存储图像")));
+
+  // 2d. iOS Safari user cancels Share Sheet (AbortError) -> gentle message, no error fallback
+  toasts = [];
+  tips = [];
+  const abortErr = new Error("User cancelled");
+  abortErr.name = "AbortError";
+  const iosCancelRes = await api.savePosterImage({
+    asset,
+    platform: iosSafari,
+    nav: {
+      canShare: () => true,
+      share: async () => { throw abortErr; },
+    },
+    doc: null,
+    onToast: (m) => toasts.push(m),
+    onEmphasizeTip: (m) => tips.push(m),
+  });
+  assert.equal(iosCancelRes.method, "share-cancelled");
+  assert.equal(tips.length, 0, "用户主动取消系统分享时不应误报失败兜底");
+  assert.ok(toasts.some((t) => t.includes("长按")));
+
+  // 2e. iOS Safari without Web Share (or share rejected with NotAllowedError) -> explicit long-press guidance
+  toasts = [];
+  tips = [];
+  const iosFallbackRes = await api.savePosterImage({
+    asset,
+    platform: iosSafari,
+    nav: {
+      canShare: () => false,
+    },
+    doc: null,
+    onToast: (m) => toasts.push(m),
+    onEmphasizeTip: (m) => tips.push(m),
+  });
+  assert.equal(iosFallbackRes.method, "long-press-fallback");
+  assert.equal(iosFallbackRes.ok, false);
+  assert.ok(tips.some((t) => t.includes("长按") && t.includes("照片")), "iOS 无法调起分享时必须高亮提示长按存相册");
+  assert.ok(toasts.some((t) => t.includes("长按")), "iOS 兜底时必须给出明确 Toast 反馈");
+
+  // 2f. Android Chrome & Desktop -> DOM-attached <a href="blob:..." download="..."> click & cleanup
+  const makeMockDoc = () => {
+    const events = [];
+    const body = {
+      appendChild(el) {
+        el.parentNode = body;
+        events.push({ type: "append", href: el.href, download: el.download });
+      },
+      removeChild(el) {
+        el.parentNode = null;
+        events.push({ type: "remove" });
+      },
+    };
+    const doc = {
+      body,
+      createElement(tag) {
+        assert.equal(tag, "a");
+        const el = {
+          href: "",
+          download: "",
+          rel: "",
+          style: {},
+          parentNode: null,
+          click() {
+            assert.equal(el.parentNode, body, "下载链接必须先挂载到 DOM 再触发 click()");
+            events.push({ type: "click", href: el.href, download: el.download });
+          },
+        };
+        return el;
+      },
+    };
+    return { doc, events };
+  };
+
+  for (const [label, platform] of [
+    ["Android Chrome", androidChrome],
+    ["Desktop", macDesktop],
+  ]) {
+    const { doc, events } = makeMockDoc();
+    toasts = [];
+    const res = await api.savePosterImage({
+      asset,
+      platform,
+      nav: {},
+      doc,
+      onToast: (m) => toasts.push(m),
+      onEmphasizeTip: () => {},
+    });
+    assert.equal(res.method, "anchor-download", `${label} 应走 DOM 挂载的 Blob <a> download`);
+    assert.equal(res.ok, true);
+    assert.equal(events.length, 3, `${label} 应依次执行 append -> click -> remove`);
+    assert.equal(events[1].type, "click");
+    assert.equal(events[1].href, asset.objectUrl, `${label} 应优先使用 blob: Object URL 而非超长 data URL`);
+    assert.equal(events[1].download, "christmas-tree-ESMO26.png");
+    assert.ok(toasts.some((t) => t.includes("已开始下载")));
+  }
 });
