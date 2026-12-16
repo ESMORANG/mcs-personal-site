@@ -1,18 +1,25 @@
-# `ai.esmorang.dev` 入口跳转 Worker
+# `ai.esmorang.dev` 发卡入口跳转 + 三个月卡密兑换 Worker
 
-将独立子域名 `https://ai.esmorang.dev` 无损 `302` 跳转至目标站点 `https://linlinai.com/r/E08B8B`，完整保留原站的前端路由、Turnstile 人机校验与下单支付逻辑。
+本 Worker 绑定自定义域名 `https://ai.esmorang.dev`，同时承担两项职责且互不冲突：
 
-## 部署与更新目标地址
+1. **发卡站入口跳转（保留根路径）**
+   - `GET/HEAD https://ai.esmorang.dev/` 及其他未匹配路径继续无损 `302` 跳转至 `TARGET_URL`（默认 `https://linlinai.com/r/E08B8B`），附带 `Cache-Control: no-store` 与 query 透传。
+2. **Gemini Advanced 三个月卡密兑换网（纯净自品牌版）**
+   - `GET https://ai.esmorang.dev/sub3`（兼容 `/redeem` 与 `/?tab=sub3` 跳转至 `/sub3`）：完整三个月代开前端（实时通道通过率与 88 格状态矩阵、动态公告、6 项兑换前核对清单、卡密有效性预检、单个/批量提交、32 位 2FA 密钥与 8 位备用码切换、每 8 秒进度轮询、按邮箱/卡密/单号查询、排队中自助取消并退回卡密额度、深浅色模式）。
+   - `GET https://ai.esmorang.dev/sub3-guide`：自托管 4 步图文教程与常见报错排查页。
+   - 同源反代 API（解决上游无 CORS 问题，严格白名单校验，不落库密码与 2FA）：
+     - `GET /api/orders?realtimeStats=1&channel=sub3`
+     - `GET /api/orders?checkCard={cardCode}&channel=sub3`
+     - `GET /api/geminipro?mode=config|stats` / `?q={keyword}` / `?orderIds={ids}`
+     - `POST /api/geminipro`（`action`: `submit_sub3` | `cancel_sub3`）
 
-修改 `wrangler.toml` 中的 `TARGET_URL` 后执行：
+## 部署与更新
 
 ```bash
 cd worker/ai-redirect
 npx wrangler deploy
 ```
 
-因为采用 `302` + `Cache-Control: no-store`，目标地址更新后即刻生效，不会被浏览器永久缓存。
+## 回滚方式
 
-## 后续若上游支持自定义域名直连
-
-如对方后续支持直接绑定 `ai.esmorang.dev`（提供 CNAME / A 记录并放行该域名的 Turnstile 与 HTTPS），只需在 Cloudflare Workers 中移除该自定义域绑定，再按对方要求配置 Cloudflare DNS 即可。
+如需回退为纯发卡站跳转，只需将 `worker/ai-redirect` 切回上一个稳定提交并重新运行 `npx wrangler deploy`。

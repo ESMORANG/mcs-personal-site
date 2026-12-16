@@ -8,3 +8,4 @@ routes = [
 
 [vars]
 TARGET_URL = "https://linlinai.com/r/E08B8B"
+UPSTREAM_API_BASE = "https://passai.vip"

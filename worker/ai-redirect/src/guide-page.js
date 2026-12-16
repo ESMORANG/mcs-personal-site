@@ -1,0 +1,311 @@
+import { SHARED_STYLES } from "./styles.js";
+
+const STAR_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="gemStarGuide" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="52%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#EC4899"/>
+    </linearGradient>
+  </defs>
+  <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="url(#gemStarGuide)"/>
+</svg>`;
+
+export function renderGuidePage() {
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gemini 3个月会员代开图文教程 | ESMORANG AI</title>
+  <meta name="description" content="Gemini Pro 3个月（sub3）会员代开前准备、关闭付款资料、获取 32 位 2FA 密钥或 8 位备用码以及常见报错排查指南。" />
+  <meta name="robots" content="noindex, nofollow" />
+  <style>${SHARED_STYLES}</style>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("esmo_sub3_theme");
+        if (saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-accent"></div>
+    <div class="topbar-inner">
+      <a class="brand" href="/sub3">
+        <span class="brand-icon">${STAR_SVG}</span>
+        <span class="brand-title">Gemini 3个月会员代开教程</span>
+        <span class="brand-badge"><span class="brand-dot"></span>SUB3 使用说明</span>
+      </a>
+      <div class="topbar-actions">
+        <a class="nav-btn" href="/" rel="noopener noreferrer">购买卡密</a>
+        <button id="themeToggle" class="nav-btn icon-btn" type="button" aria-label="切换深色/浅色模式" title="切换深色/浅色模式">◐</button>
+        <a class="nav-btn nav-btn-cta" href="/sub3">返回兑换页</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="guide-container">
+    <section class="card">
+      <div class="card-bar"></div>
+      <div class="guide-section">
+        <span class="chip chip-indigo" style="margin-bottom:10px;">Gemini Pro 3个月（sub3）代开指南</span>
+        <h1 style="margin:0 0 8px;font-size:clamp(22px,3.2vw,30px);font-weight:900;letter-spacing:-0.02em;">4 步完成 Gemini Pro 3 个月激活</h1>
+        <p style="margin:0;font-size:14px;line-height:1.65;color:var(--text-secondary);">
+          绝大多数失败都是第 1 步或第 2 步未设置好导致，请务必逐项确认完成后再提交。
+        </p>
+        <div class="guide-steps-nav">
+          <a class="guide-step-link" href="#prepare">
+            <span class="check-num">1</span>
+            <strong style="font-size:14px;">关闭付款资料</strong>
+            <span class="helper-muted">未关闭会提示拦截</span>
+          </a>
+          <a class="guide-step-link" href="#twofa">
+            <span class="check-num">2</span>
+            <strong style="font-size:14px;">准备 2FA 密钥</strong>
+            <span class="helper-muted">或 8 位备用码</span>
+          </a>
+          <a class="guide-step-link" href="#submit">
+            <span class="check-num">3</span>
+            <strong style="font-size:14px;">提交代开任务</strong>
+            <span class="helper-muted">使用 3 个月专用卡密</span>
+          </a>
+          <a class="guide-step-link" href="#verify">
+            <span class="check-num">4</span>
+            <strong style="font-size:14px;">核实订阅到期</strong>
+            <span class="helper-muted">Google Play 查看</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="prepare" class="card guide-section">
+      <div class="guide-head">
+        <span class="chip chip-indigo">第 1 步</span>
+        <h2>关闭 Google 付款资料 &amp; 退出家庭组</h2>
+      </div>
+      <ol class="guide-ol">
+        <li>
+          使用准备开通的 Google 账号登录并打开
+          <a href="https://payments.google.com/gp/w/home/settings" target="_blank" rel="noopener noreferrer">payments.google.com 设置页 ↗</a>。
+          <img class="guide-img" src="https://i.ibb.co/DD6LFv7C/image.png" alt="Google 付款设置" loading="lazy" onerror="this.style.display='none'" />
+        </li>
+        <li>进入「<strong>设置</strong>」，拉到页面最底部，点击「<strong>关闭支付资料</strong>」并按提示确认关闭。</li>
+        <li>
+          打开 <a href="https://myaccount.google.com/family/details" target="_blank" rel="noopener noreferrer">Google 家庭组管理页 ↗</a>，确保已退出所有家庭群组；如账号之前有过 Google One / Gemini 订阅，需先<strong>完全取消</strong>后再提交。
+        </li>
+      </ol>
+      <div class="guide-note" style="background:var(--amber-soft);border:1px solid var(--amber-border);color:var(--amber-text);">
+        <strong>以下账号类型无法开通：</strong>
+        已通过 <strong>Jio</strong> 订阅过的账号（会提示「已在 Jio 订阅，无法订阅」），以及<strong>组织 / 企业 / 教育账号</strong>（Google Workspace）。请更换普通个人 Gmail 老号。
+      </div>
+    </section>
+
+    <section id="twofa" class="card guide-section">
+      <div class="guide-head">
+        <span class="chip chip-indigo">第 2 步</span>
+        <h2>准备 2FA 密钥（或 8 位备用码）</h2>
+      </div>
+      <p style="margin:0 0 12px;font-size:14px;line-height:1.7;color:var(--text-secondary);">
+        2FA 密钥是一串 16～32 位的字母数字（例如 <code class="code-pill mono">ABCDEFGHIJKLMNOPQRSTUVWXYZ234567</code>），<strong>不是</strong> 6 位动态数字验证码。也可以使用 Google 的 8 位备用码，多个备用码用 <code class="code-pill mono">/</code> 分隔。
+      </p>
+      <div class="guide-note" style="background:var(--indigo-soft);border:1px solid var(--indigo-border);color:var(--indigo-text);margin-top:0;margin-bottom:14px;">
+        <div><strong>如果是购买的成品号：</strong>发货信息最后一段通常就是 2FA 密钥，直接复制使用，可跳过本步前往 <a href="#submit" style="text-decoration:underline;font-weight:800;">第 3 步</a>。</div>
+        <div><strong>如果是自己的账号：</strong>按下面方法 A 重新绑定身份验证器，或使用方法 B 获取备用码。</div>
+      </div>
+
+      <h3>方法 A：设置新的身份验证器（推荐）</h3>
+      <ol class="guide-ol">
+        <li>
+          打开 <a href="https://myaccount.google.com/" target="_blank" rel="noopener noreferrer">myaccount.google.com ↗</a>，左侧点击「<strong>安全性与登录</strong>（Security &amp; sign-in）」，再点击「<strong>两步验证</strong>（2-Step Verification）」。
+          <img class="guide-img" src="https://i.ibb.co/Mk39rsyS/image.png" alt="两步验证入口" loading="lazy" onerror="this.style.display='none'" />
+        </li>
+        <li>
+          点击「<strong>身份验证器</strong>（Authenticator）」。
+          <img class="guide-img" src="https://i.ibb.co/5XgyhcB3/image.png" alt="选择身份验证器" loading="lazy" onerror="this.style.display='none'" />
+        </li>
+        <li>
+          如果已有旧验证器，点击右侧<strong>垃圾桶图标</strong>删掉；没有则跳过。
+          <img class="guide-img" src="https://i.ibb.co/5g1DFQF5/image.png" alt="删除旧验证器" loading="lazy" onerror="this.style.display='none'" />
+        </li>
+        <li>
+          点击「<strong>+ 设置身份验证器</strong>」。
+          <img class="guide-img" src="https://i.ibb.co/wNT6vJhY/image.png" alt="设置身份验证器" loading="lazy" onerror="this.style.display='none'" />
+        </li>
+        <li>
+          弹出二维码时，点击下方「<strong>无法扫描？</strong>」，页面会显示一串密钥。
+          <img class="guide-img" src="https://i.ibb.co/j9BnvV7t/image.png" alt="无法扫描查看密钥" loading="lazy" onerror="this.style.display='none'" />
+        </li>
+        <li>
+          用身份验证器（或 <a href="https://2fa.run" target="_blank" rel="noopener noreferrer">2fa.run ↗</a>）输入密钥生成 6 位动态码，并将<strong>去掉空格</strong>后的密钥保存好（第 3 步提交时使用）。
+          <img class="guide-img" src="https://i.ibb.co/JRPGbqN5/image.png" alt="获取 6 位动态码" loading="lazy" onerror="this.style.display='none'" />
+        </li>
+        <li>
+          回到 Google 点击「下一步」，填入刚刚生成的 <strong>6 位验证码</strong> 并点击「<strong>验证</strong>」。
+          <img class="guide-img" src="https://i.ibb.co/Kj6714Dz/image.png" alt="验证 6 位验证码" loading="lazy" onerror="this.style.display='none'" />
+        </li>
+        <li>
+          回到「两步验证」页面，<strong>确认两步验证已开启</strong>：底部显示「关闭两步验证」说明已开启，<strong>不要点击它</strong>；若显示「开启」，请点击开启。
+          <img class="guide-img" src="https://i.ibb.co/6RJmY1rg/image.png" alt="确认两步验证已开启" loading="lazy" onerror="this.style.display='none'" />
+        </li>
+      </ol>
+      <div class="guide-note" style="background:var(--amber-soft);border:1px solid var(--amber-border);color:var(--amber-text);">
+        <strong>重要提示：</strong>必须完成「验证」且保持两步验证为开启状态，否则会报错「未找到身份验证器选项」。
+      </div>
+
+      <h3>方法 B：使用 8 位备用码</h3>
+      <ol class="guide-ol">
+        <li>在「两步验证」页面找到「<strong>备用码</strong>（Backup codes）」，点击「获取备用码」。</li>
+        <li>复制 2～3 个<strong>未使用过</strong>的 8 位数字备用码，在兑换页开启「改用备用验证码」后依次填入（程序会自动以 <code class="code-pill mono">/</code> 拼接）。</li>
+      </ol>
+    </section>
+
+    <section id="submit" class="card guide-section">
+      <div class="guide-head">
+        <span class="chip chip-indigo">第 3 步</span>
+        <h2>在兑换页提交 3 个月代开</h2>
+      </div>
+      <ol class="guide-ol">
+        <li>打开 <a href="/sub3">ai.esmorang.dev/sub3</a>，输入购买的 <strong>3 个月代开专用卡密</strong>（可点击「预检卡密」查看剩余次数，不消耗额度）。</li>
+        <li>按提示填入 Google 账号邮箱、密码与 2FA 密钥（或 8 位备用码），点击「<strong>立即核销卡密 · 提交 3 个月代开</strong>」：</li>
+      </ol>
+      <div class="guide-table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr>
+              <th style="width:32%;">输入框</th>
+              <th>填写说明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Google 账号邮箱</strong></td>
+              <td>需要开通 3 个月 Gemini Pro 的个人普通 Gmail 账号。</td>
+            </tr>
+            <tr>
+              <td><strong>账号密码</strong></td>
+              <td>当前可直接登录的密码。提交后排队期间请勿改密或手动登录（密码与 2FA 仅直传通道，不在本站落库）。</td>
+            </tr>
+            <tr>
+              <td><strong>2FA 密钥 / 8 位备用码</strong></td>
+              <td>第 2 步准备的 16～32 位密钥，或 2～3 个 8 位数字备用码。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="guide-dual">
+        <div class="guide-note" style="margin-top:0;background:var(--indigo-soft);border:1px solid var(--indigo-border);color:var(--indigo-text);">
+          <strong>排队中 / 开通中 = 一切正常</strong>
+          <div>高峰期可能需要较长时间排队，<strong>请勿重复提交</strong>。排队中如需取消，可在右侧进度卡片点击「取消排队并退回额度」。</div>
+        </div>
+        <div class="guide-note" style="margin-top:0;background:var(--emerald-soft);border:1px solid var(--emerald-border);color:var(--emerald-text);">
+          <strong>手机弹出登录确认提示？无需操作</strong>
+          <div>如手机出现「匹配数字」或「可疑登录已被阻止」，<strong>不要点击任何按钮也不要改密码</strong>，等待自动完成即可。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="verify" class="card guide-section">
+      <div class="guide-head">
+        <span class="chip chip-emerald">第 4 步</span>
+        <h2>核实订阅状态</h2>
+      </div>
+      <ol class="guide-ol">
+        <li>
+          右侧卡片显示「<strong>开通成功</strong>」后，打开
+          <a href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer">Google Play 订阅页 ↗</a>
+          查看 Gemini 订阅与到期时间。
+        </li>
+        <li>确认到账后，请及时修改账号密码与 2FA 密钥，保障账号安全。</li>
+      </ol>
+      <div class="guide-note" style="background:var(--emerald-soft);border:1px solid var(--emerald-border);color:var(--emerald-text);">
+        <strong>收到「订阅已取消」邮件或显示 Canceled？属正常到账</strong>
+        <div>Google 按月展示续订周期，以 <strong>Google AI Pro</strong> 那一行显示的到期时间（例如 Ending on …）为准，到期前均可正常使用。</div>
+      </div>
+    </section>
+
+    <section id="messages" class="card guide-section">
+      <div class="guide-head">
+        <span class="chip chip-amber">排查指南</span>
+        <h2>常见报错排查</h2>
+      </div>
+      <p style="margin:0;font-size:13.5px;color:var(--text-secondary);">
+        若任务失败且显示已退回，卡密额度会自动返还。请按下方原因修复后再重新提交：
+      </p>
+      <div class="guide-table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr>
+              <th style="width:38%;">页面提示</th>
+              <th>解决办法</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>未找到身份验证器选项</strong></td>
+              <td>绑定验证器时没点「验证」或两步验证未开启，回到第 2 步方法 A 第 7、8 条。</td>
+            </tr>
+            <tr>
+              <td><strong>2FA 密钥错误 / 验证码不匹配</strong></td>
+              <td>填成了 6 位动态码或密钥有误，请填 16～32 位密钥并去掉空格。</td>
+            </tr>
+            <tr>
+              <td><strong>备用码错误 / 已用尽</strong></td>
+              <td>重新生成一组未使用的 8 位备用码，或改用 2FA 密钥。</td>
+            </tr>
+            <tr>
+              <td><strong>请关闭所有付款资料后重试</strong></td>
+              <td>按第 1 步关闭付款资料并取消旧订阅；组织 / 企业账号无法开通。</td>
+            </tr>
+            <tr>
+              <td><strong>执行超时 / 支付授权超时</strong></td>
+              <td>打开 <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" style="color:var(--indigo-text);font-weight:700;text-decoration:underline;">myaccount.google.com/security</a> 删除全部「通行密钥（Passkey）」，稍后再试。</td>
+            </tr>
+            <tr>
+              <td><strong>无法验证归属 / 密码页验证码 / 已在 Jio 订阅 / 拒收账号</strong></td>
+              <td>账号已被风控或已走过 Jio 渠道（未扣额度），请更换普通个人老号再提交。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:20px;display:flex;justify-content:center;">
+        <a class="submit-btn" style="max-width:340px;" href="/sub3">我已准备好，返回兑换页提交代开 →</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-row">
+        <span>© 2026 ESMORANG AI 自助核销中心 · Gemini 3个月会员代开服务</span>
+        <span>密码与 2FA 仅加密直传通道 · 本站不落库 · 失败自动退还卡密额度</span>
+      </div>
+      <div class="footer-disclaimer">
+        免责声明：本站为独立第三方卡密自助核销前端，与 Google 或任何官方机构无隶属、授权或合作关系。开通完成后请及时修改您的 Google 账号密码与两步验证密钥。
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById("themeToggle");
+      if (!btn) return;
+      btn.addEventListener("click", function () {
+        var root = document.documentElement;
+        var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        if (next === "dark") {
+          root.setAttribute("data-theme", "dark");
+        } else {
+          root.removeAttribute("data-theme");
+        }
+        try { localStorage.setItem("esmo_sub3_theme", next); } catch (e) {}
+      });
+    })();
+  </script>
+</body>
+</html>`;
+}
