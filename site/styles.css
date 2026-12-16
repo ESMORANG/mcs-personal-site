@@ -3522,6 +3522,142 @@ body.kb-lightbox-open {
   }
 }
 
+/* Order Guide Page (/workshop/gemini-3m/) */
+.order-guide-section {
+  padding-top: 36px;
+}
+
+.order-guide-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.order-contact-card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 28px 30px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 32px;
+  box-shadow: 0 8px 24px rgba(22, 27, 34, 0.04);
+}
+
+.order-contact-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.order-contact-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.order-qq-number {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(1.55rem, 2.8vw, 2.05rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--cobalt);
+}
+
+.order-qq-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.98rem;
+}
+
+.order-qq-meta strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.order-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.order-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.order-step-card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.order-step-card h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 600;
+}
+
+.order-step-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.94rem;
+  flex: 1;
+}
+
+.order-step-card code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.order-step-card .text-link {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(222, 220, 211, 0.72);
+}
+
+.order-guide-footer {
+  display: flex;
+  justify-content: flex-start;
+}
+
+@media (max-width: 900px) {
+  .order-steps-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .order-contact-card {
+    padding: 22px 20px;
+  }
+
+  .order-contact-actions {
+    width: 100%;
+  }
+
+  .order-contact-actions .btn {
+    flex: 1;
+  }
+
+  .order-step-card {
+    padding: 20px 18px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dir-card,
   .project-card,

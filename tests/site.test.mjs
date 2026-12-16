@@ -19,6 +19,7 @@ test("核心网页与静态配置文件存在且非空", () => {
   const requiredFiles = [
     "site/index.html",
     "site/workshop/index.html",
+    "site/workshop/gemini-3m/index.html",
     "site/workshop/christmas-tree/index.html",
     "site/workshop/christmas-tree/qr-lite.js",
     "site/workshop/christmas-tree/tree-wall.js",
@@ -85,6 +86,7 @@ test("社交账号模块已彻底移除且全站导航顺序统一为 首页/知
   const pages = [
     "site/index.html",
     "site/workshop/index.html",
+    "site/workshop/gemini-3m/index.html",
     "site/workshop/christmas-tree/index.html",
     "site/kb/index.html",
     "site/profile/index.html",
@@ -616,6 +618,7 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
   const htmlPages = [
     "site/index.html",
     "site/workshop/index.html",
+    "site/workshop/gemini-3m/index.html",
     "site/workshop/christmas-tree/index.html",
     "site/kb/index.html",
     "site/kb/static-residential-ip-guide.html",
@@ -725,6 +728,7 @@ test("首页标语、个人资料项目卡与全站新 Logo 保持一致", () =>
   for (const rel of [
     "site/index.html",
     "site/workshop/index.html",
+    "site/workshop/gemini-3m/index.html",
     "site/workshop/christmas-tree/index.html",
     "site/kb/index.html",
     "site/profile/index.html",
@@ -787,15 +791,20 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
     "https://ai.esmorang.dev/",
     "https://ai.esmorang.dev/product/chatgpt",
     "https://ai.esmorang.dev/product/gemini-monthly",
-    "https://ai.esmorang.dev/product/gemini",
+    "/workshop/gemini-3m/",
     "https://ai.esmorang.dev/product/codex-credits",
     "https://redeem.esmorang.dev/",
   ]) {
     assert.ok(
       workshopHtml.includes(`href="${expectedHref}"`),
-      `个人工坊必须包含自有域名店铺与核销入口链接: ${expectedHref}`
+      `个人工坊必须包含自有域名店铺、客服下单引导与核销入口链接: ${expectedHref}`
     );
   }
+  assert.equal(
+    workshopHtml.includes('href="https://ai.esmorang.dev/product/gemini"'),
+    false,
+    "Gemini 3 个月代开卡片不应再指向已下架的店铺商品链接"
+  );
   assert.equal(
     workshopHtml.includes("linlinai.com/r/E08B8B"),
     false,
@@ -1438,4 +1447,28 @@ test("3D 贺卡即时发卡前端与跨域共享资源头回归：无 30 秒等�
     const match = headersRaw.match(blockRe);
     assert.ok(match && match[0].includes("Access-Control-Allow-Origin: *"), `_headers 必须为 ${route} 配置 Access-Control-Allow-Origin: * 以支持 card.esmorang.dev 跨域加载`);
   }
+});
+
+test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片改链改文且引导页结构完整", () => {
+  const workshopHtml = readUtf8("site/workshop/index.html");
+  const geminiCardMatch = workshopHtml.match(
+    /<article class="ai-mini-card">[\s\S]*?<h3>Gemini 3 个月代开<\/h3>[\s\S]*?<\/article>/
+  );
+  assert.ok(geminiCardMatch, "工坊页必须保留 Gemini 3 个月代开卡片");
+  const geminiCard = geminiCardMatch[0];
+  assert.ok(geminiCard.includes('<span class="ai-product-tag">客服下单</span>'), "角标应调整为 客服下单");
+  assert.equal(geminiCard.includes("自动发货"), false, "Gemini 3 个月代开卡片不应保留 自动发货 角标");
+  assert.ok(geminiCard.includes("客服人工下单"), "底部文案应调整为客服人工下单");
+  assert.equal(geminiCard.includes("实时报价见店铺"), false, "Gemini 3 个月代开卡片底部不应再显示 实时报价见店铺");
+  assert.ok(geminiCard.includes('href="/workshop/gemini-3m/"'), "查看商品链接应指向 /workshop/gemini-3m/");
+
+  const guideHtml = readUtf8("site/workshop/gemini-3m/index.html");
+  assert.ok(guideHtml.includes('rel="canonical" href="https://esmorang.dev/workshop/gemini-3m/"'), "引导页 canonical 必须正确");
+  assert.ok(guideHtml.includes("2864096130"), "引导页必须展示客服 QQ 号 2864096130");
+  assert.ok(guideHtml.includes("ESMORANG"), "引导页必须展示客服昵称 ESMORANG");
+  assert.ok(guideHtml.includes('data-copy-text="2864096130"'), "引导页必须提供一键复制 QQ 号按钮");
+  assert.ok(guideHtml.includes('href="https://redeem.esmorang.dev/"'), "引导页必须提供 redeem.esmorang.dev 兑换站入口");
+  assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
+  assert.ok(guideHtml.includes('/styles.css?v=20261215b"'), "引导页应引用带新版本号的 styles.css");
+  assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });

@@ -47,6 +47,7 @@ jobs:
           }
           check_url "https://esmorang.dev/"
           check_url "https://esmorang.dev/workshop/"
+          check_url "https://esmorang.dev/workshop/gemini-3m/"
           check_url "https://esmorang.dev/shop/"
           check_url "https://esmorang.dev/kb/"
           check_url "https://esmorang.dev/profile/"
