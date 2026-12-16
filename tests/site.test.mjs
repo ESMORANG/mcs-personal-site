@@ -1491,7 +1491,7 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.equal(guideHtml.includes("从原店铺下架"), false, "引导页标题下方导语不应再出现「从原店铺下架」字样");
   assert.ok(guideHtml.includes("添加下方客服 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
-  assert.ok(guideHtml.includes('/styles.css?v=20261216a"'), "引导页应引用带最新版本号的 styles.css");
+  assert.ok(guideHtml.includes('/styles.css?v=20261216b"'), "引导页应引用带最新版本号的 styles.css");
   assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
