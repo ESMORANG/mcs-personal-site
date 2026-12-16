@@ -1494,17 +1494,11 @@ test("知识宝库新增雪莲Pro教程：内容事实完整且列表、目录�
     "充值时长",
     "充值市场",
     "10 小时",
-    "20 小时",
-    "50 小时",
-    "100 小时",
     "310 小时",
     "¥5",
-    "¥0.50",
-    "¥30",
-    "¥0.30",
-    "限时赠送 8 小时",
     "充得越久",
-    "以页面为准",
+    "单价越低",
+    "以页面实时显示为准",
     "CN2+9929+CMIN2",
     "新加坡 02",
     "新加坡 Pulse",
@@ -1537,10 +1531,12 @@ test("知识宝库新增雪莲Pro教程：内容事实完整且列表、目录�
     assert.ok(md.includes(required), `02-xuelian-pro-guide.md 缺少关键事实: ${required}`);
     assert.ok(html.includes(required), `xuelian-pro-guide.html 缺少关键事实: ${required}`);
   }
-  for (const forbidden of ["重点推荐", "稳定性一般", "不稳定", "备选"]) {
-    assert.equal(md.includes(forbidden), false, `雪莲Pro教程不应过度夸赞或特地贬低台湾节点: ${forbidden}`);
+  for (const forbidden of ["重点推荐", "稳定性一般", "不稳定", "备选", "折合小时单价", "| 时长档位 |", "¥0.50", "¥0.30"]) {
+    assert.equal(md.includes(forbidden), false, `雪莲Pro教程不应出现已移除或过度夸赞/贬低内容: ${forbidden}`);
     assert.equal(html.includes(forbidden), false, `雪莲Pro教程页面不应出现: ${forbidden}`);
   }
+  assert.equal((html.match(/<table\b/g) || []).length, 1, "雪莲Pro教程应仅保留核心特性表格，不得保留每小时价格单价表");
+  assert.ok(html.includes("核心特性"), "雪莲Pro教程必须保留核心特性表格");
   assert.equal(html.includes("<figcaption>"), false, "雪莲Pro教程不应生成多余小字图注");
 
   const post = manifest.posts.find((p) => p.slug === "xuelian-pro-guide");
