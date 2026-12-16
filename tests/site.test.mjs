@@ -1119,8 +1119,8 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
   for (const rel of versionedPages) {
     const html = readUtf8(rel);
     assert.ok(
-      html.includes('/styles.css?v=20261216f"'),
-      `${rel} 应统一引用最新 styles.css?v=20261216f`
+      html.includes('/styles.css?v=20261216g"'),
+      `${rel} 应统一引用最新 styles.css?v=20261216g`
     );
   }
   assert.ok(
