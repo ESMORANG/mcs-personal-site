@@ -18,7 +18,7 @@ export const PAGE_CHECKS = [
   { path: "/kb/static-residential-ip-guide.html", expectText: "静态住宅" },
   { path: "/kb/xuelian-pro-guide.html", expectText: "雪莲Pro" },
   { path: "/workshop/", expectText: "个人工坊" },
-  { path: "/workshop/gemini-3m/", expectText: "2864096130" },
+  { path: "/workshop/gemini-3m/", expectText: "68510766" },
   { path: "/workshop/christmas-tree/", expectText: "圣诞" },
   { path: "/profile/", expectText: "个人资料" },
   { path: "/shop/", expectText: "个人工坊" },

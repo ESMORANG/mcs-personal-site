@@ -3595,6 +3595,32 @@ body.kb-lightbox-open {
 }
 
 /* Order Guide Page (/workshop/gemini-3m/) */
+.order-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 12px;
+}
+
+.order-title-row h1 {
+  margin: 0;
+}
+
+.order-price-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--gilt);
+  background: var(--gilt-soft);
+  border: 1px solid rgba(154, 114, 48, 0.3);
+  border-radius: 999px;
+  padding: 5px 14px;
+  line-height: 1.35;
+}
+
 .order-guide-section {
   padding-top: 36px;
 }

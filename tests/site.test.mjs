@@ -820,7 +820,11 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
   const shopSection = workshopHtml.slice(idxShop, idxCatalog);
   assert.equal((shopSection.match(/class="ai-product-card"/g) || []).length, 2, "上排应展示 2 张主力叠层商品卡");
   assert.equal((shopSection.match(/class="ai-mini-card"/g) || []).length, 2, "下排应展示 2 张次级轻量商品卡");
-  assert.equal(shopSection.includes("¥"), false, "AI 充值商品卡不应写死具体金额，统一以店铺实时报价为准");
+  const storefrontOnlySection = shopSection.replace(
+    /<article class="ai-mini-card">[\s\S]*?<h3>Gemini 3 个月代开<\/h3>[\s\S]*?<\/article>/,
+    ""
+  );
+  assert.equal(storefrontOnlySection.includes("¥"), false, "店铺跳转型 AI 充值商品卡不应写死具体金额，统一以店铺实时报价为准");
   assert.ok(
     workshopHtml.includes('data-copy-text="https://ai.esmorang.dev/"'),
     "个人工坊应提供一键复制自有域名店铺链接按钮"
@@ -1471,20 +1475,23 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   const geminiCard = geminiCardMatch[0];
   assert.ok(geminiCard.includes('<span class="ai-product-tag">客服下单</span>'), "角标应调整为 客服下单");
   assert.equal(geminiCard.includes("自动发货"), false, "Gemini 3 个月代开卡片不应保留 自动发货 角标");
-  assert.ok(geminiCard.includes("客服人工下单"), "底部文案应调整为客服人工下单");
+  assert.ok(geminiCard.includes("¥38 / 3 个月 · 客服人工下单"), "底部文案应同步标价 ¥38 / 3 个月 与客服人工下单");
   assert.equal(geminiCard.includes("实时报价见店铺"), false, "Gemini 3 个月代开卡片底部不应再显示 实时报价见店铺");
   assert.ok(geminiCard.includes('href="/workshop/gemini-3m/"'), "查看商品链接应指向 /workshop/gemini-3m/");
 
   const guideHtml = readUtf8("site/workshop/gemini-3m/index.html");
   assert.ok(guideHtml.includes('rel="canonical" href="https://esmorang.dev/workshop/gemini-3m/"'), "引导页 canonical 必须正确");
-  assert.ok(guideHtml.includes("2864096130"), "引导页必须展示客服 QQ 号 2864096130");
+  assert.ok(guideHtml.includes("68510766"), "引导页必须展示新客服 QQ 号 68510766");
+  assert.equal(guideHtml.includes("2864096130"), false, "引导页不应再残留旧客服 QQ 号 2864096130");
+  assert.ok(guideHtml.includes("¥38 / 3 个月"), "引导页必须醒目展示价格 ¥38 / 3 个月");
   assert.ok(guideHtml.includes("ESMORANG"), "引导页必须展示客服昵称 ESMORANG");
-  assert.ok(guideHtml.includes('data-copy-text="2864096130"'), "引导页必须提供一键复制 QQ 号按钮");
+  assert.ok(guideHtml.includes('data-copy-text="68510766"'), "引导页必须提供一键复制新 QQ 号按钮");
+  assert.ok(guideHtml.includes('data-copy-msg="已复制客服 QQ：68510766"'), "引导页复制提示文案应同步新 QQ 号");
   assert.ok(guideHtml.includes('href="https://redeem.esmorang.dev/"'), "引导页必须提供 redeem.esmorang.dev 兑换站入口");
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.equal(guideHtml.includes("从原店铺下架"), false, "引导页标题下方导语不应再出现「从原店铺下架」字样");
   assert.ok(guideHtml.includes("添加下方客服 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
-  assert.ok(guideHtml.includes('/styles.css?v=20261215b"'), "引导页应引用带新版本号的 styles.css");
+  assert.ok(guideHtml.includes('/styles.css?v=20261216a"'), "引导页应引用带最新版本号的 styles.css");
   assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
