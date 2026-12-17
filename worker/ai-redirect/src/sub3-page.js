@@ -25,6 +25,8 @@ const CLIENT_SCRIPT = `
     maintenanceMode: false,
     tracked: loadTracked(),
     ordersMap: {},
+    upstreamQueue: { waiting: null, processing: null },
+    lastSyncedAt: null,
     searchMode: false,
     searchQuery: "",
     searchResults: [],
@@ -642,8 +644,20 @@ const CLIENT_SCRIPT = `
 
     var waiting = cfg.upstreamQueue && cfg.upstreamQueue.waiting;
     var processing = cfg.upstreamQueue && cfg.upstreamQueue.processing;
-    if (waiting != null) $("waitingCount").textContent = formatNumber(waiting);
-    if (processing != null) $("processingCount").textContent = formatNumber(processing);
+    var queueChanged = false;
+    if (waiting != null) {
+      if (state.upstreamQueue.waiting !== Number(waiting)) queueChanged = true;
+      state.upstreamQueue.waiting = Number(waiting);
+      $("waitingCount").textContent = formatNumber(waiting);
+    }
+    if (processing != null) {
+      if (state.upstreamQueue.processing !== Number(processing)) queueChanged = true;
+      state.upstreamQueue.processing = Number(processing);
+      $("processingCount").textContent = formatNumber(processing);
+    }
+    if (queueChanged && getDisplayedOrders().some(function (o) { return normalizeOrderStatus(o.status, o.message, o.uncertain) === "Pending"; })) {
+      renderOrders();
+    }
 
     var badge = $("announceBadge");
     if (state.maintenanceMode || !state.channelEnabled) {
@@ -682,25 +696,392 @@ const CLIENT_SCRIPT = `
   }
 
   /* Orders rendering & polling */
-  function statusMeta(status) {
-    switch (status) {
-      case "Pending":
-        return { label: "排队中", cls: "chip-amber" };
-      case "Running":
-        return { label: "开通中", cls: "chip-sky" };
-      case "Submitting":
-        return { label: "待确认", cls: "chip-indigo" };
-      case "Success":
-        return { label: "开通成功", cls: "chip-emerald" };
-      case "Failed":
-        return { label: "失败已退回", cls: "chip-rose" };
-      default:
-        return { label: status || "未知状态", cls: "chip" };
+  function normalizeOrderStatus(rawStatus, rawMsg, uncertainFlag) {
+    var s = String(rawStatus || "").trim().toLowerCase();
+    var msg = String(rawMsg || "").trim();
+    if (s === "submitting" || s === "creating" || s === "init") return "Submitting";
+    if (s === "pending" || s === "queued" || s === "waiting" || s === "queue") return "Pending";
+    if (s === "running" || s === "processing" || s === "in_progress" || s === "working" || s === "activating") return "Running";
+    if (s === "success" || s === "succeeded" || s === "completed" || s === "done" || s === "activated") return "Success";
+    if (s === "cancelled" || s === "canceled") return "Cancelled";
+    if (s === "failed" || s === "error" || s === "rejected") {
+      if (/cancel|已取消|主动取消/i.test(msg)) return "Cancelled";
+      return "Failed";
     }
+    if (Number(uncertainFlag) === 1) return "Uncertain";
+    return rawStatus ? String(rawStatus) : "Pending";
+  }
+
+  function pad2(n) {
+    return n < 10 ? "0" + n : String(n);
+  }
+
+  function formatShortTime(isoStr) {
+    if (!isoStr) return "";
+    var d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return "";
+    return pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " +
+      pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
+
+  function formatClockTime(ts) {
+    if (!ts) return "";
+    var d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return "";
+    return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
+
+  function formatDurationText(startIso, endIso) {
+    if (!startIso) return "";
+    var startMs = new Date(startIso).getTime();
+    var endMs = endIso ? new Date(endIso).getTime() : Date.now();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return "";
+    var totalSec = Math.floor((endMs - startMs) / 1000);
+    if (totalSec < 60) return Math.max(1, totalSec) + " 秒";
+    var totalMin = Math.floor(totalSec / 60);
+    var remSec = totalSec % 60;
+    if (totalMin < 60) return remSec > 0 ? totalMin + " 分 " + remSec + " 秒" : totalMin + " 分钟";
+    var hours = Math.floor(totalMin / 60);
+    var remMin = totalMin % 60;
+    if (hours < 24) return remMin > 0 ? hours + " 小时 " + remMin + " 分" : hours + " 小时";
+    var days = Math.floor(hours / 24);
+    var remHours = hours % 24;
+    return remHours > 0 ? days + " 天 " + remHours + " 小时" : days + " 天";
+  }
+
+  function diagnoseOrderMessage(rawMsg, normStatus) {
+    var msg = String(rawMsg || "").trim();
+    var lower = msg.toLowerCase();
+    if (normStatus === "Cancelled" || /cancel|已取消|主动取消/i.test(msg)) {
+      return {
+        stage: 1,
+        title: "任务已取消排队",
+        advice: "已退出代开队列，卡密额度已自动退回，可随时重新提交。",
+        showRawCode: Boolean(msg && /^[a-z0-9_.:-]+$/i.test(msg))
+      };
+    }
+    var rules = [
+      {
+        re: /pw_wrong|wrong_password|bad_password|invalid_password|password.*(wrong|invalid|incorrect)|密码错误|密码不正确/i,
+        stage: 2,
+        title: "Google 账号密码错误",
+        advice: "请核对账号密码（注意区分大小写，提交前切勿改密）后重新提交。"
+      },
+      {
+        re: /backup_code|backup.*(wrong|invalid|used|empty)|备用码/i,
+        stage: 2,
+        title: "8 位备用验证码无效或已用尽",
+        advice: "请前往 Google 两步验证重新生成未使用的 8 位数字备用码，或改用 32 位 2FA 密钥。"
+      },
+      {
+        re: /2fa|totp|otp|authenticator|code_wrong|invalid_code|验证码|身份验证器/i,
+        stage: 2,
+        title: "2FA 密钥或动态验证码校验失败",
+        advice: "请确认已开启两步验证并完成身份验证器「验证」，填写 16～32 位密钥（非 6 位动态码）并去掉空格。"
+      },
+      {
+        re: /captcha|challenge|verify_identity|phone_verify|unusual|sms|归属|人机|风控|手机号|安全验证/i,
+        stage: 2,
+        title: "触发 Google 登录风控或安全验证",
+        advice: "该账号登录时触发了人机校验或归属验证，建议更换可信个人老号再提交。"
+      },
+      {
+        re: /account_disabled|suspended|locked|not_found|no_account|invalid_email|封禁|停用|账号不存在/i,
+        stage: 2,
+        title: "Google 账号状态异常或无法登录",
+        advice: "请先自行登录确认该 Gmail 状态正常且邮箱拼写无误。"
+      },
+      {
+        re: /payment|profile|billing|pay_profile|付款资料|支付资料/i,
+        stage: 3,
+        title: "未关闭旧 Google 付款资料",
+        advice: "请前往 payments.google.com 关闭全部付款资料后再重新提交。"
+      },
+      {
+        re: /family|家庭组|家庭群组/i,
+        stage: 3,
+        title: "账号仍在 Google 家庭群组中",
+        advice: "请先退出所有 Google 家庭群组后再重新提交。"
+      },
+      {
+        re: /jio|already_sub|active_sub|has_sub|subscribed|已有订阅|正在生效/i,
+        stage: 3,
+        title: "账号已有生效订阅或受渠道限制",
+        advice: "已有生效的 Google One / Gemini 订阅或曾走过 Jio 渠道的账号无法叠加，请取消旧订阅或更换账号。"
+      },
+      {
+        re: /workspace|enterprise|organization|org_account|edu_account|组织|企业|教育账号/i,
+        stage: 3,
+        title: "不支持企业 / 教育 / 组织账号",
+        advice: "3 个月代开仅支持普通个人 Gmail 账号，请更换个人老号。"
+      },
+      {
+        re: /region|country|age|ineligible|not_eligible|reject|denied|拒收|地区|年龄|不符合/i,
+        stage: 3,
+        title: "账号地区、年龄或资格不满足开通条件",
+        advice: "请确认账号位于支持地区且通过年龄验证；若被上游拒收，请直接更换正常个人老号。"
+      },
+      {
+        re: /timeout|timed_out|passkey|超时/i,
+        stage: 3,
+        title: "上游执行或支付授权超时",
+        advice: "请前往 myaccount.google.com/security 删除全部「通行密钥（Passkey）」后重新提交。"
+      }
+    ];
+    for (var i = 0; i < rules.length; i++) {
+      if (rules[i].re.test(msg) || rules[i].re.test(lower)) {
+        return {
+          stage: rules[i].stage,
+          title: rules[i].title,
+          advice: rules[i].advice,
+          showRawCode: Boolean(msg && msg !== rules[i].title)
+        };
+      }
+    }
+    var inferredStage = /login|auth|credential|sign.?in|登录|凭证/i.test(msg) ? 2 : 3;
+    return {
+      stage: inferredStage,
+      title: msg || "上游节点未能完成本次开通",
+      advice: "请对照 6 项核对清单与常见报错排查修复后重新提交。",
+      showRawCode: false
+    };
+  }
+
+  function detectRunningStage(o) {
+    var hint = String(o.stage || o.step || o.subStatus || o.phase || o.message || "").toLowerCase();
+    if (/subscrib|pay|checkout|bind|activat|plan|benefit|开通|订阅|支付|绑卡|激活/.test(hint)) {
+      return 3;
+    }
+    if (/login|signin|sign_in|auth|2fa|totp|verify|credential|check|登录|校验|验证|凭证/.test(hint)) {
+      return 2;
+    }
+    return 3;
+  }
+
+  function buildOrderProgress(o) {
+    var rawMsg = String(o.message || o.error || o.failReason || "").trim();
+    var isRefunded = Number(o.refunded) === 1 || o.refunded === true;
+    var normStatus = normalizeOrderStatus(o.status, rawMsg, o.uncertain);
+    var isUncertain = Number(o.uncertain) === 1 && normStatus !== "Success" && normStatus !== "Failed" && normStatus !== "Cancelled";
+    if (isUncertain) normStatus = "Uncertain";
+
+    var createdStr = formatShortTime(o.createdAt);
+    var updatedStr = formatShortTime(o.updatedAt);
+    var completedStr = formatShortTime(o.completedAt || o.updatedAt);
+    var durationStr = (normStatus === "Success" || normStatus === "Failed" || normStatus === "Cancelled")
+      ? formatDurationText(o.createdAt, o.completedAt || o.updatedAt)
+      : formatDurationText(o.createdAt, "");
+
+    var queueAhead = o.queueCount != null ? o.queueCount : (o.queuePosition != null ? o.queuePosition : null);
+    var queueWait = o.queueWaitText || o.estimatedWait || "";
+    var globalWaiting = state.upstreamQueue && state.upstreamQueue.waiting;
+    var globalProcessing = state.upstreamQueue && state.upstreamQueue.processing;
+
+    var queueParts = [];
+    if (queueAhead != null) queueParts.push("前方排队 " + formatNumber(queueAhead) + " 人");
+    if (queueWait) queueParts.push(queueWait);
+    var queueText = queueParts.join(" · ");
+    var globalQueueText = (globalWaiting != null || globalProcessing != null)
+      ? ("当前全网排队 " + formatNumber(globalWaiting) + " · 处理中 " + formatNumber(globalProcessing))
+      : "";
+
+    var steps = [];
+    var timeline = [];
+    var tone = "pending";
+    var badgeText = "排队等待中";
+    var badgeCls = "chip-amber";
+    var badgeActive = false;
+    var detailMain = "";
+    var detailCode = "";
+    var detailHint = "";
+    var diagnosis = null;
+
+    if (normStatus === "Submitting") {
+      tone = "running";
+      badgeText = "提交确认中";
+      badgeCls = "chip-indigo";
+      badgeActive = true;
+      steps = [
+        { num: 1, label: "1. 提交排队", sub: "确认接单中", state: "active" },
+        { num: 2, label: "2. 校验凭证", sub: "等待中", state: "idle" },
+        { num: 3, label: "3. 开通订阅", sub: "等待中", state: "idle" },
+        { num: 4, label: "4. 开通完成", sub: "待完成", state: "idle" }
+      ];
+      detailMain = rawMsg || "正在向上游代开通道提交任务并等待接单确认，通常数秒内完成。";
+      detailHint = "如上游未能接单，系统会自动全额退回卡密额度，请勿重复提交。";
+      timeline = [
+        { state: "active", icon: "…", title: "提交排队", desc: "正在向代开通道发起接单确认" + (o.upstreamTaskId ? "（任务 #" + o.upstreamTaskId + "）" : ""), time: createdStr },
+        { state: "idle", icon: "2", title: "校验凭证", desc: "待接单后自动验证 Google 账号密码与 2FA", time: "" },
+        { state: "idle", icon: "3", title: "开通订阅", desc: "待凭证通过后自动开通 3 个月 Gemini Pro", time: "" },
+        { state: "idle", icon: "4", title: "开通完成", desc: "完成后实时回传订阅到期状态", time: "" }
+      ];
+    } else if (normStatus === "Pending") {
+      tone = "pending";
+      badgeText = "排队等待中";
+      badgeCls = "chip-amber";
+      badgeActive = true;
+      steps = [
+        { num: 1, label: "1. 提交排队", sub: queueAhead != null ? ("前方 " + formatNumber(queueAhead) + " 人") : "排队等待中", state: "waiting" },
+        { num: 2, label: "2. 校验凭证", sub: "待分配节点", state: "idle" },
+        { num: 3, label: "3. 开通订阅", sub: "待执行", state: "idle" },
+        { num: 4, label: "4. 开通完成", sub: "待完成", state: "idle" }
+      ];
+      detailMain = queueText || globalQueueText || "任务已成功入队，正在按提交顺序等待空闲执行节点。";
+      if (rawMsg && rawMsg !== "正在同步最新状态...") {
+        detailMain += "（" + rawMsg + "）";
+      }
+      detailHint = "排队期间请勿修改密码或手动登录账号；如需撤销，可点击下方按钮随时自助取消并全额退回卡密额度。";
+      timeline = [
+        { state: "waiting", icon: "●", title: "提交排队", desc: (queueText ? "已入队 · " + queueText : "已入队，等待上游节点调度") + (o.upstreamTaskId ? " · 任务 #" + o.upstreamTaskId : ""), time: createdStr },
+        { state: "idle", icon: "2", title: "校验凭证", desc: "轮到本单后将自动登录 Google 账号并校验 2FA 密钥", time: "" },
+        { state: "idle", icon: "3", title: "开通订阅", desc: "校验通过后自动绑定并激活 3 个月 Gemini Advanced", time: "" },
+        { state: "idle", icon: "4", title: "开通完成", desc: "系统每 8 秒自动同步，开通成功或失败均实时回传", time: "" }
+      ];
+    } else if (normStatus === "Running") {
+      var runStage = detectRunningStage(o);
+      tone = "running";
+      badgeText = runStage === 2 ? "校验凭证中" : "正在开通中";
+      badgeCls = "chip-sky";
+      badgeActive = true;
+      steps = [
+        { num: 1, label: "1. 提交排队", sub: "已调度", state: "done" },
+        { num: 2, label: "2. 校验凭证", sub: runStage === 2 ? "校验中" : "已接单校验", state: runStage === 2 ? "active" : "done" },
+        { num: 3, label: "3. 开通订阅", sub: runStage === 3 ? "开通中" : "待执行", state: runStage === 3 ? "active" : "idle" },
+        { num: 4, label: "4. 开通完成", sub: "待回传", state: "idle" }
+      ];
+      detailMain = rawMsg || (runStage === 2
+        ? "上游节点已接单，正在登录 Google 账号并校验 2FA 与账号环境。"
+        : "上游节点正在执行 3 个月 Gemini Advanced 会员订阅激活，请耐心等待。");
+      detailHint = "处理期间请勿改密、勿重复提交；如手机弹出登录确认提示无需点击任何按钮。";
+      timeline = [
+        { state: "done", icon: "✓", title: "提交排队", desc: "已出队并分配至上游自动执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+        { state: runStage === 2 ? "active" : "done", icon: runStage === 2 ? "●" : "✓", title: "校验凭证", desc: runStage === 2 ? "正在登录账号并验证密码与 2FA 凭据" : "已开始账号登录与凭证环境校验", time: runStage === 2 ? updatedStr : "" },
+        { state: runStage === 3 ? "active" : "idle", icon: runStage === 3 ? "●" : "3", title: "开通订阅", desc: runStage === 3 ? (rawMsg || "正在自动激活 3 个月 Pro 会员权益") : "待凭证校验通过后自动发起订阅开通", time: runStage === 3 ? updatedStr : "" },
+        { state: "idle", icon: "4", title: "开通完成", desc: "等待上游节点回传最终开通结果与到期时间", time: "" }
+      ];
+    } else if (normStatus === "Uncertain") {
+      tone = "uncertain";
+      badgeText = "核验确认中";
+      badgeCls = "chip-amber";
+      badgeActive = true;
+      steps = [
+        { num: 1, label: "1. 提交排队", sub: "已完成", state: "done" },
+        { num: 2, label: "2. 校验凭证", sub: "已完成", state: "done" },
+        { num: 3, label: "3. 开通订阅", sub: "已执行", state: "done" },
+        { num: 4, label: "4. 核验确认中", sub: "结果核实", state: "warn" }
+      ];
+      detailMain = rawMsg || "上游已执行开通流程，正在二次核验订阅到账结果。";
+      detailHint = "系统正在自动复核状态，若确认未开通将自动退回卡密额度，请稍后刷新查看。";
+      timeline = [
+        { state: "done", icon: "✓", title: "提交排队", desc: "任务已成功提交并完成调度", time: createdStr },
+        { state: "done", icon: "✓", title: "校验凭证", desc: "已完成账号登录与凭证校验", time: "" },
+        { state: "done", icon: "✓", title: "开通订阅", desc: "已向订阅通道发起激活请求", time: "" },
+        { state: "warn", icon: "?", title: "核验确认", desc: rawMsg || "正在复核最终到账结果，未到账自动退次", time: updatedStr }
+      ];
+    } else if (normStatus === "Success") {
+      tone = "success";
+      badgeText = "开通成功";
+      badgeCls = "chip-emerald";
+      steps = [
+        { num: 1, label: "1. 提交排队", sub: "已完成", state: "success" },
+        { num: 2, label: "2. 校验凭证", sub: "已通过", state: "success" },
+        { num: 3, label: "3. 开通订阅", sub: "已激活", state: "success" },
+        { num: 4, label: "4. 开通成功", sub: "已到账", state: "success" }
+      ];
+      detailMain = "已成功开通 3 个月 Gemini Advanced 高级会员！" + (o.subExpiry ? "（订阅到期：" + o.subExpiry + "）" : "");
+      if (rawMsg && rawMsg !== "success" && rawMsg !== "ok") {
+        detailMain += " · " + rawMsg;
+      }
+      detailHint = "请前往 Google Play 订阅页核实到期时间，并及时修改密码与 2FA 密钥以保障账号安全。";
+      timeline = [
+        { state: "success", icon: "✓", title: "提交排队", desc: "已核销卡密并生成任务" + (o.upstreamTaskId ? " #" + o.upstreamTaskId : ""), time: createdStr },
+        { state: "success", icon: "✓", title: "校验凭证", desc: "Google 账号登录、2FA 与账号资格校验通过", time: "" },
+        { state: "success", icon: "✓", title: "开通订阅", desc: "3 个月 Gemini Pro 会员权益已成功激活", time: "" },
+        { state: "success", icon: "✓", title: "开通成功", desc: (o.subExpiry ? "已交付到账 · 到期时间 " + o.subExpiry : "已交付到账，可前往 Google Play 核实"), time: completedStr }
+      ];
+    } else {
+      diagnosis = diagnoseOrderMessage(rawMsg, normStatus);
+      tone = "failed";
+      var isCancelled = normStatus === "Cancelled";
+      badgeText = isCancelled
+        ? (isRefunded ? "已取消 · 已退次" : "已取消")
+        : (isRefunded ? "已失败 · 已退次" : "开通失败");
+      badgeCls = "chip-rose";
+
+      var step4Label = isCancelled
+        ? (isRefunded ? "4. 已取消退次" : "4. 任务已取消")
+        : (isRefunded ? "4. 失败已退次" : "4. 开通失败");
+      var step4Sub = isRefunded ? "额度已退回" : "未完成";
+
+      if (diagnosis.stage === 1) {
+        steps = [
+          { num: 1, label: "1. 提交排队", sub: "已撤回排队", state: "done" },
+          { num: 2, label: "2. 校验凭证", sub: "未执行", state: "skipped" },
+          { num: 3, label: "3. 开通订阅", sub: "未执行", state: "skipped" },
+          { num: 4, label: step4Label, sub: step4Sub, state: "error" }
+        ];
+        timeline = [
+          { state: "done", icon: "✓", title: "提交排队", desc: "已提交排队并主动撤销任务" + (o.upstreamTaskId ? " #" + o.upstreamTaskId : ""), time: createdStr },
+          { state: "skipped", icon: "—", title: "校验凭证", desc: "排队已取消，未进入登录校验阶段", time: "" },
+          { state: "skipped", icon: "—", title: "开通订阅", desc: "未执行订阅开通", time: "" },
+          { state: "error", icon: "↩", title: isRefunded ? "取消退次" : "任务结束", desc: isRefunded ? "卡密额度已全额退回，可随时重新提交" : "排队任务已结束", time: completedStr }
+        ];
+      } else if (diagnosis.stage === 2) {
+        steps = [
+          { num: 1, label: "1. 提交排队", sub: "已完成", state: "done" },
+          { num: 2, label: "2. 校验凭证", sub: "校验未通过", state: "error" },
+          { num: 3, label: "3. 开通订阅", sub: "未执行", state: "skipped" },
+          { num: 4, label: step4Label, sub: step4Sub, state: "error" }
+        ];
+        timeline = [
+          { state: "done", icon: "✓", title: "提交排队", desc: "已入队并分配至上游执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+          { state: "error", icon: "!", title: "校验凭证", desc: diagnosis.title + (diagnosis.showRawCode ? "（" + rawMsg + "）" : ""), time: completedStr },
+          { state: "skipped", icon: "—", title: "开通订阅", desc: "因前置登录/凭证校验失败，未发起订阅开通", time: "" },
+          { state: "error", icon: isRefunded ? "↩" : "!", title: isRefunded ? "自动退次" : "任务失败", desc: isRefunded ? "本次未开通成功，卡密额度已自动全额退回" : "未开通成功，请排查后重试", time: completedStr }
+        ];
+      } else {
+        steps = [
+          { num: 1, label: "1. 提交排队", sub: "已完成", state: "done" },
+          { num: 2, label: "2. 校验凭证", sub: "已通过", state: "done" },
+          { num: 3, label: "3. 开通订阅", sub: "开通受阻", state: "error" },
+          { num: 4, label: step4Label, sub: step4Sub, state: "error" }
+        ];
+        timeline = [
+          { state: "done", icon: "✓", title: "提交排队", desc: "已入队并分配至上游执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+          { state: "done", icon: "✓", title: "校验凭证", desc: "已完成账号登录并进入订阅激活阶段", time: "" },
+          { state: "error", icon: "!", title: "开通订阅", desc: diagnosis.title + (diagnosis.showRawCode ? "（" + rawMsg + "）" : ""), time: completedStr },
+          { state: "error", icon: isRefunded ? "↩" : "!", title: isRefunded ? "自动退次" : "任务失败", desc: isRefunded ? "本次未开通成功，卡密额度已自动全额退回" : "未开通成功，请排查后重试", time: completedStr }
+        ];
+      }
+      detailMain = diagnosis.title;
+      detailCode = diagnosis.showRawCode ? rawMsg : "";
+      detailHint = diagnosis.advice;
+    }
+
+    return {
+      normStatus: normStatus,
+      isRefunded: isRefunded,
+      tone: tone,
+      badgeText: badgeText,
+      badgeCls: badgeCls,
+      badgeActive: badgeActive,
+      steps: steps,
+      timeline: timeline,
+      detailMain: detailMain,
+      detailCode: detailCode,
+      detailHint: detailHint,
+      createdStr: createdStr,
+      updatedStr: updatedStr,
+      completedStr: completedStr,
+      durationStr: durationStr,
+      queueAhead: queueAhead,
+      queueWait: queueWait
+    };
   }
 
   function isActiveStatus(status) {
-    return status === "Pending" || status === "Running" || status === "Submitting";
+    var norm = normalizeOrderStatus(status, "", 0);
+    return norm === "Pending" || norm === "Running" || norm === "Submitting" || norm === "Uncertain";
   }
 
   function getDisplayedOrders() {
@@ -720,6 +1101,118 @@ const CLIENT_SCRIPT = `
       });
   }
 
+  function summarizeOrderCounts(list) {
+    var counts = { pending: 0, running: 0, success: 0, failed: 0 };
+    list.forEach(function (o) {
+      var st = normalizeOrderStatus(o.status, o.message, o.uncertain);
+      if (st === "Success") counts.success += 1;
+      else if (st === "Failed" || st === "Cancelled") counts.failed += 1;
+      else if (st === "Running" || st === "Uncertain") counts.running += 1;
+      else counts.pending += 1;
+    });
+    var parts = [];
+    if (counts.pending > 0) parts.push("排队 " + counts.pending);
+    if (counts.running > 0) parts.push("处理中 " + counts.running);
+    if (counts.success > 0) parts.push("成功 " + counts.success);
+    if (counts.failed > 0) parts.push("失败/退次 " + counts.failed);
+    return parts.join(" · ");
+  }
+
+  function renderOrderCard(o) {
+    var p = buildOrderProgress(o);
+    var canCancel = p.normStatus === "Pending" && Boolean(o.upstreamTaskId || o.id);
+    var canRetry = (p.normStatus === "Failed" || p.normStatus === "Cancelled") && Boolean(o.email);
+    var primaryNo = o.orderNo || o.id;
+    var timeMetaParts = [];
+    if (p.createdStr) timeMetaParts.push("提交于 " + p.createdStr);
+    if (p.durationStr) {
+      timeMetaParts.push((p.normStatus === "Success" || p.normStatus === "Failed" || p.normStatus === "Cancelled" ? "总耗时 " : "已进行 ") + p.durationStr);
+    }
+
+    var stepperHtml = '<div class="order-stepper" role="list" aria-label="代开 4 阶段进度">' +
+      p.steps.map(function (st) {
+        return '<div class="order-step is-' + st.state + '" role="listitem">' +
+          '<div class="order-step-bar is-' + st.state + '"></div>' +
+          '<span class="order-step-title">' + escapeHtml(st.label) + '</span>' +
+          '<span class="order-step-sub">' + escapeHtml(st.sub) + '</span>' +
+        '</div>';
+      }).join("") +
+    '</div>';
+
+    var detailTags = [];
+    if (o.subExpiry) {
+      detailTags.push('<span class="chip chip-emerald">有效期至 ' + escapeHtml(o.subExpiry) + '</span>');
+    }
+    if (p.normStatus === "Pending" && p.queueAhead != null) {
+      detailTags.push('<span class="chip chip-amber tabular">前方 ' + escapeHtml(formatNumber(p.queueAhead)) + ' 人</span>');
+    }
+    if ((p.normStatus === "Failed" || p.normStatus === "Cancelled") && p.isRefunded) {
+      detailTags.push('<span class="chip chip-emerald">已自动退回额度</span>');
+    }
+
+    var extraLinkHtml = "";
+    if (p.normStatus === "Success") {
+      extraLinkHtml = ' <a class="order-detail-link" href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer">前往 Google Play 订阅页核实 ↗</a>';
+    } else if (p.normStatus === "Failed") {
+      extraLinkHtml = ' <a class="order-detail-link" href="/sub3-guide#messages">查看报错排查指南 ↗</a>';
+    }
+
+    var detailBoxHtml = '<div class="order-detail-box tone-' + p.tone + '">' +
+      '<div class="order-detail-head">' +
+        '<span class="order-email mono">' + escapeHtml(o.email || primaryNo) + '</span>' +
+        (detailTags.length > 0 ? '<div class="order-detail-tags">' + detailTags.join("") + '</div>' : '') +
+      '</div>' +
+      '<div class="order-detail-main">' +
+        escapeHtml(p.detailMain) +
+        (p.detailCode ? '<span class="order-error-code mono">' + escapeHtml(p.detailCode) + '</span>' : '') +
+      '</div>' +
+      (p.detailHint ? '<div class="order-detail-hint">' + escapeHtml(p.detailHint) + extraLinkHtml + '</div>' : '') +
+    '</div>';
+
+    var timelineHtml = '<div class="order-timeline">' +
+      '<div class="order-timeline-head">' +
+        '<span>代开进程明细</span>' +
+        '<span class="mono tabular">' + escapeHtml(timeMetaParts.join(" · ") || "实时同步中") + '</span>' +
+      '</div>' +
+      '<ol class="order-timeline-list">' +
+        p.timeline.map(function (item) {
+          return '<li class="order-timeline-item is-' + item.state + '">' +
+            '<span class="timeline-dot is-' + item.state + '" aria-hidden="true">' + escapeHtml(item.icon) + '</span>' +
+            '<span class="timeline-content"><strong>' + escapeHtml(item.title) + '</strong>' + escapeHtml(item.desc) + '</span>' +
+            (item.time ? '<span class="timeline-time mono tabular">' + escapeHtml(item.time) + '</span>' : '') +
+          '</li>';
+        }).join("") +
+      '</ol>' +
+    '</div>';
+
+    return '<article class="order-card tone-' + p.tone + '" data-order-id="' + escapeHtml(o.id) + '">' +
+      '<div class="order-top">' +
+        '<div class="order-id-group">' +
+          '<span class="order-no-pill mono">' + escapeHtml(primaryNo) + '</span>' +
+          (o.upstreamTaskId ? '<span class="order-task-tag mono">#' + escapeHtml(o.upstreamTaskId) + '</span>' : '') +
+          (o.cardCode && o.cardCode !== primaryNo ? '<span class="order-task-tag mono">卡密 ' + escapeHtml(o.cardCode) + '</span>' : '') +
+        '</div>' +
+        '<span class="order-status-pill ' + p.badgeCls + '">' +
+          '<span class="order-status-dot' + (p.badgeActive ? ' is-active' : '') + '" aria-hidden="true"></span>' +
+          '<span>' + escapeHtml(p.badgeText) + '</span>' +
+        '</span>' +
+      '</div>' +
+      stepperHtml +
+      detailBoxHtml +
+      timelineHtml +
+      '<div class="order-actions">' +
+        '<div class="order-actions-left">' +
+          '<button type="button" class="copy-mini-btn" data-copy="' + escapeHtml(primaryNo) + '" data-copy-label="复制单号">复制单号</button>' +
+          (o.upstreamTaskId ? '<button type="button" class="copy-mini-btn" data-copy="' + escapeHtml(o.upstreamTaskId) + '" data-copy-label="复制任务号">复制任务号</button>' : '') +
+        '</div>' +
+        '<div class="order-actions-right">' +
+          (canRetry ? '<button type="button" class="retry-mini-btn" data-retry-order-id="' + escapeHtml(o.id) + '">回填邮箱重试</button>' : '') +
+          (canCancel ? '<button type="button" class="cancel-btn" data-cancel-id="' + escapeHtml(o.id) + '">取消排队并退回额度</button>' : '') +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }
+
   function renderOrders() {
     var list = getDisplayedOrders();
     var emptyEl = $("ordersEmpty");
@@ -728,19 +1221,23 @@ const CLIENT_SCRIPT = `
     var summary = $("ordersSummary");
     var backBtn = $("exitSearchBtn");
     var clearBtn = $("clearTrackedBtn");
+    var countText = list.length > 0 ? summarizeOrderCounts(list) : "";
+    var syncClock = state.lastSyncedAt ? (" · 同步 " + formatClockTime(state.lastSyncedAt)) : "";
 
     if (state.searchMode) {
       toolbar.hidden = false;
-      summary.textContent = "查询「" + state.searchQuery + "」命中 " + list.length + " 条记录";
+      summary.textContent = "查询「" + state.searchQuery + "」命中 " + list.length + " 条" + (countText ? " · " + countText : "") + syncClock;
       backBtn.hidden = false;
       clearBtn.hidden = true;
     } else if (list.length > 0) {
       toolbar.hidden = false;
-      summary.textContent = "本地追踪 " + list.length + " 条任务（仅存单号与卡密，不存密码）";
+      summary.textContent = "本地追踪 " + list.length + " 条" + (countText ? " · " + countText : "") + syncClock;
       backBtn.hidden = true;
       clearBtn.hidden = false;
     } else {
       toolbar.hidden = true;
+      backBtn.hidden = true;
+      clearBtn.hidden = true;
     }
 
     if (list.length === 0) {
@@ -755,61 +1252,40 @@ const CLIENT_SCRIPT = `
 
     emptyEl.hidden = true;
     listEl.hidden = false;
-
-    listEl.innerHTML = list.map(function (o) {
-      var st = statusMeta(o.status);
-      var canCancel = o.status === "Pending" && Boolean(o.upstreamTaskId || o.id);
-      var queueHtml = "";
-      if (o.status === "Pending") {
-        var qParts = [];
-        if (o.queueCount != null) qParts.push("前方排队 " + formatNumber(o.queueCount) + " 人");
-        if (o.queueWaitText) qParts.push(o.queueWaitText);
-        if (qParts.length > 0) {
-          queueHtml = '<div class="order-queue-box"><span>' + escapeHtml(qParts.join(" · ")) + '</span><span>排队中可自助取消</span></div>';
-        }
-      }
-
-      var extraNote = "";
-      if (o.status === "Running") {
-        extraNote = '<div class="order-msg">上游节点正在登录并开通 3 个月订阅，请勿重复提交或修改密码。</div>';
-      } else if (o.status === "Submitting") {
-        extraNote = '<div class="order-msg">上游通道确认中，如未接单系统将自动退回卡密额度。</div>';
-      } else if (o.status === "Success") {
-        extraNote = '<div class="order-msg" style="color:var(--emerald-text);font-weight:700;">已开通 3 个月 Pro！请前往 <a href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">Google Play 订阅页 ↗</a> 核实到期时间，并及时修改密码与 2FA。</div>';
-      } else if (o.status === "Failed") {
-        var refundTag = Number(o.refunded) === 1 ? '<span class="chip chip-emerald">已自动退回卡密额度</span> ' : "";
-        extraNote = '<div class="order-msg">' + refundTag + '<a href="/sub3-guide#messages" style="color:var(--indigo-text);font-weight:700;text-decoration:underline;">查看常见报错排查 ↗</a></div>';
-      }
-
-      return '<article class="order-card" data-order-id="' + escapeHtml(o.id) + '">' +
-        '<div class="order-top">' +
-          '<span class="order-email">' + escapeHtml(o.email || o.orderNo || o.id) + '</span>' +
-          '<span class="chip ' + st.cls + '">' + escapeHtml(st.label) + '</span>' +
-        '</div>' +
-        '<div class="order-meta mono">' +
-          (o.orderNo ? '<span>单号：' + escapeHtml(o.orderNo) + '</span>' : '') +
-          (o.upstreamTaskId ? '<span>任务：' + escapeHtml(o.upstreamTaskId) + '</span>' : '') +
-        '</div>' +
-        queueHtml +
-        (o.message ? '<div class="order-msg">' + escapeHtml(o.message) + '</div>' : '') +
-        extraNote +
-        '<div class="order-actions">' +
-          '<button type="button" class="copy-mini-btn" data-copy="' + escapeHtml(o.orderNo || o.id) + '">复制单号</button>' +
-          (canCancel ? '<button type="button" class="cancel-btn" data-cancel-id="' + escapeHtml(o.id) + '">取消排队并退回额度</button>' : '') +
-        '</div>' +
-      '</article>';
-    }).join("");
+    listEl.innerHTML = list.map(renderOrderCard).join("");
   }
 
   $("ordersList").addEventListener("click", async function (e) {
     var copyBtn = e.target.closest("[data-copy]");
     if (copyBtn) {
       var val = copyBtn.getAttribute("data-copy");
+      var origLabel = copyBtn.getAttribute("data-copy-label") || "复制单号";
       try {
         await navigator.clipboard.writeText(val);
         copyBtn.textContent = "已复制";
-        setTimeout(function () { copyBtn.textContent = "复制单号"; }, 1400);
+        setTimeout(function () { copyBtn.textContent = origLabel; }, 1400);
       } catch (err) {}
+      return;
+    }
+
+    var retryBtn = e.target.closest("[data-retry-order-id]");
+    if (retryBtn) {
+      var retryId = normalizeOrderId(retryBtn.getAttribute("data-retry-order-id"));
+      var retryList = getDisplayedOrders();
+      var retryOrder = retryList.find(function (x) { return normalizeOrderId(x.id) === retryId; }) || state.ordersMap[retryId];
+      if (!retryOrder) return;
+      setMode("single");
+      if (retryOrder.email) $("singleEmail").value = retryOrder.email;
+      var savedCard = getStoredCardCode(retryOrder);
+      if (savedCard && savedCard.indexOf("*") === -1) {
+        $("singleCardCode").value = savedCard;
+      }
+      var pwdEl = $("singlePassword");
+      if (pwdEl) {
+        pwdEl.focus();
+        if (pwdEl.scrollIntoView) pwdEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      setAlert($("singleAlert"), "info", "已回填账号邮箱，请核对修正密码或 2FA 密钥后重新提交。");
       return;
     }
 
@@ -884,6 +1360,7 @@ const CLIENT_SCRIPT = `
       if (!res.ok || myPollSeq !== state.pollSeq || state.searchMode) return;
       var d = res.data || {};
       applyConfig(d);
+      state.lastSyncedAt = Date.now();
       if (Array.isArray(d.orders)) {
         d.orders.forEach(function (o) {
           var oid = o ? normalizeOrderId(o.id) : "";
@@ -905,7 +1382,7 @@ const CLIENT_SCRIPT = `
       state.searchMode = false;
       state.searchQuery = "";
       renderOrders();
-      await pollTrackedOrders();
+      await Promise.allSettled([pollTrackedOrders(), refreshTelemetry()]);
       return;
     }
     if (trimmed.length < 4) {
@@ -927,6 +1404,7 @@ const CLIENT_SCRIPT = `
         return;
       }
       applyConfig(d);
+      state.lastSyncedAt = Date.now();
       state.searchMode = true;
       state.searchQuery = trimmed;
       state.searchResults = Array.isArray(d.orders) ? d.orders.map(function (o) {
@@ -1327,8 +1805,8 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
           </div>
 
           <div id="ordersToolbar" class="orders-toolbar" hidden>
-            <span id="ordersSummary"></span>
-            <div>
+            <span id="ordersSummary" class="orders-summary-wrap"></span>
+            <div class="orders-toolbar-actions">
               <button id="exitSearchBtn" class="text-btn" type="button" hidden>返回本地追踪</button>
               <button id="clearTrackedBtn" class="text-btn" type="button" hidden>清空本地记录</button>
             </div>

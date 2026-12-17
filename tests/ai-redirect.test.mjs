@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 import worker, {
@@ -584,4 +585,267 @@ test("redeem security hardening: nonce CSP (zero unsafe-inline script), HSTS, CS
   assert.ok(sub3Html.includes("normalizeOrderId"), "sub3 客户端应规范化订单 ID 兼容数字型 ID");
   assert.ok(sub3Html.includes("Number.isFinite(rateNum)"), "passRate 展示应防止 NaN%");
   assert.ok(sub3Html.includes('$("batchAccounts").value = ""'), "批量全部提交成功后应自动清空明文账号密码");
+});
+
+test("redeem detailed 4-step progress UI: hidden rule, real script execution, diagnosis, timeline, and XSS escaping", async () => {
+  const res = await worker.fetch(new Request("https://redeem.esmorang.dev/", { method: "GET" }));
+  assert.equal(res.status, 200);
+  const html = await res.text();
+
+  // [hidden] must override flex/inline-flex so empty-state toolbar buttons never leak visually
+  assert.match(html, /\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
+
+  // Extract the main client script (the last <script> block in HTML)
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.ok(scripts.length >= 2, "页面应包含主题初始化与主客户端脚本");
+  const clientScript = scripts[scripts.length - 1];
+
+  // Build minimal DOM harness to execute the real client script end-to-end
+  const elements = new Map();
+  function makeEl(id) {
+    const el = {
+      id,
+      hidden: false,
+      disabled: false,
+      value: "",
+      textContent: "",
+      innerHTML: "",
+      className: "",
+      type: "text",
+      placeholder: "",
+      style: {},
+      attributes: new Map(),
+      listeners: new Map(),
+      children: [],
+      classList: {
+        toggle() {},
+        add() {},
+        remove() {},
+      },
+      addEventListener(type, fn) {
+        if (!this.listeners.has(type)) this.listeners.set(type, []);
+        this.listeners.get(type).push(fn);
+      },
+      setAttribute(k, v) {
+        this.attributes.set(k, String(v));
+      },
+      getAttribute(k) {
+        return this.attributes.get(k) ?? null;
+      },
+      appendChild(child) {
+        this.children.push(child);
+      },
+      focus() {},
+      scrollIntoView() {},
+    };
+    elements.set(id, el);
+    return el;
+  }
+
+  const knownIds = [
+    "themeToggle", "checklistToggle", "checklistBody", "tabSingle", "tabBatch",
+    "singleFormWrap", "batchFormWrap", "modeHelper", "togglePwdBtn", "singlePassword",
+    "pasteCardBtn", "singleCardCode", "cardCheckStatus", "checkCardBtn",
+    "singleBackupToggle", "singleTotpWrap", "singleBackupWrap", "singleTwofaLabel",
+    "singleTwofa", "backupCode1", "backupCode2", "backupCode3", "singleRecoveryEmail",
+    "singleEmail", "singleForm", "singleAlert", "singleSubmitBtn",
+    "batchCards", "batchAccounts", "batchCardCount", "batchAccountCount",
+    "batchBackupToggle", "batchFormatHint", "batchLog", "batchStopBtn",
+    "batchForm", "batchAlert", "batchSubmitBtn",
+    "statusMatrix", "waitingCount", "processingCount", "announceBadge",
+    "announceTitle", "announceBody", "passRateValue",
+    "ordersEmpty", "ordersList", "ordersToolbar", "ordersSummary",
+    "exitSearchBtn", "clearTrackedBtn", "emptyTitle", "emptyDesc",
+    "refreshOrdersBtn", "queryForm", "queryInput", "syncBadge", "liveTickerText",
+  ];
+  knownIds.forEach(makeEl);
+
+  const mockOrders = [
+    {
+      id: "sub3_1797420546219_u2dcwv",
+      orderNo: "SUB3-1797420546219-PX62",
+      cardCode: "PASS****VAPT",
+      email: "axyy9209@gmail.com",
+      upstreamTaskId: "rzzf3ggyd7kybppzg",
+      status: "Failed",
+      message: "pw_wrong",
+      subExpiry: null,
+      refunded: 1,
+      uncertain: 0,
+      createdAt: "2026-12-16T11:29:06.219Z",
+      updatedAt: "2026-12-17T03:10:34.926Z",
+      completedAt: "2026-12-17T03:10:34.924Z",
+    },
+    {
+      id: "sub3_pending_1",
+      orderNo: "SUB3-PENDING-01",
+      email: "queue@gmail.com",
+      upstreamTaskId: "task_q1",
+      status: "Pending",
+      queueCount: 42,
+      queueWaitText: "约 15 分钟",
+      createdAt: "2026-12-16T12:00:00.000Z",
+    },
+    {
+      id: "sub3_running_1",
+      orderNo: "SUB3-RUN-01",
+      email: "run@gmail.com",
+      upstreamTaskId: "task_r1",
+      status: "Running",
+      message: "activating subscription",
+      createdAt: "2026-12-16T12:05:00.000Z",
+      updatedAt: "2026-12-16T12:08:00.000Z",
+    },
+    {
+      id: "sub3_ok_1",
+      orderNo: "SUB3-OK-01",
+      email: "ok@gmail.com",
+      upstreamTaskId: "task_ok1",
+      status: "Success",
+      subExpiry: "2027-03-16",
+      createdAt: "2026-12-16T10:00:00.000Z",
+      completedAt: "2026-12-16T10:12:00.000Z",
+    },
+    {
+      id: "sub3_cancel_1",
+      orderNo: "SUB3-CANCEL-01",
+      email: "cancel@gmail.com",
+      status: "Failed",
+      message: "任务已取消，卡密额度已退回",
+      refunded: 1,
+      createdAt: "2026-12-16T10:00:00.000Z",
+      completedAt: "2026-12-16T10:02:00.000Z",
+    },
+    {
+      id: "sub3_xss_1",
+      orderNo: "SUB3-XSS-01",
+      email: '<img src=x onerror=alert(1)>@gmail.com',
+      status: "Failed",
+      message: "<script>alert(1)</script>",
+      refunded: 0,
+    },
+  ];
+
+  const storage = new Map();
+  const sandbox = {
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Boolean,
+    RegExp,
+    JSON,
+    Promise,
+    encodeURIComponent,
+    setInterval() { return 1; },
+    setTimeout(fn) { return 1; },
+    clearInterval() {},
+    clearTimeout() {},
+    localStorage: {
+      getItem(k) { return storage.has(k) ? storage.get(k) : null; },
+      setItem(k, v) { storage.set(k, String(v)); },
+    },
+    navigator: { clipboard: { writeText: async () => {}, readText: async () => "" } },
+    document: {
+      documentElement: {
+        attrs: new Map(),
+        getAttribute(k) { return this.attrs.get(k) ?? null; },
+        setAttribute(k, v) { this.attrs.set(k, String(v)); },
+        removeAttribute(k) { this.attrs.delete(k); },
+      },
+      getElementById(id) {
+        return elements.get(id) || null;
+      },
+      createElement() {
+        return makeEl("dyn_" + Math.random());
+      },
+    },
+    fetch: async (url) => {
+      if (String(url).includes("q=SUB3-TEST-ALL")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            enabled: true,
+            upstreamQueue: { waiting: 3803, processing: 173 },
+            orders: mockOrders,
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ enabled: true, passRate: 92.4, blocks: ["ok"], upstreamQueue: { waiting: 120, processing: 18 } }),
+      };
+    },
+  };
+  sandbox.window = {
+    alert() {},
+    confirm() { return true; },
+    prompt() { return ""; },
+  };
+
+  vm.runInNewContext(clientScript, sandbox);
+
+  // Empty state must hide toolbar & its buttons
+  assert.equal(elements.get("ordersToolbar").hidden, true);
+  assert.equal(elements.get("exitSearchBtn").hidden, true);
+  assert.equal(elements.get("clearTrackedBtn").hidden, true);
+  assert.equal(elements.get("ordersEmpty").hidden, false);
+
+  // Trigger query search returning all 6 order states
+  elements.get("queryInput").value = "SUB3-TEST-ALL";
+  const submitHandlers = elements.get("queryForm").listeners.get("submit") || [];
+  assert.equal(submitHandlers.length, 1);
+  submitHandlers[0]({ preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const rendered = elements.get("ordersList").innerHTML;
+  const summaryText = elements.get("ordersSummary").textContent;
+
+  assert.equal(elements.get("ordersEmpty").hidden, true);
+  assert.equal(elements.get("ordersList").hidden, false);
+  assert.match(summaryText, /命中 6 条/);
+  assert.match(summaryText, /排队 1/);
+  assert.match(summaryText, /处理中 1/);
+  assert.match(summaryText, /成功 1/);
+  assert.match(summaryText, /失败\/退次 3/);
+
+  // 1. Failed pw_wrong card assertions
+  assert.ok(rendered.includes("SUB3-1797420546219-PX62"), "应渲染单号胶囊");
+  assert.ok(rendered.includes("#rzzf3ggyd7kybppzg"), "应渲染上游任务号");
+  assert.ok(rendered.includes("已失败 · 已退次"), "失败退次单应显示「已失败 · 已退次」");
+  assert.ok(rendered.includes("1. 提交排队") && rendered.includes("2. 校验凭证") && rendered.includes("3. 开通订阅") && rendered.includes("4. 失败已退次"), "应渲染完整 4 阶段进程条");
+  assert.ok(rendered.includes("Google 账号密码错误"), "pw_wrong 应映射为友好中文原因");
+  assert.ok(rendered.includes(">pw_wrong<"), "应同时保留原始错误码便于核对");
+  assert.ok(rendered.includes("校验未通过") && rendered.includes("未执行"), "pw_wrong 应将第 2 步标红、第 3 步标为未执行");
+  assert.ok(rendered.includes("代开进程明细"), "应渲染详细进程时间线");
+  assert.ok(rendered.includes("15 小时 41 分"), "应计算并展示总耗时");
+  assert.ok(rendered.includes("回填邮箱重试"), "失败单应提供快捷回填重试按钮");
+
+  // 2. Pending card assertions
+  assert.ok(rendered.includes("排队等待中"), "Pending 单应显示排队等待中");
+  assert.ok(rendered.includes("前方排队 42 人 · 约 15 分钟"), "Pending 单应展示队列人数与预计等待");
+  assert.ok(rendered.includes("取消排队并退回额度"), "Pending 单应保留自助取消按钮");
+
+  // 3. Running card assertions
+  assert.ok(rendered.includes("正在开通中"), "Running 单应显示正在开通中");
+  assert.ok(rendered.includes("order-step is-active"), "Running 单应高亮当前执行阶段");
+
+  // 4. Success card assertions
+  assert.ok(rendered.includes("4. 开通成功"), "Success 单第 4 步应显示开通成功");
+  assert.ok(rendered.includes("有效期至 2027-03-16"), "Success 单应展示订阅到期时间");
+  assert.ok(rendered.includes("https://play.google.com/store/account/subscriptions"), "Success 单应提供 Google Play 核实链接");
+
+  // 5. Cancelled card assertions
+  assert.ok(rendered.includes("已取消 · 已退次"), "Cancelled 单应显示已取消 · 已退次");
+  assert.ok(rendered.includes("4. 已取消退次"), "Cancelled 单第 4 步应显示已取消退次");
+
+  // 6. XSS escaping assertions
+  assert.equal(rendered.includes("<script>alert(1)</script>"), false, "原始消息中的 script 标签必须被转义");
+  assert.equal(rendered.includes("<img src=x onerror=alert(1)>"), false, "邮箱中的 img/onerror 标签必须被转义");
+  assert.ok(rendered.includes("&lt;script&gt;alert(1)&lt;/script&gt;"), "转义后的纯文本应安全呈现");
 });
