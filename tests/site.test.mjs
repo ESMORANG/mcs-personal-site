@@ -788,7 +788,6 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
   for (const expectedHref of [
     "https://ai.esmorang.dev/",
     "https://ai.esmorang.dev/product/chatgpt",
-    "https://ai.esmorang.dev/product/gemini-monthly",
     "/workshop/gemini-3m/",
     "https://ai.esmorang.dev/product/codex-credits",
     "https://redeem.esmorang.dev/",
@@ -804,6 +803,22 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
     "Gemini 3 个月代开卡片不应再指向已下架的店铺商品链接"
   );
   assert.equal(
+    workshopHtml.includes('href="https://ai.esmorang.dev/product/gemini-monthly"'),
+    false,
+    "已下架的 Gemini 月付套餐商品链接不应再出现在个人工坊"
+  );
+  for (const removedGeminiMonthlyText of [
+    "月付套餐 · Plus / Pro / Ultra 5× / Ultra 20×",
+    "4 档月付可选",
+    "前往店铺选择 Gemini 月付套餐",
+  ]) {
+    assert.equal(
+      workshopHtml.includes(removedGeminiMonthlyText),
+      false,
+      `已下架的 Gemini 月付套餐文案不应残留: ${removedGeminiMonthlyText}`
+    );
+  }
+  assert.equal(
     workshopHtml.includes("linlinai.com/r/E08B8B"),
     false,
     "个人工坊店铺链接应统一切换为自有域名 ai.esmorang.dev"
@@ -814,7 +829,11 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
     "个人工坊不应残留旧兑换地址 ai.esmorang.dev/sub3"
   );
   const shopSection = workshopHtml.slice(idxShop, idxCatalog);
-  assert.equal((shopSection.match(/class="ai-product-card"/g) || []).length, 2, "上排应展示 2 张主力叠层商品卡");
+  assert.ok(
+    shopSection.includes('class="ai-store-featured-grid is-single"'),
+    "主力区仅剩 ChatGPT 单卡时应使用 .ai-store-featured-grid.is-single 横版布局避免右半空白"
+  );
+  assert.equal((shopSection.match(/class="ai-product-card"/g) || []).length, 1, "上排应展示 1 张主力叠层商品卡（ChatGPT）");
   assert.equal((shopSection.match(/class="ai-mini-card"/g) || []).length, 2, "下排应展示 2 张次级轻量商品卡");
   const storefrontOnlySection = shopSection.replace(
     /<article class="ai-mini-card">[\s\S]*?<h3>Gemini 3 个月代开<\/h3>[\s\S]*?<\/article>/,
@@ -852,11 +871,12 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
   );
   const stylesCss = readUtf8("site/styles.css");
   assert.ok(
-    stylesCss.includes(".ai-product-card.is-expanded .ai-tier-card.is-slot-3") &&
+    stylesCss.includes(".ai-store-featured-grid.is-single .ai-product-card") &&
+      stylesCss.includes(".ai-product-card.is-expanded .ai-tier-card.is-slot-3") &&
       stylesCss.includes("@media (hover: hover) and (pointer: fine)") &&
       stylesCss.includes("@keyframes gemini-star-float") &&
       stylesCss.includes("@keyframes codex-cursor-blink"),
-    "styles.css 应区分触屏 .is-expanded 与桌面 hover，并包含 Gemini/Codex 动效关键帧"
+    "styles.css 应包含单主力卡横版布局、触屏 .is-expanded 与桌面 hover 及 Gemini/Codex 动效关键帧"
   );
   const indexHtml = readUtf8("site/index.html");
   assert.ok(
@@ -1121,8 +1141,8 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
   for (const rel of versionedPages) {
     const html = readUtf8(rel);
     assert.ok(
-      html.includes('/styles.css?v=20261216h"'),
-      `${rel} 应统一引用最新 styles.css?v=20261216h`
+      html.includes('/styles.css?v=20261219a"'),
+      `${rel} 应统一引用最新 styles.css?v=20261219a`
     );
   }
   assert.ok(
@@ -1498,7 +1518,7 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.equal(guideHtml.includes("从原店铺下架"), false, "引导页标题下方导语不应再出现「从原店铺下架」字样");
   assert.ok(guideHtml.includes("添加下方客服 Telegram 或 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
-  assert.ok(guideHtml.includes('/styles.css?v=20261216h"'), "引导页应引用带最新版本号的 styles.css");
+  assert.ok(guideHtml.includes('/styles.css?v=20261219a"'), "引导页应引用带最新版本号的 styles.css");
   assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
@@ -2428,7 +2448,7 @@ test("全站多尺寸 UI 精修回归：首页3D卡防裁切、对比度达标�
   const buildKbPy = readUtf8("kb-studio/build_kb.py");
 
   // 1. 构建模板同步最新样式版本
-  assert.ok(buildKbPy.includes('/styles.css?v=20261216h"'), "build_kb.py 应同步最新 styles.css 版本号");
+  assert.ok(buildKbPy.includes('/styles.css?v=20261219a"'), "build_kb.py 应同步最新 styles.css 版本号");
 
   // 2. 古铜金小字使用 --gilt-ink (#7A581F) 保障 WCAG AA 对比度
   assert.match(styles, /--gilt-ink:\s*#7A581F/i);

@@ -279,7 +279,7 @@ def render_shell(title: str, description: str, canonical: str, body_html: str) -
   <meta property="og:title" content="{html.escape(title)}" />
   <meta property="og:description" content="{html.escape(description)}" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="stylesheet" href="/styles.css?v=20261216h" />
+  <link rel="stylesheet" href="/styles.css?v=20261219a" />
 </head>
 <body>
   <header class="site-header">
