@@ -466,7 +466,7 @@ def build() -> None:
           </div>
           <label class="kb-search-box">
             <span class="sr-only-select">搜索教程</span>
-            <input id="kb-search-input" type="search" placeholder="搜索教程（如：降AIGC）" aria-label="搜索知识宝库教程" />
+            <input id="kb-search-input" type="search" placeholder="搜索教程（如：ChatGPT、降AIGC）" aria-label="搜索知识宝库教程" />
           </label>
         </div>
 

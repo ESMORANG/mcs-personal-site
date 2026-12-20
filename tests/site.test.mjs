@@ -2544,3 +2544,54 @@ test("海外手机接码上架：工坊页 3 列次级商品卡、视觉舞台�
   const ciYml = readUtf8(".github/workflows/ci.yml");
   assert.ok(ciYml.includes('check_url "https://esmorang.dev/workshop/sms-verify/"'), "CI 冒烟检查应覆盖 /workshop/sms-verify/");
 });
+
+test("转化审计回归：全站客服口径统一（Telegram @ESMORANG 优先、QQ 68510766 备用）与工坊/教程下单动线一致", () => {
+  const tgUrl = "https://t.me/ESMORANG";
+
+  // 1. 统一客服口径核查：工坊页、Gemini 3个月、海外手机接码、ChatGPT 教程页均优先展示 Telegram @ESMORANG，备用 QQ 68510766
+  for (const rel of [
+    "site/workshop/index.html",
+    "site/workshop/gemini-3m/index.html",
+    "site/workshop/sms-verify/index.html",
+    "site/kb/chatgpt-plus-guide.html",
+  ]) {
+    const html = readUtf8(rel);
+    assert.ok(html.includes(`href="${tgUrl}"`), `${rel} 必须包含 Telegram 直达链接 ${tgUrl}`);
+    assert.ok(html.includes("@ESMORANG"), `${rel} 必须明确展示 Telegram 用户名 @ESMORANG`);
+    assert.ok(html.includes("68510766"), `${rel} 必须展示备用客服 QQ 68510766`);
+    const tgIdx = html.indexOf("@ESMORANG");
+    const qqIdx = html.indexOf("68510766");
+    assert.ok(tgIdx >= 0 && qqIdx > tgIdx, `${rel} 应优先展示 Telegram @ESMORANG，再展示备用 QQ 68510766`);
+  }
+
+  // 2. 个人工坊：ChatGPT 叠层首卡展示走量 Plus 档位、补充支付宝免密直充提示、外链可点击且客服下单卡 CTA 明确
+  const workshopHtml = readUtf8("site/workshop/index.html");
+  assert.match(
+    workshopHtml,
+    /class="ai-tier-card tier-mint is-slot-4"[\s\S]*?<strong class="tier-name">Plus<\/strong>/,
+    "ChatGPT 叠层首卡（is-slot-4）应置顶展示主力 Plus 档位"
+  );
+  assert.ok(workshopHtml.includes("支付宝免密直充 · 实时报价见店铺"), "ChatGPT 主力卡应标注支付宝免密直充");
+  assert.equal((workshopHtml.match(/去客服下单 →/g) || []).length, 2, "Gemini 3 个月与海外接码卡片应统一使用明确 CTA「去客服下单 →」");
+  assert.ok(
+    workshopHtml.includes('<a class="text-link" href="https://ai.esmorang.dev/" target="_blank" rel="noopener noreferrer">ai.esmorang.dev ↗</a>'),
+    "工坊底部提示条中的 ai.esmorang.dev 应为可点击链接"
+  );
+
+  // 3. Gemini 3 个月客服页：补齐开通前账号要求、图文教程入口与底部 Telegram 下单主按钮
+  const geminiHtml = readUtf8("site/workshop/gemini-3m/index.html");
+  assert.ok(geminiHtml.includes('class="order-service-note"'), "Gemini 3 个月页面应展示开通前说明条");
+  assert.ok(geminiHtml.includes('href="https://redeem.esmorang.dev/sub3-guide"'), "Gemini 3 个月页面应直达 3 个月激活图文教程");
+  assert.match(
+    geminiHtml,
+    /<div class="order-guide-footer">[\s\S]*?href="https:\/\/t\.me\/ESMORANG"[\s\S]*?联系 Telegram 下单 ↗/,
+    "Gemini 3 个月页面底部主 CTA 应引导未付款访客先联系 Telegram 下单"
+  );
+
+  // 4. 首页与知识宝库导流细节
+  const indexHtml = readUtf8("site/index.html");
+  assert.ok(indexHtml.includes('href="/workshop/#ai-recharge-shop"'), "首页应包含直达 AI 工具充值个人店铺的锚点链接");
+
+  const kbGuideHtml = readUtf8("site/kb/chatgpt-plus-guide.html");
+  assert.ok(kbGuideHtml.includes("莫让的AI工坊"), "ChatGPT 教程应注明店铺页显示名称「莫让的AI工坊」避免跳转疑虑");
+});
