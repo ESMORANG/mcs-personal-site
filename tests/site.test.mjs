@@ -624,6 +624,7 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
     "site/kb/agent-hub-architecture.html",
     "site/kb/campus-autologin.html",
     "site/kb/chatgpt-plus-guide.html",
+    "site/kb/github-student-site.html",
     "site/profile/index.html",
     "site/shop/index.html",
     "site/404.html",
@@ -955,6 +956,7 @@ test("3D 贺卡性能与国内加载优化：舞台单卡懒加载、外置缓�
     "site/kb/agent-hub-architecture.html",
     "site/kb/campus-autologin.html",
     "site/kb/chatgpt-plus-guide.html",
+    "site/kb/github-student-site.html",
     "site/profile/index.html",
     "site/404.html",
     "kb-studio/build_kb.py",
@@ -2648,4 +2650,75 @@ test("转化审计回归：全站客服口径统一（Telegram @ESMORANG 优先�
 
   const kbGuideHtml = readUtf8("site/kb/chatgpt-plus-guide.html");
   assert.ok(kbGuideHtml.includes("莫让的AI工坊"), "ChatGPT 教程应注明店铺页显示名称「莫让的AI工坊」避免跳转疑虑");
+});
+
+test("知识宝库新增 GitHub 学生包 0 元搭个人网站教程：7 张实拍脱敏图、短标题、严格脱敏且索引与站点地图同步", () => {
+  const mdRel = "kb-studio/posts/07-github-student-site.md";
+  const htmlRel = "site/kb/github-student-site.html";
+  assert.ok(fs.existsSync(path.join(ROOT, mdRel)), `缺少源码文件: ${mdRel}`);
+  assert.ok(fs.existsSync(path.join(ROOT, htmlRel)), `缺少构建产物: ${htmlRel}`);
+
+  const md = readUtf8(mdRel);
+  const html = readUtf8(htmlRel);
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  const kbIndex = readUtf8("site/kb/index.html");
+  const roadmapHtml = readUtf8("site/kb/welcome-and-roadmap.html");
+  const sitemap = readUtf8("site/sitemap.xml");
+
+  const expectedTitle = "GitHub学生包0元搭个人网站";
+  const post = manifest.posts.find((p) => p.slug === "github-student-site");
+  assert.ok(post, "kb/manifest.json 应收录 github-student-site");
+  assert.equal(post.title, expectedTitle, "manifest 标题应保持简短准确");
+  assert.ok(post.title.length <= 22, `标题过长: ${post.title}`);
+  assert.ok(kbIndex.includes(`<h2><a href="/kb/github-student-site.html">${expectedTitle}</a></h2>`), "知识宝库首页应渲染新教程卡片");
+  assert.ok(html.includes(`<h1>${expectedTitle}</h1>`), "文章页 H1 应同步标题");
+  assert.ok(roadmapHtml.includes("/kb/github-student-site.html"), "知识宝库目录页应同步收录新教程链接");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/github-student-site.html"), "sitemap.xml 应收录新教程 URL");
+
+  // 7 张真实脱敏截图均存在且在文章页中启用灯箱缩放
+  const expectedAssets = [
+    "01-student-pack-offers.png",
+    "02-github-pages-dns-records.png",
+    "03-cloudflare-custom-domains.png",
+    "04-cloudflare-headers-config.png",
+    "05-live-esmorang-home.png",
+    "06-live-localized-threejs.png",
+    "07-github-push-protection.png",
+  ];
+  for (const name of expectedAssets) {
+    const assetRel = `site/kb/assets/github-student-site/${name}`;
+    assert.ok(fs.existsSync(path.join(ROOT, assetRel)), `缺少构建配图: ${assetRel}`);
+    assert.ok(
+      html.includes(`class="kb-zoomable" src="/kb/assets/github-student-site/${name}"`),
+      `文章页应引用并启用放大查看: ${name}`
+    );
+  }
+
+  // 核心事实与严格脱敏边界：剔除个人邮箱、验证码、学籍字段与订单子域信息
+  for (const required of [
+    "Name.com",
+    "185.199.108.153",
+    "Cloudflare Pages",
+    "HSTS Preload",
+    "Three.js r170",
+    "script-src 'self'",
+    "Gitleaks",
+    "Push protection",
+  ]) {
+    assert.ok(md.includes(required), `源码缺少关键实操要点: ${required}`);
+  }
+  for (const forbidden of [
+    "@qq.com",
+    "@gmail.com",
+    "6A6C68",
+    "card.esmorang.dev",
+    "card-api.esmorang.dev",
+    "cards.esmorang.dev",
+    "mcs-card-orders",
+    "orders_registry",
+    "invites_registry",
+  ]) {
+    assert.equal(md.includes(forbidden), false, `源码泄露敏感或订单子域信息: ${forbidden}`);
+    assert.equal(html.includes(forbidden), false, `页面泄露敏感或订单子域信息: ${forbidden}`);
+  }
 });

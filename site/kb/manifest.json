@@ -1,11 +1,28 @@
 {
-  "count": 5,
+  "count": 6,
   "categories": [
     "AI 工作流",
     "实践索引",
     "开源工具"
   ],
   "posts": [
+    {
+      "slug": "github-student-site",
+      "title": "GitHub学生包0元搭个人网站",
+      "category": "开源工具",
+      "tags": [
+        "GitHub学生包",
+        "个人网站",
+        "Cloudflare",
+        "前端安全",
+        "实践教程"
+      ],
+      "date": "2026-12-20",
+      "updated": "2026-12-20",
+      "summary": "用GitHub学生包0元领取Name.com的.dev域名，结合GitHub Pages和Cloudflare Pages完成HTTPS上线、国内访问优化、前端安全加固和CI防泄漏门禁的完整实操记录，附7张脱敏实拍图和可复用配置片段。",
+      "status": "已发布",
+      "url": "/kb/github-student-site.html"
+    },
     {
       "slug": "chatgpt-plus-guide",
       "title": "ChatGPT 注册、Plus 订阅和 Codex 桌面端教程",

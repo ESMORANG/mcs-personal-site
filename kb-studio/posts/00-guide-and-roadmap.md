@@ -24,6 +24,7 @@ status: 已发布
 目前计划按实际使用频率分批整理上线：
 
 1. **AI 工作流与自动化工具**
+   - GitHub学生包0元搭个人网站（[已上线：Name.com领.dev域名、HTTPS、Cloudflare国内优化、前端安全加固和CI防泄漏门禁](/kb/github-student-site.html)）
    - ChatGPT 注册、Plus 订阅和 Codex 桌面端教程（[已上线：QQ 邮箱注册、ESMORANG的AI工坊直充、Codex 桌面端上手和海外接码指南](/kb/chatgpt-plus-guide.html)）
    - 校园网自动重连（[已上线：Mac/Win 双平台免关 Clash TUN、六步原理图与真实运行数据](/kb/campus-autologin.html)）
    - 多机AI调度中枢：我的Hub（[已上线：含全景架构图、真实用量数据与五个踩坑复盘](/kb/agent-hub-architecture.html)）
