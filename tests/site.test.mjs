@@ -20,6 +20,7 @@ test("核心网页与静态配置文件存在且非空", () => {
     "site/index.html",
     "site/workshop/index.html",
     "site/workshop/gemini-3m/index.html",
+    "site/workshop/sms-verify/index.html",
     "site/workshop/christmas-tree/index.html",
     "site/workshop/christmas-tree/qr-lite.js",
     "site/workshop/christmas-tree/tree-wall.js",
@@ -87,6 +88,7 @@ test("社交账号模块已彻底移除且全站导航顺序统一为 首页/知
     "site/index.html",
     "site/workshop/index.html",
     "site/workshop/gemini-3m/index.html",
+    "site/workshop/sms-verify/index.html",
     "site/workshop/christmas-tree/index.html",
     "site/kb/index.html",
     "site/profile/index.html",
@@ -614,6 +616,7 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
     "site/index.html",
     "site/workshop/index.html",
     "site/workshop/gemini-3m/index.html",
+    "site/workshop/sms-verify/index.html",
     "site/workshop/christmas-tree/index.html",
     "site/kb/index.html",
     "site/kb/welcome-and-roadmap.html",
@@ -728,6 +731,7 @@ test("首页标语、个人资料项目卡与全站新 Logo 保持一致", () =>
     "site/index.html",
     "site/workshop/index.html",
     "site/workshop/gemini-3m/index.html",
+    "site/workshop/sms-verify/index.html",
     "site/workshop/christmas-tree/index.html",
     "site/kb/index.html",
     "site/profile/index.html",
@@ -835,11 +839,10 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
     "主力区仅剩 ChatGPT 单卡时应使用 .ai-store-featured-grid.is-single 横版布局避免右半空白"
   );
   assert.equal((shopSection.match(/class="ai-product-card"/g) || []).length, 1, "上排应展示 1 张主力叠层商品卡（ChatGPT）");
-  assert.equal((shopSection.match(/class="ai-mini-card"/g) || []).length, 2, "下排应展示 2 张次级轻量商品卡");
-  const storefrontOnlySection = shopSection.replace(
-    /<article class="ai-mini-card">[\s\S]*?<h3>Gemini 3 个月代开<\/h3>[\s\S]*?<\/article>/,
-    ""
-  );
+  assert.equal((shopSection.match(/class="ai-mini-card"/g) || []).length, 3, "下排应展示 3 张次级轻量商品卡（Gemini 3 个月代开、Codex 点数、海外手机接码）");
+  const storefrontOnlySection = shopSection
+    .replace(/<article class="ai-mini-card">[\s\S]*?<h3>Gemini 3 个月代开<\/h3>[\s\S]*?<\/article>/, "")
+    .replace(/<article class="ai-mini-card">[\s\S]*?<h3>海外手机接码<\/h3>[\s\S]*?<\/article>/, "");
   assert.equal(storefrontOnlySection.includes("¥"), false, "店铺跳转型 AI 充值商品卡不应写死具体金额，统一以店铺实时报价为准");
   assert.ok(
     workshopHtml.includes('data-copy-text="https://ai.esmorang.dev/"'),
@@ -1137,6 +1140,7 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
     "site/kb/chatgpt-plus-guide.html",
     "site/workshop/index.html",
     "site/workshop/gemini-3m/index.html",
+    "site/workshop/sms-verify/index.html",
     "site/profile/index.html",
     "site/workshop/christmas-tree/index.html",
     "site/shop/index.html",
@@ -1145,8 +1149,8 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
   for (const rel of versionedPages) {
     const html = readUtf8(rel);
     assert.ok(
-      html.includes('/styles.css?v=20261219a"'),
-      `${rel} 应统一引用最新 styles.css?v=20261219a`
+      html.includes('/styles.css?v=20261220a"'),
+      `${rel} 应统一引用最新 styles.css?v=20261220a`
     );
   }
   assert.ok(
@@ -1522,7 +1526,7 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.equal(guideHtml.includes("从原店铺下架"), false, "引导页标题下方导语不应再出现「从原店铺下架」字样");
   assert.ok(guideHtml.includes("添加下方客服 Telegram 或 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
-  assert.ok(guideHtml.includes('/styles.css?v=20261219a"'), "引导页应引用带最新版本号的 styles.css");
+  assert.ok(guideHtml.includes('/styles.css?v=20261220a"'), "引导页应引用带最新版本号的 styles.css");
   assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
@@ -2452,7 +2456,7 @@ test("全站多尺寸 UI 精修回归：首页3D卡防裁切、对比度达标�
   const buildKbPy = readUtf8("kb-studio/build_kb.py");
 
   // 1. 构建模板同步最新样式版本
-  assert.ok(buildKbPy.includes('/styles.css?v=20261219a"'), "build_kb.py 应同步最新 styles.css 版本号");
+  assert.ok(buildKbPy.includes('/styles.css?v=20261220a"'), "build_kb.py 应同步最新 styles.css 版本号");
 
   // 2. 古铜金小字使用 --gilt-ink (#7A581F) 保障 WCAG AA 对比度
   assert.match(styles, /--gilt-ink:\s*#7A581F/i);
@@ -2486,4 +2490,57 @@ test("全站多尺寸 UI 精修回归：首页3D卡防裁切、对比度达标�
   assert.ok(treeHtml.includes('class="hud-dock"'), "tree.html 应将提示语与控制栏整合进 .hud-dock 防止移动端重叠");
   assert.match(treeHtml, /\.hud-dock\s*\{[\s\S]*?flex-direction:\s*column;/);
   assert.match(treeHtml, /@media \(max-width:\s*640px\)\s*\{[\s\S]*?\.hud-bottom\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,/);
+});
+
+test("海外手机接码上架：工坊页 3 列次级商品卡、视觉舞台与客服下单引导页结构完整", () => {
+  const workshopHtml = readUtf8("site/workshop/index.html");
+  const smsCardMatch = workshopHtml.match(
+    /<article class="ai-mini-card">[\s\S]*?<h3>海外手机接码<\/h3>[\s\S]*?<\/article>/
+  );
+  assert.ok(smsCardMatch, "工坊页必须包含 海外手机接码 卡片");
+  const smsCard = smsCardMatch[0];
+  assert.ok(smsCard.includes('<span class="ai-product-tag">客服下单</span>'), "海外手机接码卡片角标应为 客服下单");
+  assert.ok(smsCard.includes('class="ai-mini-stage ai-mini-stage-sms"'), "海外手机接码卡片应包含专属动态视觉舞台");
+  assert.ok(smsCard.includes("OpenAI"), "海外手机接码卡片应说明支持 OpenAI 等平台");
+  assert.ok(smsCard.includes("一次性验证码") && smsCard.includes("仅保证接收一次"), "海外手机接码卡片应明确一次性验证码仅保证接收一次");
+  assert.ok(smsCard.includes("¥5 / 次 · 客服人工下单"), "海外手机接码卡片底部应标价 ¥5 / 次 与客服人工下单");
+  assert.ok(smsCard.includes('href="/workshop/sms-verify/"'), "海外手机接码卡片链接应指向 /workshop/sms-verify/");
+
+  const styles = readUtf8("site/styles.css");
+  assert.match(
+    styles,
+    /\.ai-store-secondary-grid\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/,
+    "次级商品网格在桌面端应为 3 列并排布局"
+  );
+  assert.ok(
+    styles.includes(".ai-mini-stage-sms") &&
+      styles.includes("@keyframes sms-signal-ping") &&
+      styles.includes("@keyframes sms-digit-float") &&
+      styles.includes(".order-service-note"),
+    "styles.css 应包含海外手机接码视觉舞台样式、动画关键帧与服务说明栏样式"
+  );
+
+  const smsGuideHtml = readUtf8("site/workshop/sms-verify/index.html");
+  const tgUrl = "https://t.me/ESMORANG";
+  assert.ok(smsGuideHtml.includes('rel="canonical" href="https://esmorang.dev/workshop/sms-verify/"'), "接码引导页 canonical 必须正确");
+  assert.ok(smsGuideHtml.includes("<h1>海外手机接码</h1>"), "接码引导页主标题应为 海外手机接码");
+  assert.ok(smsGuideHtml.includes("¥5 / 次"), "接码引导页必须醒目展示价格 ¥5 / 次");
+  assert.ok(smsGuideHtml.includes("OpenAI"), "接码引导页必须说明支持 OpenAI 等平台");
+  assert.ok(smsGuideHtml.includes("一次性验证码") && smsGuideHtml.includes("仅保证接收一次"), "接码引导页必须写明一次性验证码且仅保证接收一次");
+  assert.ok(smsGuideHtml.includes(`href="${tgUrl}"`), "接码引导页必须包含可点击的 Telegram 客服链接");
+  assert.ok(smsGuideHtml.includes(`data-copy-text="${tgUrl}"`), "接码引导页必须提供一键复制 Telegram 链接按钮");
+  assert.ok(smsGuideHtml.includes("QQ：68510766"), "接码引导页必须展示客服 QQ 68510766");
+  assert.ok(smsGuideHtml.includes('data-copy-text="68510766"'), "接码引导页必须提供一键复制 QQ 号按钮");
+  const tgPos = smsGuideHtml.indexOf(`href="${tgUrl}"`);
+  const qqPos = smsGuideHtml.indexOf("QQ：68510766");
+  assert.ok(tgPos >= 0 && qqPos > tgPos, "接码引导页应优先展示 Telegram 客服联系方式，其次再展示 QQ 68510766");
+  assert.ok(smsGuideHtml.includes('href="/workshop/"'), "接码引导页必须提供返回个人工坊入口");
+  assert.ok(smsGuideHtml.includes('/styles.css?v=20261220a"'), "接码引导页应引用最新版本号的 styles.css");
+  assert.ok(smsGuideHtml.includes('src="/app.js"'), "接码引导页应引入 app.js 以启用一键复制与 Toast 提示");
+
+  const sitemap = readUtf8("site/sitemap.xml");
+  assert.ok(sitemap.includes("https://esmorang.dev/workshop/sms-verify/"), "sitemap.xml 应收录 /workshop/sms-verify/");
+
+  const ciYml = readUtf8(".github/workflows/ci.yml");
+  assert.ok(ciYml.includes('check_url "https://esmorang.dev/workshop/sms-verify/"'), "CI 冒烟检查应覆盖 /workshop/sms-verify/");
 });

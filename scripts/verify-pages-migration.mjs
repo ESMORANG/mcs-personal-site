@@ -18,6 +18,7 @@ export const PAGE_CHECKS = [
   { path: "/kb/academic-report-deai-guide.html", expectText: "降AIGC" },
   { path: "/workshop/", expectText: "个人工坊" },
   { path: "/workshop/gemini-3m/", expectText: "68510766" },
+  { path: "/workshop/sms-verify/", expectText: "68510766" },
   { path: "/workshop/christmas-tree/", expectText: "圣诞" },
   { path: "/profile/", expectText: "个人资料" },
   { path: "/shop/", expectText: "个人工坊" },
