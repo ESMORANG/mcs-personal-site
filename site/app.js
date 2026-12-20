@@ -143,3 +143,6 @@
     });
   }
 })();
+
+// intentional syntax break for PR BLOCKED verification
+const broken = ;
