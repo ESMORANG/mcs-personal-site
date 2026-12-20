@@ -2571,7 +2571,7 @@ test("转化审计回归：全站客服口径统一（Telegram @ESMORANG 优先�
     /class="ai-tier-card tier-mint is-slot-4"[\s\S]*?<strong class="tier-name">Plus<\/strong>/,
     "ChatGPT 叠层首卡（is-slot-4）应置顶展示主力 Plus 档位"
   );
-  assert.ok(workshopHtml.includes("支付宝免密直充 · 实时报价见店铺"), "ChatGPT 主力卡应标注支付宝免密直充");
+  assert.ok(workshopHtml.includes("支付宝直充 · 实时报价"), "ChatGPT 主力卡应简洁标注支付宝直充与实时报价（避免移动端挤压按钮折行）");
   assert.equal((workshopHtml.match(/去客服下单 →/g) || []).length, 2, "Gemini 3 个月与海外接码卡片应统一使用明确 CTA「去客服下单 →」");
   assert.ok(
     workshopHtml.includes('<a class="text-link" href="https://ai.esmorang.dev/" target="_blank" rel="noopener noreferrer">ai.esmorang.dev ↗</a>'),
