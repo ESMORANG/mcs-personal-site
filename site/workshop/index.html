@@ -13,7 +13,7 @@
   <meta property="og:title" content="个人工坊 · ESMORANG" />
   <meta property="og:description" content="AI 工具充值个人店铺、个人圣诞祝福树、3D 互动电子贺卡实时定制台与 3D 星海照片圣诞树。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="stylesheet" href="/styles.css?v=20261220b" />
+  <link rel="stylesheet" href="/styles.css?v=20261220c" />
 </head>
 <body>
   <header class="site-header">
@@ -76,65 +76,89 @@
           </div>
         </div>
 
-        <!-- 主力商品：单列横版扇形叠层套餐卡（悬停展开 2×2） -->
-        <div class="ai-store-featured-grid is-single">
-          <article class="ai-product-card">
-            <div class="ai-product-head">
+        <!-- 主力商品：ChatGPT 通栏四档倾斜视觉展卡（与下方 Claude 成品号统一语言） -->
+        <article class="ai-chatgpt-showcase" aria-labelledby="chatgpt-showcase-heading">
+          <div class="claude-showcase-head">
+            <div class="claude-showcase-title-group">
+              <span class="chatgpt-brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="25" height="25" fill="currentColor">
+                  <path d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07Zm-9.02 12.61a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.8.8 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5Zm-9.66-4.13a4.47 4.47 0 0 1-.53-3.01l.14.09 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06l-4.84 2.79a4.5 4.5 0 0 1-6.14-1.65ZM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9Zm16.6 3.86L13.1 8.36l2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.4-.65Zm2.01-3.02-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66ZM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.8.8 0 0 0-.4.68v6.72Zm1.1-2.37 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5v-3Z" />
+                </svg>
+              </span>
               <div>
-                <h3>ChatGPT</h3>
+                <h3 id="chatgpt-showcase-heading">ChatGPT</h3>
                 <p class="ai-product-sub">自有账号充值 · Plus / Pro</p>
               </div>
-              <span class="ai-product-tag">自有号直充</span>
             </div>
+            <span class="ai-product-tag">自有号直充</span>
+          </div>
 
-            <div
-              class="ai-deck-stage"
-              role="button"
-              tabindex="0"
-              aria-expanded="false"
-              aria-label="ChatGPT 可选月付档位：Plus、Pro 5×、Pro 20×、Pro 50×，轻点展开或收起"
+          <div class="chatgpt-showcase-plans">
+            <a
+              class="claude-plan-card chatgpt-plan-card is-plus"
+              href="https://ai.esmorang.dev/product/chatgpt"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="前往店铺查看 ChatGPT Plus 经典月付套餐与实时报价"
             >
-              <div class="ai-deck">
-                <div class="ai-tier-card tier-lavender is-slot-1">
-                  <span class="tier-brand">ChatGPT</span>
-                  <strong class="tier-name">Pro 20×</strong>
-                  <span class="tier-meta">高配月付</span>
-                </div>
-                <div class="ai-tier-card tier-sky is-slot-2">
-                  <span class="tier-brand">ChatGPT</span>
-                  <strong class="tier-name">Pro 5×</strong>
-                  <span class="tier-meta">进阶月付</span>
-                </div>
-                <div class="ai-tier-card tier-sand is-slot-3">
-                  <span class="tier-brand">ChatGPT</span>
-                  <strong class="tier-name">Pro 50×</strong>
-                  <span class="tier-meta">旗舰月付</span>
-                </div>
-                <div class="ai-tier-card tier-mint is-slot-4">
-                  <span class="tier-brand">ChatGPT</span>
-                  <strong class="tier-name">Plus</strong>
-                  <span class="tier-meta">经典月付</span>
-                </div>
-              </div>
-            </div>
+              <span class="claude-plan-brand">ChatGPT</span>
+              <strong class="claude-plan-name">Plus</strong>
+              <span class="claude-plan-meta">经典月付</span>
+            </a>
 
-            <div class="ai-product-foot">
-              <div class="ai-product-price">
-                <strong>多档月付可选</strong>
-                <span>支付宝直充 · 实时报价</span>
-              </div>
-              <a
-                class="btn btn-primary btn-pill"
-                href="https://ai.esmorang.dev/product/chatgpt"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="前往店铺选择 ChatGPT 套餐"
-              >
-                选择套餐 ↗
-              </a>
+            <a
+              class="claude-plan-card chatgpt-plan-card is-pro5"
+              href="https://ai.esmorang.dev/product/chatgpt"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="前往店铺查看 ChatGPT Pro 5× 进阶月付套餐与实时报价"
+            >
+              <span class="claude-plan-brand">ChatGPT</span>
+              <strong class="claude-plan-name">Pro 5×</strong>
+              <span class="claude-plan-meta">进阶月付</span>
+            </a>
+
+            <a
+              class="claude-plan-card chatgpt-plan-card is-pro20"
+              href="https://ai.esmorang.dev/product/chatgpt"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="前往店铺查看 ChatGPT Pro 20× 高配月付套餐与实时报价"
+            >
+              <span class="claude-plan-brand">ChatGPT</span>
+              <strong class="claude-plan-name">Pro 20×</strong>
+              <span class="claude-plan-meta">高配月付</span>
+            </a>
+
+            <a
+              class="claude-plan-card chatgpt-plan-card is-pro50"
+              href="https://ai.esmorang.dev/product/chatgpt"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="前往店铺查看 ChatGPT Pro 50× 旗舰月付套餐与实时报价"
+            >
+              <span class="claude-plan-brand">ChatGPT</span>
+              <strong class="claude-plan-name">Pro 50×</strong>
+              <span class="claude-plan-meta">旗舰月付</span>
+            </a>
+          </div>
+
+          <div class="ai-product-foot">
+            <div class="ai-product-price">
+              <strong>多档月付可选</strong>
+              <span>支付宝直充 · 实时报价</span>
             </div>
-          </article>
-        </div>
+            <a
+              class="btn btn-primary btn-pill"
+              href="https://ai.esmorang.dev/product/chatgpt"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="前往店铺选择 ChatGPT 套餐"
+            >
+              选择套餐 ↗
+            </a>
+          </div>
+        </article>
 
         <!-- Claude 成品号：通栏三档倾斜视觉展卡（与店铺首页同款呈现） -->
         <article class="ai-claude-showcase" aria-labelledby="claude-showcase-heading">

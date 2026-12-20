@@ -2253,7 +2253,8 @@ input[type="file"]::file-selector-button:hover {
   font-size: 0.9rem;
 }
 
-/* Claude Finished Accounts Showcase Card (full-width 3-plan tilted display matching storefront) */
+/* Full-width Showcase Cards (ChatGPT 4-tier & Claude 3-tier tilted displays matching storefront) */
+.ai-chatgpt-showcase,
 .ai-claude-showcase {
   background: var(--surface);
   border: 1px solid var(--rule);
@@ -2268,11 +2269,65 @@ input[type="file"]::file-selector-button:hover {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .ai-chatgpt-showcase:hover,
   .ai-claude-showcase:hover {
     border-color: #C7C3B6;
     box-shadow: 0 14px 34px rgba(48, 37, 29, 0.075);
     transform: translateY(-2px);
   }
+}
+
+.chatgpt-brand-mark {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: #E8F4EE;
+  color: #1B5E46;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(27, 94, 70, 0.14);
+}
+
+.chatgpt-showcase-plans {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 22px);
+  padding: 12px 6px 14px;
+}
+
+.chatgpt-plan-card:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 3px;
+}
+
+.chatgpt-plan-card.is-plus {
+  --claude-tilt: -2.5deg;
+  --claude-lift: 0px;
+  background: linear-gradient(140deg, #E8F4EC 0%, #D3E9DC 100%);
+  color: #1F4731;
+}
+
+.chatgpt-plan-card.is-pro5 {
+  --claude-tilt: 1.2deg;
+  --claude-lift: -4px;
+  background: linear-gradient(140deg, #E7F0FA 0%, #D2E3F6 100%);
+  color: #183A68;
+}
+
+.chatgpt-plan-card.is-pro20 {
+  --claude-tilt: -1.2deg;
+  --claude-lift: -4px;
+  background: linear-gradient(140deg, #F0EBF8 0%, #DFD4F1 100%);
+  color: #3D2B63;
+}
+
+.chatgpt-plan-card.is-pro50 {
+  --claude-tilt: 2.5deg;
+  --claude-lift: 0px;
+  background: linear-gradient(140deg, #F6EFE0 0%, #E8D7B7 100%);
+  color: #4C3818;
 }
 
 .claude-showcase-head {
@@ -3699,6 +3754,12 @@ body.kb-lightbox-open {
     align-self: stretch;
   }
 
+  .chatgpt-showcase-plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    padding: 8px 4px 10px;
+  }
+
   .claude-showcase-plans {
     gap: 16px;
     padding: 8px 4px 10px;
@@ -4085,9 +4146,21 @@ body.kb-lightbox-open {
     padding: 18px 18px 16px;
   }
 
+  .ai-chatgpt-showcase,
   .ai-claude-showcase {
     padding: 20px 18px 18px;
     gap: 16px;
+  }
+
+  .chatgpt-showcase-plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 4px 0;
+  }
+
+  .chatgpt-plan-card {
+    min-height: 104px;
+    padding: 13px 14px;
   }
 
   .claude-showcase-title-group h3 {
@@ -4342,6 +4415,7 @@ body.kb-lightbox-open {
   .gallery-card img,
   .workshop-card,
   .ai-product-card,
+  .ai-chatgpt-showcase,
   .ai-claude-showcase,
   .claude-plan-card,
   .ai-tier-card,
@@ -4357,6 +4431,7 @@ body.kb-lightbox-open {
   .workshop-card:hover,
   .ai-product-card:hover,
   .ai-product-card.is-expanded,
+  .ai-chatgpt-showcase:hover,
   .ai-claude-showcase:hover,
   .claude-plan-card:hover,
   .ai-mini-card:hover,

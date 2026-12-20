@@ -837,10 +837,10 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
   );
   const shopSection = workshopHtml.slice(idxShop, idxCatalog);
   assert.ok(
-    shopSection.includes('class="ai-store-featured-grid is-single"'),
-    "主力区仅剩 ChatGPT 单卡时应使用 .ai-store-featured-grid.is-single 横版布局避免右半空白"
+    shopSection.includes('class="ai-chatgpt-showcase"'),
+    "上排主力 ChatGPT 应使用 .ai-chatgpt-showcase 通栏四档并排倾斜展卡消除单卡留白"
   );
-  assert.equal((shopSection.match(/class="ai-product-card"/g) || []).length, 1, "上排应展示 1 张主力叠层商品卡（ChatGPT）");
+  assert.equal((shopSection.match(/class="claude-plan-card chatgpt-plan-card /g) || []).length, 4, "ChatGPT 通栏展卡应并排展示 4 张月付档位卡（Plus / Pro 5× / Pro 20× / Pro 50×）");
   assert.equal((shopSection.match(/class="ai-mini-card"/g) || []).length, 3, "下排应展示 3 张次级轻量商品卡（Gemini 3 个月代开、Codex 点数、海外手机接码）");
   const storefrontOnlySection = shopSection
     .replace(/<article class="ai-mini-card">[\s\S]*?<h3>Gemini 3 个月代开<\/h3>[\s\S]*?<\/article>/, "")
@@ -1151,8 +1151,8 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
   for (const rel of versionedPages) {
     const html = readUtf8(rel);
     assert.ok(
-      html.includes('/styles.css?v=20261220b"'),
-      `${rel} 应统一引用最新 styles.css?v=20261220b`
+      html.includes('/styles.css?v=20261220c"'),
+      `${rel} 应统一引用最新 styles.css?v=20261220c`
     );
   }
   assert.ok(
@@ -1528,7 +1528,7 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.equal(guideHtml.includes("从原店铺下架"), false, "引导页标题下方导语不应再出现「从原店铺下架」字样");
   assert.ok(guideHtml.includes("添加下方客服 Telegram 或 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
-  assert.ok(guideHtml.includes('/styles.css?v=20261220b"'), "引导页应引用带最新版本号的 styles.css");
+  assert.ok(guideHtml.includes('/styles.css?v=20261220c"'), "引导页应引用带最新版本号的 styles.css");
   assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
@@ -2458,7 +2458,7 @@ test("全站多尺寸 UI 精修回归：首页3D卡防裁切、对比度达标�
   const buildKbPy = readUtf8("kb-studio/build_kb.py");
 
   // 1. 构建模板同步最新样式版本
-  assert.ok(buildKbPy.includes('/styles.css?v=20261220b"'), "build_kb.py 应同步最新 styles.css 版本号");
+  assert.ok(buildKbPy.includes('/styles.css?v=20261220c"'), "build_kb.py 应同步最新 styles.css 版本号");
 
   // 2. 古铜金小字使用 --gilt-ink (#7A581F) 保障 WCAG AA 对比度
   assert.match(styles, /--gilt-ink:\s*#7A581F/i);
@@ -2537,7 +2537,7 @@ test("海外手机接码上架：工坊页 3 列次级商品卡、视觉舞台�
   const qqPos = smsGuideHtml.indexOf("QQ：68510766");
   assert.ok(tgPos >= 0 && qqPos > tgPos, "接码引导页应优先展示 Telegram 客服联系方式，其次再展示 QQ 68510766");
   assert.ok(smsGuideHtml.includes('href="/workshop/"'), "接码引导页必须提供返回个人工坊入口");
-  assert.ok(smsGuideHtml.includes('/styles.css?v=20261220b"'), "接码引导页应引用最新版本号的 styles.css");
+  assert.ok(smsGuideHtml.includes('/styles.css?v=20261220c"'), "接码引导页应引用最新版本号的 styles.css");
   assert.ok(smsGuideHtml.includes('src="/app.js"'), "接码引导页应引入 app.js 以启用一键复制与 Toast 提示");
 
   const sitemap = readUtf8("site/sitemap.xml");
@@ -2612,12 +2612,18 @@ test("转化审计回归：全站客服口径统一（Telegram @ESMORANG 优先�
     assert.ok(tgIdx >= 0 && qqIdx > tgIdx, `${rel} 应优先展示 Telegram @ESMORANG，再展示备用 QQ 68510766`);
   }
 
-  // 2. 个人工坊：ChatGPT 叠层首卡展示走量 Plus 档位、补充支付宝免密直充提示、外链可点击且客服下单卡 CTA 明确
+  // 2. 个人工坊：ChatGPT 通栏四档首卡展示走量 Plus 档位、补充支付宝免密直充提示、外链可点击且客服下单卡 CTA 明确
   const workshopHtml = readUtf8("site/workshop/index.html");
   assert.match(
     workshopHtml,
-    /class="ai-tier-card tier-mint is-slot-4"[\s\S]*?<strong class="tier-name">Plus<\/strong>/,
-    "ChatGPT 叠层首卡（is-slot-4）应置顶展示主力 Plus 档位"
+    /class="claude-plan-card chatgpt-plan-card is-plus"[\s\S]*?<strong class="claude-plan-name">Plus<\/strong>/,
+    "ChatGPT 通栏四档首卡（is-plus）应置顶展示主力 Plus 档位"
+  );
+  const styles = readUtf8("site/styles.css");
+  assert.match(
+    styles,
+    /\.chatgpt-showcase-plans\s*\{[\s\S]*?grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/,
+    "ChatGPT 通栏展卡桌面端应采用 4 列并排倾斜卡布局消除左侧空白"
   );
   assert.ok(workshopHtml.includes("支付宝直充 · 实时报价"), "ChatGPT 主力卡应简洁标注支付宝直充与实时报价（避免移动端挤压按钮折行）");
   assert.equal((workshopHtml.match(/去客服下单 →/g) || []).length, 2, "Gemini 3 个月与海外接码卡片应统一使用明确 CTA「去客服下单 →」");
