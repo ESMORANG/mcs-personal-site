@@ -1,11 +1,28 @@
 {
-  "count": 4,
+  "count": 5,
   "categories": [
     "AI 工作流",
     "实践索引",
     "开源工具"
   ],
   "posts": [
+    {
+      "slug": "chatgpt-plus-guide",
+      "title": "ChatGPT 注册、Plus 订阅与 Codex 桌面端教程",
+      "category": "AI 工作流",
+      "tags": [
+        "ChatGPT",
+        "Plus订阅",
+        "Codex桌面端",
+        "AI工具",
+        "实践教程"
+      ],
+      "date": "2026-12-19",
+      "updated": "2026-12-20",
+      "summary": "2026 最新 ChatGPT 免费账号注册（QQ 邮箱实操）、Plus 会员订阅（ESMORANG的AI工坊支付宝免密直充 + 苹果礼品卡备选）以及 Codex 桌面端下载安装、登录验证手机避坑（附 Codex 接码说明书）与基础上手全流程教程，配 11 张实操截图。",
+      "status": "已发布",
+      "url": "/kb/chatgpt-plus-guide.html"
+    },
     {
       "slug": "campus-autologin",
       "title": "校园网自动重连",
@@ -70,7 +87,7 @@
         "工程笔记"
       ],
       "date": "2026-12-14",
-      "updated": "2026-12-16",
+      "updated": "2026-12-20",
       "summary": "ESMORANG 亲手跑通的实操教程与避坑目录，持续更新。",
       "status": "已发布",
       "url": "/kb/welcome-and-roadmap.html"
