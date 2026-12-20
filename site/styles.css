@@ -2253,6 +2253,160 @@ input[type="file"]::file-selector-button:hover {
   font-size: 0.9rem;
 }
 
+/* Claude Finished Accounts Showcase Card (full-width 3-plan tilted display matching storefront) */
+.ai-claude-showcase {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 26px 28px 22px;
+  margin-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-shadow: 0 8px 24px rgba(48, 37, 29, 0.045);
+  transition: transform 0.24s var(--ease-out), box-shadow 0.24s var(--ease-out), border-color 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ai-claude-showcase:hover {
+    border-color: #C7C3B6;
+    box-shadow: 0 14px 34px rgba(48, 37, 29, 0.075);
+    transform: translateY(-2px);
+  }
+}
+
+.claude-showcase-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.claude-showcase-title-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.claude-brand-mark {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: #F5E9DF;
+  color: #C1694F;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(193, 105, 79, 0.14);
+}
+
+.claude-showcase-title-group h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-sans);
+  font-size: 1.52rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.claude-showcase-plans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(18px, 3vw, 34px);
+  padding: 12px 10px 14px;
+}
+
+.claude-plan-card {
+  position: relative;
+  min-height: 128px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 10px 22px rgba(64, 48, 40, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  text-decoration: none;
+  transform: rotate(var(--claude-tilt, 0deg)) translateY(var(--claude-lift, 0px));
+  transition: transform 0.28s var(--ease-out), box-shadow 0.28s ease;
+  will-change: transform;
+}
+
+.claude-plan-card:hover {
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .claude-plan-card:hover {
+    transform: rotate(var(--claude-tilt, 0deg)) translateY(calc(var(--claude-lift, 0px) - 6px));
+    box-shadow: 0 16px 28px rgba(64, 48, 40, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  }
+}
+
+.claude-plan-card:focus-visible {
+  outline: 2px solid #9E4934;
+  outline-offset: 3px;
+}
+
+.claude-plan-card.is-pro {
+  --claude-tilt: -3deg;
+  --claude-lift: 0px;
+  background: linear-gradient(140deg, #F9E9DF 0%, #EDCBB9 100%);
+  color: #68382A;
+}
+
+.claude-plan-card.is-max {
+  --claude-tilt: 1.5deg;
+  --claude-lift: -4px;
+  background: linear-gradient(140deg, #F0EAF6 0%, #DCD0E9 100%);
+  color: #504064;
+}
+
+.claude-plan-card.is-ultra {
+  --claude-tilt: 3deg;
+  --claude-lift: 0px;
+  background: linear-gradient(140deg, #FBF2DF 0%, #EAD6AC 100%);
+  color: #644A26;
+}
+
+.claude-plan-brand {
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.8;
+  letter-spacing: 0.01em;
+}
+
+.claude-plan-name {
+  font-family: var(--font-sans);
+  font-size: clamp(1.22rem, 2.2vw, 1.54rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.claude-plan-meta {
+  align-self: flex-end;
+  font-size: 0.84rem;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+.btn-claude {
+  background: #9E4934;
+  color: #FFFFFF;
+  border-color: #9E4934;
+}
+
+.btn-claude:hover {
+  background: #813B2A;
+  border-color: #813B2A;
+  color: #FFFFFF;
+  text-decoration: none;
+}
+
 /* Secondary Storefront Cards (Gemini 3-month, Codex Credits & Overseas SMS — animated visual stages) */
 .ai-store-secondary-grid {
   display: grid;
@@ -3541,6 +3695,15 @@ body.kb-lightbox-open {
     flex-direction: column;
   }
 
+  .ai-store-featured-grid.is-single .ai-product-foot {
+    align-self: stretch;
+  }
+
+  .claude-showcase-plans {
+    gap: 16px;
+    padding: 8px 4px 10px;
+  }
+
   .kb-toc {
     position: static;
     order: -1;
@@ -3922,6 +4085,26 @@ body.kb-lightbox-open {
     padding: 18px 18px 16px;
   }
 
+  .ai-claude-showcase {
+    padding: 20px 18px 18px;
+    gap: 16px;
+  }
+
+  .claude-showcase-title-group h3 {
+    font-size: 1.32rem;
+  }
+
+  .claude-showcase-plans {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 4px 0;
+  }
+
+  .claude-plan-card {
+    min-height: 108px;
+    transform: none;
+  }
+
   .ai-mini-stage {
     height: 148px;
   }
@@ -4159,6 +4342,8 @@ body.kb-lightbox-open {
   .gallery-card img,
   .workshop-card,
   .ai-product-card,
+  .ai-claude-showcase,
+  .claude-plan-card,
   .ai-tier-card,
   .ai-mini-card,
   .kb-card {
@@ -4172,6 +4357,8 @@ body.kb-lightbox-open {
   .workshop-card:hover,
   .ai-product-card:hover,
   .ai-product-card.is-expanded,
+  .ai-claude-showcase:hover,
+  .claude-plan-card:hover,
   .ai-mini-card:hover,
   .kb-card:hover {
     transform: none;

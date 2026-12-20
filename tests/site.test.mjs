@@ -793,7 +793,9 @@ test("个人工坊置顶接入 AI 工具充值个人店铺并移除冗余展厅�
   for (const expectedHref of [
     "https://ai.esmorang.dev/",
     "https://ai.esmorang.dev/product/chatgpt",
+    "https://ai.esmorang.dev/product/claude",
     "/workshop/gemini-3m/",
+    "/workshop/sms-verify/",
     "https://ai.esmorang.dev/product/codex-credits",
     "https://redeem.esmorang.dev/",
   ]) {
@@ -1149,8 +1151,8 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
   for (const rel of versionedPages) {
     const html = readUtf8(rel);
     assert.ok(
-      html.includes('/styles.css?v=20261220a"'),
-      `${rel} 应统一引用最新 styles.css?v=20261220a`
+      html.includes('/styles.css?v=20261220b"'),
+      `${rel} 应统一引用最新 styles.css?v=20261220b`
     );
   }
   assert.ok(
@@ -1526,7 +1528,7 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.equal(guideHtml.includes("从原店铺下架"), false, "引导页标题下方导语不应再出现「从原店铺下架」字样");
   assert.ok(guideHtml.includes("添加下方客服 Telegram 或 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
-  assert.ok(guideHtml.includes('/styles.css?v=20261220a"'), "引导页应引用带最新版本号的 styles.css");
+  assert.ok(guideHtml.includes('/styles.css?v=20261220b"'), "引导页应引用带最新版本号的 styles.css");
   assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
@@ -2456,7 +2458,7 @@ test("全站多尺寸 UI 精修回归：首页3D卡防裁切、对比度达标�
   const buildKbPy = readUtf8("kb-studio/build_kb.py");
 
   // 1. 构建模板同步最新样式版本
-  assert.ok(buildKbPy.includes('/styles.css?v=20261220a"'), "build_kb.py 应同步最新 styles.css 版本号");
+  assert.ok(buildKbPy.includes('/styles.css?v=20261220b"'), "build_kb.py 应同步最新 styles.css 版本号");
 
   // 2. 古铜金小字使用 --gilt-ink (#7A581F) 保障 WCAG AA 对比度
   assert.match(styles, /--gilt-ink:\s*#7A581F/i);
@@ -2535,7 +2537,7 @@ test("海外手机接码上架：工坊页 3 列次级商品卡、视觉舞台�
   const qqPos = smsGuideHtml.indexOf("QQ：68510766");
   assert.ok(tgPos >= 0 && qqPos > tgPos, "接码引导页应优先展示 Telegram 客服联系方式，其次再展示 QQ 68510766");
   assert.ok(smsGuideHtml.includes('href="/workshop/"'), "接码引导页必须提供返回个人工坊入口");
-  assert.ok(smsGuideHtml.includes('/styles.css?v=20261220a"'), "接码引导页应引用最新版本号的 styles.css");
+  assert.ok(smsGuideHtml.includes('/styles.css?v=20261220b"'), "接码引导页应引用最新版本号的 styles.css");
   assert.ok(smsGuideHtml.includes('src="/app.js"'), "接码引导页应引入 app.js 以启用一键复制与 Toast 提示");
 
   const sitemap = readUtf8("site/sitemap.xml");
@@ -2543,6 +2545,52 @@ test("海外手机接码上架：工坊页 3 列次级商品卡、视觉舞台�
 
   const ciYml = readUtf8(".github/workflows/ci.yml");
   assert.ok(ciYml.includes('check_url "https://esmorang.dev/workshop/sms-verify/"'), "CI 冒烟检查应覆盖 /workshop/sms-verify/");
+});
+
+test("Claude 成品号通栏展示卡上架：工坊页复刻店铺三档倾斜卡片样式并指向 /product/claude", () => {
+  const workshopHtml = readUtf8("site/workshop/index.html");
+  const claudeCardMatch = workshopHtml.match(
+    /<article class="ai-claude-showcase"[\s\S]*?<\/article>/
+  );
+  assert.ok(claudeCardMatch, "工坊页必须包含 Claude 成品号通栏展示卡");
+  const claudeCard = claudeCardMatch[0];
+  assert.ok(claudeCard.includes("Claude 成品号"), "卡片主标题应为 Claude 成品号");
+  assert.ok(claudeCard.includes("美区独立账号 · 手动发货"), "卡片副标题应与店铺一致：美区独立账号 · 手动发货");
+  assert.ok(claudeCard.includes('class="claude-brand-mark"'), "卡片头部应包含 Claude 星芒徽标容器");
+  assert.equal((claudeCard.match(/class="claude-plan-card /g) || []).length, 3, "Claude 成品号应并排展示 3 张档位倾斜卡");
+  for (const expectedTier of [
+    'class="claude-plan-card is-pro"',
+    '<strong class="claude-plan-name">Pro</strong>',
+    'class="claude-plan-card is-max"',
+    '<strong class="claude-plan-name">Max 5×</strong>',
+    'class="claude-plan-card is-ultra"',
+    '<strong class="claude-plan-name">Ultra 20×</strong>',
+  ]) {
+    assert.ok(claudeCard.includes(expectedTier), `Claude 成品号卡片缺少档位呈现: ${expectedTier}`);
+  }
+  assert.ok(
+    claudeCard.includes('href="https://ai.esmorang.dev/product/claude"') &&
+      claudeCard.includes('class="btn btn-pill btn-claude"'),
+    "Claude 成品号卡片应使用陶土红按钮并指向 https://ai.esmorang.dev/product/claude"
+  );
+  assert.equal(claudeCard.includes("¥"), false, "Claude 成品号店铺跳转卡不应写死具体价格，统一以店铺实时报价为准");
+
+  const styles = readUtf8("site/styles.css");
+  assert.match(
+    styles,
+    /\.claude-showcase-plans\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/,
+    "Claude 成品号桌面端应采用 3 列并排倾斜卡布局"
+  );
+  assert.ok(
+    styles.includes(".claude-plan-card.is-pro") &&
+      styles.includes("--claude-tilt: -3deg;") &&
+      styles.includes(".claude-plan-card.is-max") &&
+      styles.includes("--claude-tilt: 1.5deg;") &&
+      styles.includes(".claude-plan-card.is-ultra") &&
+      styles.includes("--claude-tilt: 3deg;") &&
+      styles.includes(".btn-claude"),
+    "styles.css 应复刻店铺 Claude 三档配色、倾斜角度与按钮样式"
+  );
 });
 
 test("转化审计回归：全站客服口径统一（Telegram @ESMORANG 优先、QQ 68510766 备用）与工坊/教程下单动线一致", () => {
