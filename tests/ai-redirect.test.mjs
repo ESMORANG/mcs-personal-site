@@ -937,7 +937,16 @@ test("redeem security audit regressions: orderIds/telemetry rate limits, unknown
     );
     assert.equal(r.status, 200);
   }
-  assert.equal(capturedInit?.redirect, "error", "upstream fetch must set redirect: error");
+  assert.equal(capturedInit?.redirect, "manual", "upstream fetch must set redirect: manual");
+  // Verify 30x upstream redirect is rejected with 502 instead of followed (SSRF defense)
+  const redirectBlock = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/orders?realtimeStats=1", {
+      headers: { "CF-Connecting-IP": "198.51.100.76" },
+    }),
+    {},
+    async () => new Response(null, { status: 302, headers: { Location: "https://evil.example/secret" } })
+  );
+  assert.equal(redirectBlock.status, 502, "upstream 302 redirect must be blocked with 502");
   const blockedNoIp = await handleFetch(
     new Request("https://redeem.esmorang.dev/api/orders?checkCard=SUB3-TEST-1234"),
     {},

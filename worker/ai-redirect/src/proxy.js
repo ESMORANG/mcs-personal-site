@@ -198,7 +198,7 @@ async function fetchUpstreamJson(targetUrl, init, fetchImpl = fetch) {
   try {
     const res = await fetchImpl(targetUrl, {
       ...init,
-      redirect: "error",
+      redirect: "manual",
       signal: controller.signal,
       headers: {
         Accept: "application/json",
@@ -206,6 +206,17 @@ async function fetchUpstreamJson(targetUrl, init, fetchImpl = fetch) {
         ...(init.headers || {}),
       },
     });
+
+    if (res.status >= 300 && res.status < 400) {
+      return jsonResponse(
+        {
+          success: false,
+          error: "上游通道返回异常重定向，已拦截",
+          upstreamStatus: res.status,
+        },
+        502,
+      );
+    }
 
     const rawText = await res.text();
     let parsed;
