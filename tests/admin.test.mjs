@@ -511,6 +511,14 @@ test("6. Admin UI neutral wording & mobile responsive layout regressions", async
   assert.equal(jsRes.status, 200);
   const js = await jsRes.text();
   assert.ok(js.includes('setAttribute("font-size", "11.5")'), "SVG chart axis labels should use readable 11.5px font size");
+
+  // Regression: strict CSP `style-src 'self'` blocks setAttribute("style", ...), which previously made all bars 100% full
+  assert.ok(css.includes(".bar-fill {\n  width: 0;"), ".bar-fill must default to width: 0 instead of auto (100%)");
+  assert.ok(css.includes(".legend-dot-cobalt") && css.includes(".legend-dot-gilt"), "chart legend dots must use CSS classes, not inline style");
+  assert.ok(js.includes('k === "style" && v && typeof v === "object"'), "el() must assign style via CSSOM instead of setAttribute('style', ...)");
+  assert.ok(js.includes("node.style[prop] = String(val)"), "el() must apply object styles through CSSOM node.style");
+  assert.equal(/style:\s*`width:/.test(js), false, "progress bars must not pass inline style strings that risk CSP style-src blocking");
+  assert.equal(js.includes('style: "background:'), false, "legend dots must not use inline background style strings");
 });
 
 test("7. Admin security audit regressions: CSRF, Content-Type, body limit, malformed cookie, nbf/date validation, 401 CSP hash & UI race guard", async () => {

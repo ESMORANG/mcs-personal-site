@@ -23,7 +23,19 @@ function el(tag, attrs = {}, children = []) {
   for (const [k, v] of Object.entries(attrs)) {
     if (k === "class") node.className = v;
     else if (k === "text") node.textContent = v;
-    else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+    else if (k === "style" && v && typeof v === "object") {
+      for (const [prop, val] of Object.entries(v)) {
+        if (val !== null && val !== undefined) node.style[prop] = String(val);
+      }
+    } else if (k === "style" && typeof v === "string") {
+      for (const decl of v.split(";")) {
+        const idx = decl.indexOf(":");
+        if (idx === -1) continue;
+        const prop = decl.slice(0, idx).trim();
+        const val = decl.slice(idx + 1).trim();
+        if (prop && val) node.style.setProperty(prop, val);
+      }
+    } else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
     else if (v !== null && v !== undefined) node.setAttribute(k, String(v));
   }
   for (const c of children) {
@@ -31,6 +43,13 @@ function el(tag, attrs = {}, children = []) {
     else if (c) node.appendChild(c);
   }
   return node;
+}
+
+function clampPct(raw) {
+  if (raw === null || raw === undefined || raw === "") return 0;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(100, Math.max(0, Math.round(n * 10) / 10));
 }
 
 function fmtNum(n) {
@@ -205,8 +224,8 @@ function renderTrendChart(container, daily) {
   const peak = daily.reduce((best, cur) => (cur.views > best.views ? cur : best), daily[0]);
   const legend = el("div", { class: "chart-legend" }, [
     el("div", { class: "chart-legend-items" }, [
-      el("span", {}, [el("i", { class: "legend-dot", style: "background:#1E4D8C" }), "页面浏览 PV"]),
-      el("span", {}, [el("i", { class: "legend-dot", style: "background:#9A7230" }), "独立访次 Visits"]),
+      el("span", {}, [el("i", { class: "legend-dot legend-dot-cobalt" }), "页面浏览 PV"]),
+      el("span", {}, [el("i", { class: "legend-dot legend-dot-gilt" }), "独立访次 Visits"]),
     ]),
     peak && peak.views > 0
       ? el("span", { text: \`峰值 \${peak.date.slice(5)} · \${fmtNum(peak.views)} PV\` })
@@ -277,7 +296,7 @@ function renderAnalytics(cf) {
           shortHost ? el("span", { class: "rank-host", text: shortHost }) : null,
           el("span", { class: "rank-title", text: p.path, title: p.host + p.path }),
         ]),
-        el("div", { class: "bar-track" }, [el("div", { class: "bar-fill", style: \`width:\${pct}%\` })]),
+        el("div", { class: "bar-track" }, [el("div", { class: "bar-fill", style: { width: \`\${pct}%\` } })]),
       ]),
       el("div", { class: "rank-count" }, [
         fmtNum(p.views),
@@ -321,7 +340,7 @@ function renderKb(kb) {
           }),
           el("span", { class: "rank-cat", text: art.category }),
         ]),
-        el("div", { class: "bar-track" }, [el("div", { class: "bar-fill bar-fill-gilt", style: \`width:\${pct}%\` })]),
+        el("div", { class: "bar-track" }, [el("div", { class: "bar-fill bar-fill-gilt", style: { width: \`\${pct}%\` } })]),
       ]),
       el("div", { class: "rank-count", text: fmtNum(art.views) }),
     ]);
@@ -383,8 +402,8 @@ function renderHub(hub) {
     poolWrap.appendChild(el("div", { class: "empty-hint", text: "暂无共享池额度记录" }));
   } else {
     hub.accountPool.forEach((acc) => {
-      const g5 = acc.gemini5hPct ?? 0;
-      const gw = acc.geminiWeeklyPct ?? 0;
+      const g5 = clampPct(acc.gemini5hPct);
+      const gw = clampPct(acc.geminiWeeklyPct);
       const card = el("div", { class: acc.active ? "pool-card is-active" : "pool-card" }, [
         el("div", { class: "pool-top" }, [
           el("span", { class: "pool-name", text: \`\${acc.alias} (\${acc.planTier || "Pro"})\` }),
@@ -393,9 +412,9 @@ function renderHub(hub) {
             : el("span", { class: "pool-hint", text: acc.maskedHint }),
         ]),
         el("div", { class: "pool-row" }, [el("span", { text: "Gemini 5h" }), el("strong", { text: \`\${acc.gemini5hPct ?? "—"}%\` })]),
-        el("div", { class: "bar-track" }, [el("div", { class: quotaBarClass(acc.gemini5hPct), style: \`width:\${Math.min(100, Math.max(0, g5))}%\` })]),
+        el("div", { class: "bar-track" }, [el("div", { class: quotaBarClass(acc.gemini5hPct), style: { width: \`\${g5}%\` } })]),
         el("div", { class: "pool-row" }, [el("span", { text: "Gemini 周" }), el("strong", { text: \`\${acc.geminiWeeklyPct ?? "—"}%\` })]),
-        el("div", { class: "bar-track" }, [el("div", { class: quotaBarClass(acc.geminiWeeklyPct), style: \`width:\${Math.min(100, Math.max(0, gw))}%\` })]),
+        el("div", { class: "bar-track" }, [el("div", { class: quotaBarClass(acc.geminiWeeklyPct), style: { width: \`\${gw}%\` } })]),
       ]);
       poolWrap.appendChild(card);
     });

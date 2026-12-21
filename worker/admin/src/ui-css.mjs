@@ -478,6 +478,9 @@ a:hover { text-decoration: underline; }
   vertical-align: middle;
 }
 
+.legend-dot-cobalt { background: var(--cobalt); }
+.legend-dot-gilt { background: var(--gilt); }
+
 .empty-hint {
   text-align: center;
   color: var(--muted);
@@ -587,9 +590,11 @@ a:hover { text-decoration: underline; }
 }
 
 .bar-fill {
+  width: 0;
   height: 100%;
   border-radius: 999px;
   background: var(--cobalt);
+  transition: width 0.25s ease;
 }
 
 .bar-fill-gilt { background: var(--gilt); }
