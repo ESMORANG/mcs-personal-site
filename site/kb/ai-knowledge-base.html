@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://giscus.app; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com https://giscus.app; frame-src https://giscus.app; connect-src 'self' https://kb-api.esmorang.dev;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://kb-api.esmorang.dev;" />
   <title>搭一个能长大的AI知识库 · 知识宝库 · ESMORANG</title>
   <meta name="description" content="记录我连续使用近6个月的纯Markdown个人AI知识库实测数据（472个文件、260篇Markdown、198条日志、85次Git提交、14个Skill），提供零下载现场建库提示词、干净11文件起步包和8张脱敏实拍图。" />
   <meta name="author" content="ESMORANG" />
@@ -82,9 +82,8 @@
 
     <section class="section kb-article-section">
       <div class="container kb-article-layout">
-        <div class="kb-article-main">
-          <article class="kb-prose">
-            <h2 id="一-跑了半年的结果">一、跑了半年的结果</h2>
+        <article class="kb-prose">
+          <h2 id="一-跑了半年的结果">一、跑了半年的结果</h2>
 <p>每次新开一个AI对话窗口，都要从头交代专业背景、工具习惯和输出要求，时间长了很耗精力。2026年7月6日，我在本地建了一个纯Markdown文件夹并接上Git私有仓库，专门放个人资料和项目沉淀。</p>
 <p>截至2026年12月21日，这套目录在macOS和Windows两台电脑上连续跑了近6个月。按本机实采统计，库内现有472个业务文件（Git追踪442个），其中Markdown文档260篇。操作日志累计198条（2026年第二和第三季度归档122条，当前活跃日志76条），另外沉淀了14个自建或复用的Skill目录。</p>
 <figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/ai-knowledge-base/01-kb-real-tree.png" alt="运行半年后的个人AI知识库脱敏顶层目录树和文件规模统计" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：运行半年后的个人AI知识库脱敏顶层目录树和文件规模统计" /><figcaption>主知识库2026-12-21脱敏实采：472个业务文件、260篇Markdown，另有198条操作日志和14个Skill</figcaption></figure>
@@ -155,37 +154,12 @@
 <ol><li><strong>第一天建了一堆分类文件夹，一周后根本不想打开</strong>：起步只留<code>00.收件箱</code>、<code>01.资料库</code>、<code>02.输出区</code>三个业务目录。等某个目录里的文件超过5篇、确实找起来费劲了，再按主题建二级文件夹。</li><li><strong>只往里收藏网页链接，从来不让AI用起来</strong>：没有被任务读过的资料只是占硬盘。平时哪怕写一份小总结、改一段脚本，也试着把旧笔记喂给AI做参考，用过两次你就会自然养成整理习惯。</li><li><strong>同时用多个AI客户端，规则文件各自改了一通最后互相矛盾</strong>：守住单一权威源原则。所有通用规则只维护在<code>AGENTS.md</code>和<code>system/</code>里，其他客户端的专属入口（比如<code>CLAUDE.md</code>）只写一句指向声明，绝不复制全文。</li><li><strong>顺手把API Key、大视频或本机绝对路径提交进了Git</strong>：先在仓库里配好<code>.gitignore</code>和本地<code>pre-commit</code>钩子。私有仓库同样不要放明文密钥，大体积视频和模型权重留在本机其他目录，文档里只写说明和相对路径。</li><li><strong>用着觉得某套流程太重，却舍不得删</strong>：知识库没有标准答案。像我10月果断停掉自动规划和打卡系统一样，任何让你觉得像在应付打卡的模板或字段，直接精简掉，留下真正帮到你的部分。</li></ol>
 <p>如果你今晚就想把自己的第一版AI知识库跑起来，照下面5步做完大约需要15分钟：</p>
 <ol><li>在本地新建空目录（如<code>my-ai-kb</code>），用常用的AI代理工具打开。</li><li>复制第3节第1步提示词让AI现场生成11个文件（或解压<a href="/kb/assets/ai-knowledge-base/ai-kb-starter.zip">ai-kb-starter.zip</a>）。</li><li>复制第3节第2步提示词，完成5个问答，把个人画像和本周重点自动写进文件。</li><li>关掉当前窗口，新开一个空白对话实测，确认AI不用自我介绍就能准确说出你这周在忙什么和输出避雷点。</li><li>执行<code>git init</code>并关联一个GitHub私有仓库，完成首次提交，以后每次被AI踩坑就顺手往<code>system/RULES.md</code>补一条规矩。</li></ol>
-            <nav class="kb-pager" aria-label="文章翻页">
-              <a class="btn btn-secondary btn-sm" href="/kb/ai-coding-secret-ci-gate">← 上一篇：AI编程防泄漏和CI门禁</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-              
-            </nav>
-          </article>
-
-          <section
-            id="kb-comments"
-            class="kb-comments"
-            aria-labelledby="kb-comments-title"
-            data-giscus-repo="ESMORANG/mcs-personal-site"
-            data-giscus-repo-id="R_kgDOWH6f_A"
-            data-giscus-category="Announcements"
-            data-giscus-category-id="DIC_kwDOWH6f_M4DOBol"
-            data-giscus-mapping="specific"
-            data-giscus-term="kb/ai-knowledge-base"
-            data-giscus-theme="https://esmorang.dev/kb/giscus-theme.css"
-            data-giscus-lang="zh-CN"
-            data-discussions-url="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements"
-          >
-            <div class="kb-comments-head">
-              <h2 id="kb-comments-title">评论区</h2>
-              <a class="text-link kb-comments-ext" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">GitHub Discussions →</a>
-            </div>
-            <div id="kb-giscus-mount" class="giscus"></div>
-            <div id="kb-comments-fallback" class="kb-comments-fallback" hidden>
-              <a class="btn btn-secondary btn-sm" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">前往 GitHub Discussions 参与讨论</a>
-            </div>
-          </section>
-        </div>
+          <nav class="kb-pager" aria-label="文章翻页">
+            <a class="btn btn-secondary btn-sm" href="/kb/ai-coding-secret-ci-gate">← 上一篇：AI编程防泄漏和CI门禁</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+            
+          </nav>
+        </article>
         <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#一-跑了半年的结果">一、跑了半年的结果</a></li><li class="toc-l2"><a href="#二-最小模板里有什么">二、最小模板里有什么</a></li><li class="toc-l2"><a href="#三-用自己的ai装到电脑">三、用自己的AI装到电脑</a></li><li class="toc-l3"><a href="#第1步-零下载现场建库">第1步：零下载现场建库</a></li><li class="toc-l3"><a href="#第2步-采访式初始化画像">第2步：采访式初始化画像</a></li><li class="toc-l3"><a href="#第3步-把一次纠错固化成规则">第3步：把一次纠错固化成规则</a></li><li class="toc-l3"><a href="#第4步-跑通4项硬验收">第4步：跑通4项硬验收</a></li><li class="toc-l2"><a href="#四-日常怎么用起来">四、日常怎么用起来</a></li><li class="toc-l2"><a href="#五-从11个文件长到我的版本">五、从11个文件长到我的版本</a></li><li class="toc-l2"><a href="#六-常见问题和起步清单">六、常见问题和起步清单</a></li></ul></aside>
       </div>
     </section>
@@ -198,7 +172,7 @@
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261221a"></script>
-  <script src="/kb/kb.js?v=20261221a"></script>
+  <script src="/app.js?v=20261221b"></script>
+  <script src="/kb/kb.js?v=20261221b"></script>
 </body>
 </html>

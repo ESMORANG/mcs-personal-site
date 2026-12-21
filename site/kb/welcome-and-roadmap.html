@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://giscus.app; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com https://giscus.app; frame-src https://giscus.app; connect-src 'self' https://kb-api.esmorang.dev;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://kb-api.esmorang.dev;" />
   <title>知识宝库目录 · 知识宝库 · ESMORANG</title>
   <meta name="description" content="ESMORANG 亲手跑通的实操教程与避坑目录，持续更新。" />
   <meta name="author" content="ESMORANG" />
@@ -80,9 +80,8 @@
 
     <section class="section kb-article-section">
       <div class="container kb-article-layout">
-        <div class="kb-article-main">
-          <article class="kb-prose">
-            <h2 id="为什么建这个-知识宝库">为什么建这个「知识宝库」</h2>
+        <article class="kb-prose">
+          <h2 id="为什么建这个-知识宝库">为什么建这个「知识宝库」</h2>
 <p>平时折腾网络环境、开发环境、机器人仿真与 AI 工作流时，很多真正卡住人的细节都散落在零碎文档和命令行历史里。</p>
 <p>「知识宝库」只收录<strong>亲手实操验证过</strong>的教程与复盘，遵循三条原则：</p>
 <ul><li><strong>步骤可复现</strong>：写清前提条件、具体命令、关键参数和每一步的预期结果，不写空泛概念。</li><li><strong>标明踩坑点</strong>：把容易报错或容易花冤枉钱的地方直接标出来，节省后来者排查时间。</li><li><strong>持续迭代更新</strong>：工具和平台规则变了就同步更新日期和步骤，不做一次性水文。</li></ul>
@@ -93,37 +92,12 @@
 <p>近期会优先整理并发布以下几篇实操教程，写完并在本地跑通验证后就会更新上线：</p>
 <ul><li><strong>WSL2 GPU 仿真环境搭建与显存压测</strong>：整理驱动与 CUDA 环境配置步骤，以及仿真运行时的显存占用基线。</li></ul>
 <p>所有新文章都会同步更新在<a href="/kb/">知识宝库首页</a>，欢迎按分类筛选或搜索关键词查阅。</p>
-            <nav class="kb-pager" aria-label="文章翻页">
-              
-              <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/academic-report-deai-guide">下一篇：课程报告降AIGC率：100%到2.0% →</a>
-            </nav>
-          </article>
-
-          <section
-            id="kb-comments"
-            class="kb-comments"
-            aria-labelledby="kb-comments-title"
-            data-giscus-repo="ESMORANG/mcs-personal-site"
-            data-giscus-repo-id="R_kgDOWH6f_A"
-            data-giscus-category="Announcements"
-            data-giscus-category-id="DIC_kwDOWH6f_M4DOBol"
-            data-giscus-mapping="specific"
-            data-giscus-term="kb/welcome-and-roadmap"
-            data-giscus-theme="https://esmorang.dev/kb/giscus-theme.css"
-            data-giscus-lang="zh-CN"
-            data-discussions-url="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements"
-          >
-            <div class="kb-comments-head">
-              <h2 id="kb-comments-title">评论区</h2>
-              <a class="text-link kb-comments-ext" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">GitHub Discussions →</a>
-            </div>
-            <div id="kb-giscus-mount" class="giscus"></div>
-            <div id="kb-comments-fallback" class="kb-comments-fallback" hidden>
-              <a class="btn btn-secondary btn-sm" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">前往 GitHub Discussions 参与讨论</a>
-            </div>
-          </section>
-        </div>
+          <nav class="kb-pager" aria-label="文章翻页">
+            
+            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/academic-report-deai-guide">下一篇：课程报告降AIGC率：100%到2.0% →</a>
+          </nav>
+        </article>
         <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#为什么建这个-知识宝库">为什么建这个「知识宝库」</a></li><li class="toc-l2"><a href="#接下来会陆续整理的实践专题">接下来会陆续整理的实践专题</a></li><li class="toc-l2"><a href="#后续文章预告">后续文章预告</a></li></ul></aside>
       </div>
     </section>
@@ -136,7 +110,7 @@
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261221a"></script>
-  <script src="/kb/kb.js?v=20261221a"></script>
+  <script src="/app.js?v=20261221b"></script>
+  <script src="/kb/kb.js?v=20261221b"></script>
 </body>
 </html>

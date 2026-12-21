@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://giscus.app; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com https://giscus.app; frame-src https://giscus.app; connect-src 'self' https://kb-api.esmorang.dev;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://kb-api.esmorang.dev;" />
   <title>多机AI调度中枢：我的Hub · 知识宝库 · ESMORANG</title>
   <meta name="description" content="分享我自己折腾的多机多 Agent 调度中枢 hub.esmorang.dev：用 Cloudflare Workers 串起 Mac 和 Windows 双机与三账号共享池，解决单机额度撞墙、合盖任务中断和守着点批准三个痛点，附全景架构图、真实用量数据、五个踩坑复盘与最小复刻路径。" />
   <meta name="author" content="ESMORANG" />
@@ -81,9 +81,8 @@
 
     <section class="section kb-article-section">
       <div class="container kb-article-layout">
-        <div class="kb-article-main">
-          <article class="kb-prose">
-            <h2 id="一-为什么要折腾这套中枢">一、为什么要折腾这套中枢</h2>
+        <article class="kb-prose">
+          <h2 id="一-为什么要折腾这套中枢">一、为什么要折腾这套中枢</h2>
 <p>我花了一周多时间，给自己搭了一套私有多机多 Agent 调度中枢，挂在 <code>hub.esmorang.dev</code> 上。它做的事很直接：在手机上发一句话，云端中枢自动把活派给手头的 MacBook 或 Windows 台式机上的本地 Agent（平时主力跑 Google Antigravity CLI，应急切 OpenAI Codex CLI），双机各开 2 个并发槽一起干，额度快见底自动切号，极高危命令暂停等我在手机上拍板，跑完了实时告诉我。</p>
 <p>这套系统的代码目前不开源，文章里不放仓库链接也不提供下载包，因为里面嵌了不少我自己的本机脚本和私有工作流配置，硬剥出来维护成本太高。这篇内容只把真实跑通的架构图、设计取舍和真实使用数据摊开讲清楚，顺带复盘我踩过的五个大坑。如果你也有两台电脑想串起来用 AI 干活，顺着后面的最小复刻路径自己拼一套其实很快。</p>
 <p>最初做这个，是因为平时用 AI 写代码老碰上三个麻烦：</p>
@@ -177,37 +176,12 @@
 <ul><li>你平时同时用两台以上电脑（比如便携笔记本加家里性能更好的台式机），经常需要离桌派活或者让两边并行跑不同任务。</li><li>你已经习惯在命令行里让 Agent 自主改代码、跑测试和验收，只是被额度上限、合盖中断和频繁弹窗卡住了节奏。</li><li>你愿意自己维护一套轻量基础设施，并且能接受定期修一修 CLI 升级带来的小兼容问题。</li></ul>
 <p>反过来，如果只是偶尔写个小脚本、单台电脑每天单账号额度根本用不完，或者大部分交互本来就离不开桌面 IDE 里的实时选区和补全，那完全没必要折腾这么一套中枢。直接用官方客户端省心得多，省下来的时间拿去做真正的项目更划算。</p>
 <p>目前 <code>hub.esmorang.dev</code> 这套系统还在持续小修小补，比如最近刚把账号池卡片的周重置倒计时和过期徽标补上。它远谈不上什么完美平台，对我来说最大的实际变化，就是现在想改个页面或者跑个长任务，不用再非得坐回书桌前守着屏幕，掏出手机丢给中枢，回头直接看验证结果就行。</p>
-            <nav class="kb-pager" aria-label="文章翻页">
-              <a class="btn btn-secondary btn-sm" href="/kb/academic-report-deai-guide">← 上一篇：课程报告降AIGC率：100%到2.0%</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/campus-autologin">下一篇：校园网自动重连 →</a>
-            </nav>
-          </article>
-
-          <section
-            id="kb-comments"
-            class="kb-comments"
-            aria-labelledby="kb-comments-title"
-            data-giscus-repo="ESMORANG/mcs-personal-site"
-            data-giscus-repo-id="R_kgDOWH6f_A"
-            data-giscus-category="Announcements"
-            data-giscus-category-id="DIC_kwDOWH6f_M4DOBol"
-            data-giscus-mapping="specific"
-            data-giscus-term="kb/agent-hub-architecture"
-            data-giscus-theme="https://esmorang.dev/kb/giscus-theme.css"
-            data-giscus-lang="zh-CN"
-            data-discussions-url="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements"
-          >
-            <div class="kb-comments-head">
-              <h2 id="kb-comments-title">评论区</h2>
-              <a class="text-link kb-comments-ext" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">GitHub Discussions →</a>
-            </div>
-            <div id="kb-giscus-mount" class="giscus"></div>
-            <div id="kb-comments-fallback" class="kb-comments-fallback" hidden>
-              <a class="btn btn-secondary btn-sm" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">前往 GitHub Discussions 参与讨论</a>
-            </div>
-          </section>
-        </div>
+          <nav class="kb-pager" aria-label="文章翻页">
+            <a class="btn btn-secondary btn-sm" href="/kb/academic-report-deai-guide">← 上一篇：课程报告降AIGC率：100%到2.0%</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/campus-autologin">下一篇：校园网自动重连 →</a>
+          </nav>
+        </article>
         <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#一-为什么要折腾这套中枢">一、为什么要折腾这套中枢</a></li><li class="toc-l2"><a href="#二-整体架构长什么样">二、整体架构长什么样</a></li><li class="toc-l2"><a href="#三-关键设计-每一块为什么这么定">三、关键设计：每一块为什么这么定</a></li><li class="toc-l3"><a href="#1-任务派发-排队与离线等待">1. 任务派发、排队与离线等待</a></li><li class="toc-l3"><a href="#2-双机并行-每节点并发锁在-2">2. 双机并行，每节点并发锁在 2</a></li><li class="toc-l3"><a href="#3-三账号共享池与双窗额度门槛自动切号">3. 三账号共享池与双窗额度门槛自动切号</a></li><li class="toc-l3"><a href="#4-模型分档写死在服务端-管住手也省额度">4. 模型分档写死在服务端，管住手也省额度</a></li><li class="toc-l3"><a href="#5-极简安全门-日常全放行-只拦极高危">5. 极简安全门：日常全放行，只拦极高危</a></li><li class="toc-l3"><a href="#6-完成实时汇报-闲着零消耗">6. 完成实时汇报，闲着零消耗</a></li><li class="toc-l3"><a href="#7-continue_task-续接复用原上下文">7. `continue_task` 续接复用原上下文</a></li><li class="toc-l3"><a href="#8-给-agy-cli-自动补齐浏览器工具">8. 给 `agy` CLI 自动补齐浏览器工具</a></li><li class="toc-l2"><a href="#四-真实使用数据与看板现状">四、真实使用数据与看板现状</a></li><li class="toc-l2"><a href="#五-五个最痛的踩坑复盘">五、五个最痛的踩坑复盘</a></li><li class="toc-l3"><a href="#坑-1-假完成与僵尸槽位">坑 1：假完成与僵尸槽位</a></li><li class="toc-l3"><a href="#坑-2-完成监听漏报">坑 2：完成监听漏报</a></li><li class="toc-l3"><a href="#坑-3-休眠假在线">坑 3：休眠假在线</a></li><li class="toc-l3"><a href="#坑-4-隔离-home-把安全门干失效了">坑 4：隔离 HOME 把安全门干失效了</a></li><li class="toc-l3"><a href="#坑-5-额度数据过期不切号">坑 5：额度数据过期不切号</a></li><li class="toc-l2"><a href="#六-最小复刻路径-怎么从零拼一套能用的">六、最小复刻路径：怎么从零拼一套能用的</a></li><li class="toc-l3"><a href="#1-先备齐这四样东西">1. 先备齐这四样东西</a></li><li class="toc-l3"><a href="#2-哪些通用设计可以直接照思路抄-哪些是我自己的私货">2. 哪些通用设计可以直接照思路抄，哪些是我自己的私货</a></li><li class="toc-l3"><a href="#3-落地顺序建议">3. 落地顺序建议</a></li><li class="toc-l2"><a href="#七-这套东西的适用边界">七、这套东西的适用边界</a></li></ul></aside>
       </div>
     </section>
@@ -220,7 +194,7 @@
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261221a"></script>
-  <script src="/kb/kb.js?v=20261221a"></script>
+  <script src="/app.js?v=20261221b"></script>
+  <script src="/kb/kb.js?v=20261221b"></script>
 </body>
 </html>

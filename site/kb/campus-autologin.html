@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://giscus.app; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com https://giscus.app; frame-src https://giscus.app; connect-src 'self' https://kb-api.esmorang.dev;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://kb-api.esmorang.dev;" />
   <title>校园网自动重连 · 知识宝库 · ESMORANG</title>
   <meta name="description" content="分享我自用并开源的 macOS 与 Windows 双平台校园网静默自动重连工具（默认预配江苏移动 CMCC-JSLAN）：掉线 30 秒内后台重连、全程不关 Clash Verge Rev TUN、系统加密存账密防钓鱼防锁号，附六步原理流程图、其他高校抓包改参指南与双机 20 次真实重连数据。" />
   <meta name="author" content="ESMORANG" />
@@ -82,9 +82,8 @@
 
     <section class="section kb-article-section">
       <div class="container kb-article-layout">
-        <div class="kb-article-main">
-          <article class="kb-prose">
-            <h2 id="一-宿舍校园网掉线到底有多烦">一、宿舍校园网掉线到底有多烦</h2>
+        <article class="kb-prose">
+          <h2 id="一-宿舍校园网掉线到底有多烦">一、宿舍校园网掉线到底有多烦</h2>
 <p>住宿舍用校园网最头疼的事，就是它随时会把你踢下线。写代码写到一半、电脑休眠合盖再打开，或者凌晨跑着远程脚本，网关会话一过期整台机器就直接断网。对我来说，最磨人的是两台电脑常年开着 Clash Verge Rev 的 TUN 模式。</p>
 <p>开着 TUN 时，校园网一旦掉线，系统自带的联网弹窗根本出不来，浏览器输门户地址也经常一直转圈。以前每次断网都得按固定顺序折腾一遍：先切到代理软件把 TUN 关掉，等系统路由恢复，再打开浏览器触发跳转、填账号密码点登录，确认放行后再把代理重新打开。人坐在电脑前顶多烦一点，要是出门在外想远程连回宿舍机器跑任务，掉一次线就彻底失联了。</p>
 <p>为了把这件重复事彻底交给后台，我给手头的 MacBook 和 Windows 台式机分别写了一套守护脚本，跑稳以后整理脱敏开源了出来，MIT 协议，双平台目录分开，学校参数也全部抽进了配置文件。</p>
@@ -166,37 +165,12 @@ Get-Content .\windows\campus-autologin.log -Tail 30 -Wait</code></pre></div>
 [2026-12-16 18:51:20] [INFO] Failure cooldown state cleared (auto-login succeeded).
 [2026-12-16 18:51:20] [INFO] Auto-login succeeded: Authenticated and verified (Online via msftconnecttest)</code></pre></div>
 <p>把这两套脚本稳定跑起来以后，在宿舍基本已经忘了校园网还会半夜踢人这件事。代码和配置模板都在 <a href="https://github.com/ESMORANG/campus-autologin" target="_blank" rel="noopener noreferrer">ESMORANG/campus-autologin</a>，如果你也在用江苏移动或者同类表单认证的校园网，直接拿去改配置就行。跑通了其他高校的配置参数，也欢迎提 PR 补到示例里。</p>
-            <nav class="kb-pager" aria-label="文章翻页">
-              <a class="btn btn-secondary btn-sm" href="/kb/agent-hub-architecture">← 上一篇：多机AI调度中枢：我的Hub</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/chatgpt-plus-guide">下一篇：ChatGPT 注册、Plus 订阅和 Codex 桌面端教程 →</a>
-            </nav>
-          </article>
-
-          <section
-            id="kb-comments"
-            class="kb-comments"
-            aria-labelledby="kb-comments-title"
-            data-giscus-repo="ESMORANG/mcs-personal-site"
-            data-giscus-repo-id="R_kgDOWH6f_A"
-            data-giscus-category="Announcements"
-            data-giscus-category-id="DIC_kwDOWH6f_M4DOBol"
-            data-giscus-mapping="specific"
-            data-giscus-term="kb/campus-autologin"
-            data-giscus-theme="https://esmorang.dev/kb/giscus-theme.css"
-            data-giscus-lang="zh-CN"
-            data-discussions-url="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements"
-          >
-            <div class="kb-comments-head">
-              <h2 id="kb-comments-title">评论区</h2>
-              <a class="text-link kb-comments-ext" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">GitHub Discussions →</a>
-            </div>
-            <div id="kb-giscus-mount" class="giscus"></div>
-            <div id="kb-comments-fallback" class="kb-comments-fallback" hidden>
-              <a class="btn btn-secondary btn-sm" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">前往 GitHub Discussions 参与讨论</a>
-            </div>
-          </section>
-        </div>
+          <nav class="kb-pager" aria-label="文章翻页">
+            <a class="btn btn-secondary btn-sm" href="/kb/agent-hub-architecture">← 上一篇：多机AI调度中枢：我的Hub</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/chatgpt-plus-guide">下一篇：ChatGPT 注册、Plus 订阅和 Codex 桌面端教程 →</a>
+          </nav>
+        </article>
         <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#一-宿舍校园网掉线到底有多烦">一、宿舍校园网掉线到底有多烦</a></li><li class="toc-l2"><a href="#二-不关代理怎么重连-核心六步原理">二、不关代理怎么重连：核心六步原理</a></li><li class="toc-l2"><a href="#三-mac-和-windows-双平台安装">三、Mac 和 Windows 双平台安装</a></li><li class="toc-l3"><a href="#1-macos-安装步骤">1. macOS 安装步骤</a></li><li class="toc-l3"><a href="#2-windows-安装步骤">2. Windows 安装步骤</a></li><li class="toc-l2"><a href="#四-换到其他学校怎么改参数适配">四、换到其他学校怎么改参数适配</a></li><li class="toc-l2"><a href="#五-宿舍双机真实运行数据与日志">五、宿舍双机真实运行数据与日志</a></li><li class="toc-l3"><a href="#真实日志脱敏节选">真实日志脱敏节选</a></li></ul></aside>
       </div>
     </section>
@@ -209,7 +183,7 @@ Get-Content .\windows\campus-autologin.log -Tail 30 -Wait</code></pre></div>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261221a"></script>
-  <script src="/kb/kb.js?v=20261221a"></script>
+  <script src="/app.js?v=20261221b"></script>
+  <script src="/kb/kb.js?v=20261221b"></script>
 </body>
 </html>

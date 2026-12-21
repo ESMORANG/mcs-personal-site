@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://giscus.app; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com https://giscus.app; frame-src https://giscus.app; connect-src 'self' https://kb-api.esmorang.dev;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://kb-api.esmorang.dev;" />
   <title>课程报告降AIGC率：100%到2.0% · 知识宝库 · ESMORANG</title>
   <meta name="description" content="记录我把一篇中文课程报告的 AIGC 检测率从初版 100% 一步步压到网易有道学术猹 2.0% 的完整过程，附四轮全套脱敏检测报告原图（Phrasly、PaperRR、有道学术猹、腾讯朱雀）、实测图表以及 MIT 开源的本地体检和纯黑高校排版脚本。" />
   <meta name="author" content="ESMORANG" />
@@ -82,9 +82,8 @@
 
     <section class="section kb-article-section">
       <div class="container kb-article-layout">
-        <div class="kb-article-main">
-          <article class="kb-prose">
-            <h2 id="一-为什么整理这套流程">一、为什么整理这套流程</h2>
+        <article class="kb-prose">
+          <h2 id="一-为什么整理这套流程">一、为什么整理这套流程</h2>
 <p>之前赶一份课程报告时，我在降 AIGC 这件事上走了不少弯路。一开始直接按行业报告的写法生成，结果送检直接 100% 全红。后来为了把 AI 味去掉，我又把文字改得很口语，结果换个检测平台一看，照样 77.2%。最折腾的是前两轮都没在本地先查，每次拿回报告就把整段重写，好不容易绿掉的段落又被自己改红了。</p>
 <p>折腾了四轮终于摸出规律以后，我把整套六步做法和自己写的 4 个本地脚本整理脱敏，打包开源了出来。普通同学写课程报告或者实验报告时，可以先在自己电脑上免费跑一遍规则检查和离线逐段打分，把毛病压下去，再用脚本一键生成纯黑传统排版的 <code>.docx</code> 送免费平台交叉看一遍，最后锁绿改红收尾就行。</p>
 <ul><li><strong>GitHub 开源仓库（MIT 协议）</strong>：<a href="https://github.com/ESMORANG/academic-report-deai" target="_blank" rel="noopener noreferrer">https://github.com/ESMORANG/academic-report-deai</a></li><li><strong>站内脚本与模板打包下载（<code>.zip</code>）</strong>：<a href="/kb/assets/academic-report-deai/academic-report-deai-scripts.zip">点击下载 academic-report-deai-scripts.zip</a></li></ul>
@@ -194,37 +193,12 @@ pip install torch transformers</code></pre></div>
 <p>这套流程是我写课程报告时一步步试出来的，主要适合中文课程报告、实验报告和文献综述这类常规学术写作，用来帮自己控制文风指标、核对引用和做规范排版，不支持也不鼓励编造数据或文献。</p>
 <p>不同平台的模型版本、阈值和语料库都在更新，同一份稿件在不同时间或不同网站测出来的结果本来就会有波动，不保证在所有平台都能复现 2.0%。如果后面涉及本科、硕士毕业论文或者期刊投稿，最终还是以学校或期刊官方指定系统结果和学术规范为准。</p>
 <p>配套的 <a href="https://github.com/ESMORANG/academic-report-deai" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> 和 <a href="/kb/assets/academic-report-deai/academic-report-deai-scripts.zip">站内打包 zip</a> 已经逐文件清理过本机路径和个人信息，按 <strong>MIT 协议</strong>开源，有需要的同学可以直接拿去改词表或者套自己的排版模板。</p>
-            <nav class="kb-pager" aria-label="文章翻页">
-              <a class="btn btn-secondary btn-sm" href="/kb/welcome-and-roadmap">← 上一篇：知识宝库目录</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/agent-hub-architecture">下一篇：多机AI调度中枢：我的Hub →</a>
-            </nav>
-          </article>
-
-          <section
-            id="kb-comments"
-            class="kb-comments"
-            aria-labelledby="kb-comments-title"
-            data-giscus-repo="ESMORANG/mcs-personal-site"
-            data-giscus-repo-id="R_kgDOWH6f_A"
-            data-giscus-category="Announcements"
-            data-giscus-category-id="DIC_kwDOWH6f_M4DOBol"
-            data-giscus-mapping="specific"
-            data-giscus-term="kb/academic-report-deai-guide"
-            data-giscus-theme="https://esmorang.dev/kb/giscus-theme.css"
-            data-giscus-lang="zh-CN"
-            data-discussions-url="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements"
-          >
-            <div class="kb-comments-head">
-              <h2 id="kb-comments-title">评论区</h2>
-              <a class="text-link kb-comments-ext" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">GitHub Discussions →</a>
-            </div>
-            <div id="kb-giscus-mount" class="giscus"></div>
-            <div id="kb-comments-fallback" class="kb-comments-fallback" hidden>
-              <a class="btn btn-secondary btn-sm" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">前往 GitHub Discussions 参与讨论</a>
-            </div>
-          </section>
-        </div>
+          <nav class="kb-pager" aria-label="文章翻页">
+            <a class="btn btn-secondary btn-sm" href="/kb/welcome-and-roadmap">← 上一篇：知识宝库目录</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+            <a class="btn btn-secondary btn-sm" href="/kb/agent-hub-architecture">下一篇：多机AI调度中枢：我的Hub →</a>
+          </nav>
+        </article>
         <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#一-为什么整理这套流程">一、为什么整理这套流程</a></li><li class="toc-l2"><a href="#二-我的课程报告实测数据与四轮迭代记录">二、我的课程报告实测数据与四轮迭代记录</a></li><li class="toc-l3"><a href="#四轮检测记录总表-每轮改了什么-降了多少">四轮检测记录总表（每轮改了什么、降了多少）</a></li><li class="toc-l3"><a href="#每一轮到底改了什么-为什么有用">每一轮到底改了什么，为什么有用</a></li><li class="toc-l2"><a href="#三-六阶段实操-普通同学怎么照着跑">三、六阶段实操：普通同学怎么照着跑</a></li><li class="toc-l3"><a href="#阶段-1-先对齐边界-没对齐前不动笔">阶段 1：先对齐边界，没对齐前不动笔</a></li><li class="toc-l3"><a href="#阶段-2-先核实事实和配图-绝不编造">阶段 2：先核实事实和配图，绝不编造</a></li><li class="toc-l3"><a href="#阶段-3-按-双杀黄金文风-写正文">阶段 3：按「双杀黄金文风」写正文</a></li><li class="toc-l3"><a href="#阶段-4-送在线平台前-先在本地过两道体检">阶段 4：送在线平台前，先在本地过两道体检</a></li><li class="toc-l3"><a href="#阶段-5-纯黑高校传统排版">阶段 5：纯黑高校传统排版</a></li><li class="toc-l3"><a href="#阶段-6-免费平台交叉验证和锁绿改红">阶段 6：免费平台交叉验证和锁绿改红</a></li><li class="toc-l2"><a href="#四-开源脚本怎么下载-怎么跑">四、开源脚本怎么下载、怎么跑</a></li><li class="toc-l3"><a href="#1-获取工具包">1. 获取工具包</a></li><li class="toc-l3"><a href="#2-安装可选依赖">2. 安装可选依赖</a></li><li class="toc-l3"><a href="#3-跑第一道关-本地规则体检">3. 跑第一道关：本地规则体检</a></li><li class="toc-l3"><a href="#4-跑第二道关-本地离线神经网络逐段打分">4. 跑第二道关：本地离线神经网络逐段打分</a></li><li class="toc-l3"><a href="#5-一键生成纯黑高校传统排版-word">5. 一键生成纯黑高校传统排版 Word</a></li><li class="toc-l3"><a href="#6-windows-一键更新目录并导出-pdf">6. Windows 一键更新目录并导出 PDF</a></li><li class="toc-l2"><a href="#五-免费中文检测平台怎么选">五、免费中文检测平台怎么选</a></li><li class="toc-l2"><a href="#六-这四轮踩过最痛的-5-个坑">六、这四轮踩过最痛的 5 个坑</a></li><li class="toc-l2"><a href="#七-适用边界和开源说明">七、适用边界和开源说明</a></li></ul></aside>
       </div>
     </section>
@@ -237,7 +211,7 @@ pip install torch transformers</code></pre></div>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261221a"></script>
-  <script src="/kb/kb.js?v=20261221a"></script>
+  <script src="/app.js?v=20261221b"></script>
+  <script src="/kb/kb.js?v=20261221b"></script>
 </body>
 </html>

@@ -260,7 +260,7 @@ test("知识宝库阅读量 Worker：真实计次、6小时去重、IPv6 /64 归
   assert.equal(detectBotOrPrefetch(new Request("https://kb-api.esmorang.dev/", { headers: { "User-Agent": "curl/8.7" } })).blocked, true);
 });
 
-test("知识宝库三项新功能集成回归：全文搜索索引、热门榜阅读量 UI、Giscus 评论区与最小 CSP 放行", () => {
+test("知识宝库功能集成与评论区下线回归：全文搜索索引、热门榜阅读量 UI、零评论区残留与最小 CSP", () => {
   const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
   const searchIndex = JSON.parse(readUtf8("site/kb/search-index.json"));
 
@@ -296,7 +296,7 @@ test("知识宝库三项新功能集成回归：全文搜索索引、热门榜�
   for (const rel of nonKbPages) {
     const html = readUtf8(rel);
     assert.ok(html.includes("data-site-search-open"), `${rel} 顶栏应包含站内搜索按钮`);
-    assert.ok(html.includes('/app.js?v=20261221a"'), `${rel} 应引入最新版 app.js`);
+    assert.ok(/\/app\.js\?v=20261221[a-z]"/.test(html), `${rel} 应引入最新版 app.js`);
     const csp = (html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/) || [])[1] || "";
     assert.equal(csp.includes("giscus.app"), false, `${rel} 不应放行 giscus.app`);
     assert.equal(csp.includes("kb-api.esmorang.dev"), false, `${rel} 不应放行 kb-api.esmorang.dev`);
@@ -312,31 +312,32 @@ test("知识宝库三项新功能集成回归：全文搜索索引、热门榜�
   assert.ok(kbIndexCsp.includes("connect-src 'self' https://kb-api.esmorang.dev;"), "/kb/index.html 仅放行 kb-api connect-src");
   assert.equal(kbIndexCsp.includes("giscus.app"), false, "/kb/index.html 不应放行 giscus.app");
 
-  // 5. KB article pages: article views + Giscus comments + minimal CSP
+  // 5. KB article pages: article views kept; comments/Giscus/Discussions completely removed + minimal CSP
   for (const post of manifest.posts) {
     const html = readUtf8(`site/kb/${post.slug}.html`);
     assert.ok(html.includes(`data-kb-article-slug="${post.slug}"`), `${post.slug} 应标记文章 slug`);
     assert.ok(html.includes(`data-kb-article-views="${post.slug}"`), `${post.slug} 元信息栏应包含阅读量槽`);
-    assert.ok(html.includes('id="kb-comments"'), `${post.slug} 应包含评论区容器`);
-    assert.ok(html.includes('data-giscus-repo="ESMORANG/mcs-personal-site"'), `${post.slug} 应绑定本仓库 Giscus`);
-    assert.ok(html.includes('data-giscus-repo-id="R_kgDOWH6f_A"'), `${post.slug} 应绑定真实 repo-id`);
-    assert.ok(html.includes('data-giscus-category-id="DIC_kwDOWH6f_M4DOBol"'), `${post.slug} 应绑定真实 category-id`);
-    assert.ok(html.includes(`data-giscus-term="kb/${post.slug}"`), `${post.slug} 应按稳定 slug 映射讨论帖`);
-    assert.ok(html.includes('data-giscus-theme="https://esmorang.dev/kb/giscus-theme.css"'), `${post.slug} 应使用定制纸感主题`);
+    assert.equal(html.includes("kb-comments"), false, `${post.slug} 不应包含评论区容器`);
+    assert.equal(html.includes("giscus"), false, `${post.slug} 不应残留 giscus 引用`);
+    assert.equal(html.includes("discussions/categories/announcements"), false, `${post.slug} 不应包含跳转 Discussions 按钮`);
     const csp = (html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/) || [])[1] || "";
     assert.ok(
-      csp.includes("script-src 'self' https://static.cloudflareinsights.com https://giscus.app;"),
-      `${post.slug} script-src 仅放行 self、cloudflareinsights 与 giscus.app`
+      csp.includes("script-src 'self' https://static.cloudflareinsights.com;"),
+      `${post.slug} script-src 仅放行 self 与 cloudflareinsights`
     );
-    assert.ok(csp.includes("frame-src https://giscus.app;"), `${post.slug} frame-src 仅放行 giscus.app`);
+    assert.equal(csp.includes("giscus.app"), false, `${post.slug} CSP 不应放行 giscus.app`);
+    assert.equal(csp.includes("frame-src"), false, `${post.slug} CSP 不应保留 frame-src`);
     assert.ok(csp.includes("connect-src 'self' https://kb-api.esmorang.dev;"), `${post.slug} connect-src 仅放行 self 与 kb-api`);
     assert.equal(csp.includes("*"), false, `${post.slug} CSP 不应出现通配符`);
   }
 
-  // 6. Custom Giscus theme + Cloudflare Pages _headers CORS & caching
-  const giscusCss = readUtf8("site/kb/giscus-theme.css");
-  assert.ok(giscusCss.includes("#F6F5F0") && giscusCss.includes("#1E4D8C") && giscusCss.includes("#9A7230"));
+  // 6. Giscus theme, JS mounting code, CSS rules, and _headers rules cleanly removed
+  assert.equal(fs.existsSync(path.join(ROOT, "site/kb/giscus-theme.css")), false, "site/kb/giscus-theme.css 应已删除");
+  assert.equal(readUtf8("site/kb/kb.js").includes("giscus"), false, "site/kb/kb.js 不应残留 giscus 逻辑");
+  assert.equal(readUtf8("site/kb/kb.js").includes("kb-comments"), false, "site/kb/kb.js 不应残留 kb-comments 逻辑");
+  assert.equal(readUtf8("site/styles.css").includes(".kb-comments"), false, "site/styles.css 不应残留 .kb-comments 样式");
+  assert.equal(readUtf8("kb-studio/build_kb.py").includes("giscus"), false, "build_kb.py 不应残留 giscus 配置");
   const headersRaw = readUtf8("site/_headers");
-  assert.ok(headersRaw.includes("/kb/giscus-theme.css") && headersRaw.includes("Access-Control-Allow-Origin: *"));
+  assert.equal(headersRaw.includes("giscus-theme.css"), false, "site/_headers 不应残留 giscus-theme.css 规则");
   assert.ok(headersRaw.includes("/kb/search-index.json"));
 });

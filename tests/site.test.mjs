@@ -1692,10 +1692,7 @@ test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下�
   }
   assert.equal(html.includes("<figcaption>"), false, "降 AIGC 教程不应自动生成冗余小字图注");
 
-  const mainHtml = ((html.match(/<main[\s\S]*<\/main>/) || [html])[0]).replace(
-    /<section\s+id="kb-comments"[\s\S]*?<\/section>/,
-    ""
-  );
+  const mainHtml = (html.match(/<main[\s\S]*<\/main>/) || [html])[0];
   for (const forbidden of [
     "机器人工程",
     "自动化学报",
@@ -1860,10 +1857,7 @@ test("知识宝库新增多机调度中枢教程：事实基线完整、架构�
   );
 
   // Strict desensitivity & non-open-source boundary
-  const mainHtml = ((html.match(/<main[\s\S]*<\/main>/) || [html])[0]).replace(
-    /<section\s+id="kb-comments"[\s\S]*?<\/section>/,
-    ""
-  );
+  const mainHtml = (html.match(/<main[\s\S]*<\/main>/) || [html])[0];
   const allTextsToAudit = [
     { name: mdRel, text: md },
     { name: htmlRel, text: mainHtml },
@@ -2272,10 +2266,7 @@ test("知识宝库新增校园网自动重连开源教程：五张原绘 SVG、�
   const tables = html.match(/<table\b[\s\S]*?<\/table>/g) || [];
   assert.equal(tables.length, 3, "校园网自动重连教程应包含 3 张移动端自适应卡片表格");
 
-  const mainHtml = ((html.match(/<main[\s\S]*<\/main>/) || [html])[0]).replace(
-    /<section\s+id="kb-comments"[\s\S]*?<\/section>/,
-    ""
-  );
+  const mainHtml = (html.match(/<main[\s\S]*<\/main>/) || [html])[0];
   for (const forbidden of [
     "/Users/esmorang",
     "C:\\Users\\28640",

@@ -38,14 +38,8 @@ DEFAULT_OG_ALT = "ESMORANG · 实践教程、AI 工作流与个人工坊"
 RSS_FEED_URL = f"{SITE_ORIGIN}/kb/feed.xml"
 
 STYLE_VERSION = "20261221a"
-SCRIPT_VERSION = "20261221a"
+SCRIPT_VERSION = "20261221b"
 KB_VIEWS_API = "https://kb-api.esmorang.dev"
-GISCUS_REPO = "ESMORANG/mcs-personal-site"
-GISCUS_REPO_ID = "R_kgDOWH6f_A"
-GISCUS_CATEGORY = "Announcements"
-GISCUS_CATEGORY_ID = "DIC_kwDOWH6f_M4DOBol"
-GISCUS_DISCUSSIONS_URL = "https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements"
-GISCUS_THEME_URL = "https://esmorang.dev/kb/giscus-theme.css"
 
 
 def parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
@@ -479,25 +473,14 @@ def render_shell(
     article_meta: dict[str, object] | None = None,
     json_ld: dict[str, object] | None = None,
 ) -> str:
-    if page_kind == "article":
-        csp = (
-            "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; "
-            "img-src 'self' data: blob:; "
-            "style-src 'self' 'unsafe-inline' https://giscus.app; "
-            "font-src 'self' data:; "
-            "script-src 'self' https://static.cloudflareinsights.com https://giscus.app; "
-            "frame-src https://giscus.app; "
-            f"connect-src 'self' {KB_VIEWS_API};"
-        )
-    else:
-        csp = (
-            "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; "
-            "img-src 'self' data: blob:; "
-            "style-src 'self' 'unsafe-inline'; "
-            "font-src 'self' data:; "
-            "script-src 'self' https://static.cloudflareinsights.com; "
-            f"connect-src 'self' {KB_VIEWS_API};"
-        )
+    csp = (
+        "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; "
+        "img-src 'self' data: blob:; "
+        "style-src 'self' 'unsafe-inline'; "
+        "font-src 'self' data:; "
+        "script-src 'self' https://static.cloudflareinsights.com; "
+        f"connect-src 'self' {KB_VIEWS_API};"
+    )
     og_type = "article" if page_kind == "article" else "website"
     extra_meta: list[str] = [
         '  <meta name="author" content="ESMORANG" />',
@@ -685,40 +668,14 @@ def build() -> None:
 
     <section class="section kb-article-section">
       <div class="container kb-article-layout">
-        <div class="kb-article-main">
-          <article class="kb-prose">
-            {post["bodyHtml"]}
-            <nav class="kb-pager" aria-label="文章翻页">
-              {prev_link}
-              <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-              {next_link}
-            </nav>
-          </article>
-
-          <section
-            id="kb-comments"
-            class="kb-comments"
-            aria-labelledby="kb-comments-title"
-            data-giscus-repo="{GISCUS_REPO}"
-            data-giscus-repo-id="{GISCUS_REPO_ID}"
-            data-giscus-category="{GISCUS_CATEGORY}"
-            data-giscus-category-id="{GISCUS_CATEGORY_ID}"
-            data-giscus-mapping="specific"
-            data-giscus-term="kb/{html.escape(str(post["slug"]))}"
-            data-giscus-theme="{GISCUS_THEME_URL}"
-            data-giscus-lang="zh-CN"
-            data-discussions-url="{GISCUS_DISCUSSIONS_URL}"
-          >
-            <div class="kb-comments-head">
-              <h2 id="kb-comments-title">评论区</h2>
-              <a class="text-link kb-comments-ext" href="{GISCUS_DISCUSSIONS_URL}" target="_blank" rel="noopener noreferrer">GitHub Discussions →</a>
-            </div>
-            <div id="kb-giscus-mount" class="giscus"></div>
-            <div id="kb-comments-fallback" class="kb-comments-fallback" hidden>
-              <a class="btn btn-secondary btn-sm" href="{GISCUS_DISCUSSIONS_URL}" target="_blank" rel="noopener noreferrer">前往 GitHub Discussions 参与讨论</a>
-            </div>
-          </section>
-        </div>
+        <article class="kb-prose">
+          {post["bodyHtml"]}
+          <nav class="kb-pager" aria-label="文章翻页">
+            {prev_link}
+            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+            {next_link}
+          </nav>
+        </article>
         {toc_html}
       </div>
     </section>
