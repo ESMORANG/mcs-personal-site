@@ -1,0 +1,482 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { handleAdminFetch } from "../worker/admin/src/index.mjs";
+import { clearJwksCache } from "../worker/admin/src/auth.mjs";
+import { parseBulkLedgerText, validateLedgerEntry } from "../worker/admin/src/ledger-do.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+
+function toBase64Url(input) {
+  const bytes = input instanceof Uint8Array ? input : new TextEncoder().encode(String(input));
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function createRsaTestSigner(kid = "test-key-1") {
+  const pair = await crypto.subtle.generateKey(
+    {
+      name: "RSASSA-PKCS1-v1_5",
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: "SHA-256",
+    },
+    true,
+    ["sign", "verify"]
+  );
+  const pubJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  pubJwk.kid = kid;
+  pubJwk.alg = "RS256";
+  pubJwk.use = "sig";
+
+  async function sign(payload) {
+    const header = { alg: "RS256", kid, typ: "JWT" };
+    const signingInput = `${toBase64Url(JSON.stringify(header))}.${toBase64Url(JSON.stringify(payload))}`;
+    const sig = await crypto.subtle.sign(
+      "RSASSA-PKCS1-v1_5",
+      pair.privateKey,
+      new TextEncoder().encode(signingInput)
+    );
+    return `${signingInput}.${toBase64Url(new Uint8Array(sig))}`;
+  }
+
+  return { jwks: { keys: [pubJwk] }, sign };
+}
+
+function createMockLedgerDo() {
+  let seq = 1;
+  const rows = [];
+
+  const buildSnap = () => {
+    const month = "2026-12";
+    const sum = (list) => ({
+      orders: list.reduce((a, r) => a + r.ordersCount, 0),
+      gross: Math.round(list.reduce((a, r) => a + r.grossAmount, 0) * 100) / 100,
+      net: Math.round(list.reduce((a, r) => a + r.netProfit, 0) * 100) / 100,
+      records: list.length,
+    });
+    const sorted = [...rows].sort((a, b) => b.entryDate.localeCompare(a.entryDate) || b.id - a.id);
+    return {
+      ok: true,
+      month,
+      summary: {
+        thisMonth: sum(sorted.filter((r) => r.entryDate.startsWith(`${month}-`))),
+        last30d: sum(sorted),
+        allTime: sum(sorted),
+      },
+      entries: sorted,
+    };
+  };
+
+  const stub = {
+    async fetch(urlOrReq, init) {
+      const req = urlOrReq instanceof Request ? urlOrReq : new Request(urlOrReq, init);
+      const url = new URL(req.url);
+      if (req.method === "GET" && url.pathname === "/internal/ledger") {
+        return new Response(JSON.stringify(buildSnap()), { status: 200 });
+      }
+      if (req.method === "POST" && url.pathname === "/internal/ledger") {
+        const body = await req.json();
+        const checked = validateLedgerEntry(body);
+        if (!checked.ok) {
+          return new Response(JSON.stringify({ ok: false, error: checked.error }), { status: 400 });
+        }
+        rows.push({ id: seq++, ...checked.value, createdMs: 1_797_875_000_000 });
+        return new Response(JSON.stringify({ ...buildSnap(), inserted: 1 }), { status: 201 });
+      }
+      if (req.method === "POST" && url.pathname === "/internal/ledger/import") {
+        const body = await req.json();
+        const parsed = parseBulkLedgerText(body?.text);
+        if (!parsed.ok) {
+          return new Response(JSON.stringify({ ok: false, error: parsed.error }), { status: 400 });
+        }
+        for (const item of parsed.entries) {
+          rows.push({ id: seq++, ...item, createdMs: 1_797_875_000_000 });
+        }
+        return new Response(JSON.stringify({ ...buildSnap(), inserted: parsed.entries.length }), { status: 201 });
+      }
+      const del = url.pathname.match(/^\/internal\/ledger\/(\d+)$/);
+      if (req.method === "DELETE" && del) {
+        const id = Number(del[1]);
+        const idx = rows.findIndex((r) => r.id === id);
+        if (idx !== -1) rows.splice(idx, 1);
+        return new Response(JSON.stringify({ ...buildSnap(), deletedId: id }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: false, error: "not_found" }), { status: 404 });
+    },
+  };
+
+  return {
+    ADMIN_DO: {
+      idFromName: () => "admin-ledger-v1",
+      get: () => stub,
+    },
+  };
+}
+
+test("1. Admin Worker deployment invariants: workers_dev disabled, custom domain bound, no secrets in wrangler.toml", () => {
+  const toml = fs.readFileSync(path.join(REPO_ROOT, "worker", "admin", "wrangler.toml"), "utf8");
+  assert.match(toml, /^\s*workers_dev\s*=\s*false\s*$/m, "workers_dev must be false");
+  assert.match(toml, /^\s*preview_urls\s*=\s*false\s*$/m, "preview_urls must be false");
+  assert.ok(toml.includes('pattern = "admin.esmorang.dev"'), "custom domain must be admin.esmorang.dev");
+  assert.ok(toml.includes('class_name = "AdminLedgerDO"'), "AdminLedgerDO must be bound");
+  assert.equal(/TOKEN|SECRET|AUD|ACCOUNT_ID/.test(toml), false, "no secrets should be placed in wrangler.toml");
+});
+
+test("2. Fail-closed auth blocks all unauthenticated HTML, asset, API, and query-token requests", async () => {
+  const { ADMIN_DO } = createMockLedgerDo();
+  const env = {
+    ADMIN_DO,
+    ADMIN_VERIFY_TOKEN: "demo-verify-token",
+    CF_ACCESS_TEAM_DOMAIN: "esmorang.cloudflareaccess.com",
+    CF_ACCESS_AUD: "demo-aud",
+  };
+
+  // Public minimal health & robots work without leaking secrets
+  const healthRes = await handleAdminFetch(new Request("https://admin.esmorang.dev/api/health"), env);
+  assert.equal(healthRes.status, 200);
+  const healthJson = await healthRes.json();
+  assert.equal(healthJson.ok, true);
+  assert.equal(healthJson.accessConfigured, true);
+
+  const robotsRes = await handleAdminFetch(new Request("https://admin.esmorang.dev/robots.txt"), env);
+  assert.equal(robotsRes.status, 200);
+  assert.match(await robotsRes.text(), /Disallow:\s*\//);
+
+  // External access to /internal/* is always 404
+  const internalRes = await handleAdminFetch(new Request("https://admin.esmorang.dev/internal/ledger"), env);
+  assert.equal(internalRes.status, 404);
+
+  // Unauthenticated routes must return 401 with strict security headers
+  const blockedUrls = [
+    "https://admin.esmorang.dev/",
+    "https://admin.esmorang.dev/app.js",
+    "https://admin.esmorang.dev/app.css",
+    "https://admin.esmorang.dev/api/overview",
+    "https://admin.esmorang.dev/api/linlin/ledger",
+    // Query-string token must NEVER be accepted
+    "https://admin.esmorang.dev/api/overview?token=demo-verify-token",
+  ];
+  for (const u of blockedUrls) {
+    const res = await handleAdminFetch(new Request(u), env);
+    assert.equal(res.status, 401, `unauthenticated ${u} must return 401`);
+    assert.equal(res.headers.get("Cache-Control"), "no-store");
+    assert.equal(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.equal(res.headers.get("X-Frame-Options"), "DENY");
+  }
+
+  // Unauthenticated POST mutation must be blocked
+  const postBlocked = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/linlin/ledger", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entryDate: "2026-12-21", ordersCount: 1, grossAmount: 99, netProfit: 30 }),
+    }),
+    env
+  );
+  assert.equal(postBlocked.status, 401);
+});
+
+test("3. Cloudflare Zero Trust Access RS256 JWT verification enforces signature, aud, exp, and email allowlist", async () => {
+  clearJwksCache();
+  const signer = await createRsaTestSigner("cf-key-1");
+  const { ADMIN_DO } = createMockLedgerDo();
+  const nowSec = 1_797_875_000;
+  const nowMs = nowSec * 1000;
+
+  const env = {
+    ADMIN_DO,
+    CF_ACCESS_TEAM_DOMAIN: "esmorang.cloudflareaccess.com",
+    CF_ACCESS_AUD: "aud-admin-prod-001",
+    CF_ACCESS_ALLOWED_EMAILS: "michael061223@gmail.com",
+  };
+
+  const mockFetch = async (url) => {
+    if (String(url).includes("/cdn-cgi/access/certs")) {
+      return new Response(JSON.stringify(signer.jwks), { status: 200 });
+    }
+    return new Response("not mocked", { status: 404 });
+  };
+
+  // Valid JWT via CF-Access-JWT-Assertion header
+  const validJwt = await signer.sign({
+    iss: "https://esmorang.cloudflareaccess.com",
+    aud: ["aud-admin-prod-001"],
+    exp: nowSec + 3600,
+    nbf: nowSec - 10,
+    email: "michael061223@gmail.com",
+    sub: "user-1",
+  });
+  const okRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/", {
+      headers: { "CF-Access-JWT-Assertion": validJwt },
+    }),
+    env,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(okRes.status, 200);
+  const html = await okRes.text();
+  assert.ok(html.includes("Zero Trust · michael061223@gmail.com"));
+  assert.ok(okRes.headers.get("Content-Security-Policy")?.includes("frame-ancestors 'none'"));
+
+  // Valid JWT via CF_Authorization cookie also passes
+  const cookieOkRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/app.css", {
+      headers: { Cookie: `CF_Authorization=${encodeURIComponent(validJwt)}` },
+    }),
+    env,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(cookieOkRes.status, 200);
+
+  // Expired JWT -> 401
+  const expiredJwt = await signer.sign({
+    iss: "https://esmorang.cloudflareaccess.com",
+    aud: ["aud-admin-prod-001"],
+    exp: nowSec - 5,
+    email: "michael061223@gmail.com",
+  });
+  const expRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/", { headers: { "CF-Access-JWT-Assertion": expiredJwt } }),
+    env,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(expRes.status, 401);
+
+  // Wrong AUD -> 401
+  const wrongAudJwt = await signer.sign({
+    iss: "https://esmorang.cloudflareaccess.com",
+    aud: ["other-app-aud"],
+    exp: nowSec + 3600,
+    email: "michael061223@gmail.com",
+  });
+  const audRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/", { headers: { "CF-Access-JWT-Assertion": wrongAudJwt } }),
+    env,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(audRes.status, 401);
+
+  // Disallowed email -> 401
+  const otherUserJwt = await signer.sign({
+    iss: "https://esmorang.cloudflareaccess.com",
+    aud: ["aud-admin-prod-001"],
+    exp: nowSec + 3600,
+    email: "stranger@example.com",
+  });
+  const emailRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/", { headers: { "CF-Access-JWT-Assertion": otherUserJwt } }),
+    env,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(emailRes.status, 401);
+
+  // Tampered signature -> 401
+  const tamperedJwt = validJwt.slice(0, -4) + "AAAA";
+  const sigRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/", { headers: { "CF-Access-JWT-Assertion": tamperedJwt } }),
+    env,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(sigRes.status, 401);
+});
+
+test("4. /api/overview aggregates CF Analytics, KB ranking, Hub nodes/pool/tasks, Redeem health, and LinLin ledger", async () => {
+  const { ADMIN_DO } = createMockLedgerDo();
+  const BEARER = "verify-token-abcdef123456";
+  const nowMs = Date.parse("2026-12-21T10:00:00Z");
+
+  const env = {
+    ADMIN_DO,
+    ADMIN_VERIFY_TOKEN: BEARER,
+    CF_ACCOUNT_ID: "acc_test_123",
+    CF_ANALYTICS_SITE_TAG: "site_test_456",
+    CF_ANALYTICS_TOKEN: "cf_ro_tok_test",
+    HUB_READONLY_TOKEN: "hub_ro_tok_test",
+    KB_API_URL: "https://kb-api.esmorang.dev",
+    KB_MANIFEST_URL: "https://esmorang.dev/kb/manifest.json",
+    HUB_API_URL: "https://hub.esmorang.dev",
+    REDEEM_API_URL: "https://redeem.esmorang.dev",
+  };
+
+  let hubAuthHeaderSeen = "";
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes("api.cloudflare.com/client/v4/graphql")) {
+      return new Response(
+        JSON.stringify({
+          data: {
+            viewer: {
+              accounts: [
+                {
+                  daily: [
+                    { count: 30, sum: { visits: 18 }, dimensions: { date: "2026-12-20" } },
+                    { count: 50, sum: { visits: 32 }, dimensions: { date: "2026-12-21" } },
+                  ],
+                  topPages: [
+                    { count: 40, sum: { visits: 25 }, dimensions: { requestHost: "esmorang.dev", requestPath: "/kb/" } },
+                    { count: 20, sum: { visits: 15 }, dimensions: { requestHost: "esmorang.dev", requestPath: "/" } },
+                  ],
+                  hosts: [{ count: 80, sum: { visits: 50 }, dimensions: { requestHost: "esmorang.dev" } }],
+                },
+              ],
+            },
+          },
+          errors: null,
+        }),
+        { status: 200 }
+      );
+    }
+    if (u === "https://kb-api.esmorang.dev/api/views") {
+      return new Response(
+        JSON.stringify({ ok: true, views: { "ai-knowledge-base": 42, "campus-autologin": 15 } }),
+        { status: 200 }
+      );
+    }
+    if (u === "https://esmorang.dev/kb/manifest.json") {
+      return new Response(
+        JSON.stringify({
+          posts: [
+            { slug: "ai-knowledge-base", title: "搭一个能长大的AI知识库", category: "AI 工作流", date: "2026-12-21", url: "/kb/ai-knowledge-base" },
+            { slug: "campus-autologin", title: "校园网自动登录脚本", category: "开源工具", date: "2026-12-19", url: "/kb/campus-autologin" },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    if (u === "https://hub.esmorang.dev/api/state") {
+      hubAuthHeaderSeen = opts?.headers?.Authorization || "";
+      return new Response(
+        JSON.stringify({
+          nodes: [
+            {
+              node_id: "mac",
+              name: "MacBook",
+              os: "macos",
+              online: true,
+              active_task_ids: ["t1"],
+              max_concurrency: 4,
+              quota: {
+                account_alias: "账号 C",
+                plan_tier: "Pro",
+                min_remaining_pct: 86.7,
+                gemini_5h_pct: 86.7,
+                gemini_weekly_pct: 94.7,
+                account_pool: [
+                  { id: "acc_a", alias: "账号 A", plan_tier: "Pro", active: false, gemini_5h_pct: 84.5, gemini_weekly_pct: 90.1, min_remaining_pct: 84.5 },
+                  { id: "acc_c", alias: "账号 C", plan_tier: "Pro", active: true, gemini_5h_pct: 86.7, gemini_weekly_pct: 94.7, min_remaining_pct: 86.7 },
+                ],
+              },
+            },
+          ],
+          tasks: [
+            { task_id: "t1", title: "测试任务", status: "RUNNING", assigned_node: "mac", updated_ms: nowMs - 5000 },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    if (u.startsWith("https://redeem.esmorang.dev/api/orders")) {
+      return new Response(JSON.stringify({ passRate: 88.5, blocks: ["success", "success", "failed"] }), { status: 200 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  // Add a LinLin ledger entry first
+  const postRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/linlin/ledger", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${BEARER}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ entryDate: "2026-12-21", ordersCount: 3, grossAmount: 297, netProfit: 88.5, note: "测试单" }),
+    }),
+    env,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(postRes.status, 201);
+
+  // Fetch overview
+  const res = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/overview?days=7", {
+      headers: { Authorization: `Bearer ${BEARER}` },
+    }),
+    env,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.ok, true);
+  assert.equal(hubAuthHeaderSeen, "Bearer hub_ro_tok_test");
+  assert.equal(data.analytics.status, "ok");
+  assert.equal(data.analytics.totals.views, 80);
+  assert.equal(data.analytics.daily.length, 7, "daily series should be zero-filled to 7 days");
+  assert.equal(data.kb.totalViews, 57);
+  assert.equal(data.kb.ranking[0].title, "搭一个能长大的AI知识库");
+  assert.equal(data.hub.onlineNodesCount, 1);
+  assert.equal(data.hub.accountPool.length, 2);
+  assert.equal(data.redeem.passRate, 88.5);
+  assert.equal(data.linlin.summary.thisMonth.orders, 3);
+  assert.equal(data.linlin.summary.thisMonth.net, 88.5);
+
+  // Bulk CSV import + delete
+  const impRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/linlin/ledger/import", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${BEARER}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "日期,订单数,销售额,净收益,备注\n2026-12-19,2,198,60,周六\n2026-12-20\t1\t99\t30\t周日" }),
+    }),
+    env,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(impRes.status, 201);
+  const impJson = await impRes.json();
+  assert.equal(impJson.inserted, 2);
+  assert.equal(impJson.summary.allTime.orders, 6);
+
+  const delRes = await handleAdminFetch(
+    new Request(`https://admin.esmorang.dev/api/linlin/ledger/${impJson.entries[0].id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${BEARER}` },
+    }),
+    env,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(delRes.status, 200);
+  const delJson = await delRes.json();
+  assert.equal(delJson.entries.length, 2);
+});
+
+test("5. Graceful degradation when CF Analytics token is unconfigured and Hub returns 502", async () => {
+  const { ADMIN_DO } = createMockLedgerDo();
+  const BEARER = "verify-token-graceful-112233";
+  const env = {
+    ADMIN_DO,
+    ADMIN_VERIFY_TOKEN: BEARER,
+    HUB_READONLY_TOKEN: "hub_ro",
+  };
+  const mockFetch = async (url) => {
+    const u = String(url);
+    if (u.includes("kb-api")) return new Response(JSON.stringify({ ok: true, views: { test: 5 } }), { status: 200 });
+    if (u.includes("manifest.json")) return new Response(JSON.stringify({ posts: [] }), { status: 200 });
+    if (u.includes("hub.esmorang.dev")) return new Response("bad gateway", { status: 502 });
+    return new Response("err", { status: 500 });
+  };
+
+  const res = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/overview", {
+      headers: { Authorization: `Bearer ${BEARER}` },
+    }),
+    env,
+    { fetchImpl: mockFetch }
+  );
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.analytics.status, "unconfigured");
+  assert.equal(data.hub.status, "error");
+  assert.equal(data.kb.status, "ok");
+  assert.equal(data.kb.totalViews, 5);
+});

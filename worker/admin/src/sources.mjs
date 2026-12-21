@@ -1,0 +1,473 @@
+/**
+ * Resilient parallel data aggregators for admin.esmorang.dev
+ * Every upstream call has a strict timeout and degrades gracefully on error
+ * so one unavailable dependency never blocks the rest of the dashboard.
+ */
+
+const CF_GRAPHQL_URL = "https://api.cloudflare.com/client/v4/graphql";
+
+async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 6000, fetchImpl = fetch) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(url, { ...options, signal: controller.signal });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+    return { ok: res.ok, status: res.status, json, text };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function clampDays(rawDays) {
+  const n = Number(rawDays);
+  if (n === 30) return 30;
+  return 7;
+}
+
+function isoDateDaysAgo(days, nowMs = Date.now()) {
+  const d = new Date(nowMs - days * 86_400_000);
+  return d.toISOString();
+}
+
+function formatUtcDate(ms) {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * 1. Cloudflare Web Analytics via GraphQL (rumPageloadEventsAdaptiveGroups)
+ */
+export async function fetchCloudflareAnalytics(env, { days = 7, nowMs = Date.now(), fetchImpl = fetch } = {}) {
+  const windowDays = clampDays(days);
+  const token = String(env?.CF_ANALYTICS_TOKEN || "").trim();
+  const accountId = String(env?.CF_ACCOUNT_ID || "").trim();
+  const siteTag = String(env?.CF_ANALYTICS_SITE_TAG || "").trim();
+
+  if (!token || !accountId) {
+    return {
+      status: "unconfigured",
+      message: "未配置 CF_ANALYTICS_TOKEN（仅需 Account Analytics: Read 最小权限）",
+      days: windowDays,
+      totals: { views: 0, visits: 0 },
+      daily: [],
+      topPages: [],
+      hosts: [],
+    };
+  }
+
+  const since = isoDateDaysAgo(windowDays, nowMs);
+  const until = new Date(nowMs + 60_000).toISOString();
+  const siteFilter = siteTag ? `siteTag: "${siteTag.replace(/"/g, "")}",` : "";
+
+  const query = `query AdminWebAnalytics($accountTag: String!, $since: Time!, $until: Time!) {
+    viewer {
+      accounts(filter: { accountTag: $accountTag }) {
+        daily: rumPageloadEventsAdaptiveGroups(
+          limit: 60
+          filter: { ${siteFilter} datetime_geq: $since, datetime_lt: $until }
+          orderBy: [date_ASC]
+        ) {
+          count
+          sum { visits }
+          dimensions { date }
+        }
+        topPages: rumPageloadEventsAdaptiveGroups(
+          limit: 15
+          filter: { ${siteFilter} datetime_geq: $since, datetime_lt: $until }
+          orderBy: [count_DESC]
+        ) {
+          count
+          sum { visits }
+          dimensions { requestHost requestPath }
+        }
+        hosts: rumPageloadEventsAdaptiveGroups(
+          limit: 10
+          filter: { ${siteFilter} datetime_geq: $since, datetime_lt: $until }
+          orderBy: [count_DESC]
+        ) {
+          count
+          sum { visits }
+          dimensions { requestHost }
+        }
+      }
+    }
+  }`;
+
+  try {
+    const res = await fetchJsonWithTimeout(
+      CF_GRAPHQL_URL,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          query,
+          variables: { accountTag: accountId, since, until },
+        }),
+      },
+      7000,
+      fetchImpl
+    );
+
+    if (!res.ok) {
+      return {
+        status: "error",
+        message: `Cloudflare GraphQL 返回 HTTP ${res.status}`,
+        days: windowDays,
+        totals: { views: 0, visits: 0 },
+        daily: [],
+        topPages: [],
+        hosts: [],
+      };
+    }
+
+    if (Array.isArray(res.json?.errors) && res.json.errors.length > 0) {
+      const msg = res.json.errors[0]?.message || "GraphQL 查询报错";
+      return {
+        status: "error",
+        message: msg,
+        days: windowDays,
+        totals: { views: 0, visits: 0 },
+        daily: [],
+        topPages: [],
+        hosts: [],
+      };
+    }
+
+    const acc = res.json?.data?.viewer?.accounts?.[0] || {};
+    const dailyRaw = Array.isArray(acc.daily) ? acc.daily : [];
+    const byDate = new Map();
+    for (const row of dailyRaw) {
+      const date = String(row?.dimensions?.date || "");
+      if (!date) continue;
+      const prev = byDate.get(date) || { date, views: 0, visits: 0 };
+      prev.views += Number(row?.count) || 0;
+      prev.visits += Number(row?.sum?.visits) || 0;
+      byDate.set(date, prev);
+    }
+
+    // Fill zero-traffic dates so the trend chart has a continuous x-axis
+    const daily = [];
+    for (let i = windowDays - 1; i >= 0; i--) {
+      const date = formatUtcDate(nowMs - i * 86_400_000);
+      daily.push(byDate.get(date) || { date, views: 0, visits: 0 });
+    }
+
+    let totalViews = 0;
+    let totalVisits = 0;
+    for (const d of daily) {
+      totalViews += d.views;
+      totalVisits += d.visits;
+    }
+
+    const topPages = (Array.isArray(acc.topPages) ? acc.topPages : [])
+      .map((row) => ({
+        host: String(row?.dimensions?.requestHost || ""),
+        path: String(row?.dimensions?.requestPath || "/"),
+        views: Number(row?.count) || 0,
+        visits: Number(row?.sum?.visits) || 0,
+      }))
+      .slice(0, 10);
+
+    const hosts = (Array.isArray(acc.hosts) ? acc.hosts : []).map((row) => ({
+      host: String(row?.dimensions?.requestHost || ""),
+      views: Number(row?.count) || 0,
+      visits: Number(row?.sum?.visits) || 0,
+    }));
+
+    return {
+      status: "ok",
+      message: "",
+      days: windowDays,
+      totals: { views: totalViews, visits: totalVisits },
+      daily,
+      topPages,
+      hosts,
+    };
+  } catch (err) {
+    return {
+      status: "error",
+      message: err?.name === "AbortError" ? "Cloudflare GraphQL 请求超时" : String(err?.message || "请求失败"),
+      days: windowDays,
+      totals: { views: 0, visits: 0 },
+      daily: [],
+      topPages: [],
+      hosts: [],
+    };
+  }
+}
+
+/**
+ * 2. Knowledge Vault views ranking (kb-api.esmorang.dev + esmorang.dev/kb/manifest.json)
+ */
+export async function fetchKbRanking(env, { fetchImpl = fetch } = {}) {
+  const kbApiBase = String(env?.KB_API_URL || "https://kb-api.esmorang.dev").replace(/\/+$/, "");
+  const manifestUrl = String(env?.KB_MANIFEST_URL || "https://esmorang.dev/kb/manifest.json");
+
+  try {
+    const [viewsRes, manifestRes] = await Promise.all([
+      fetchJsonWithTimeout(`${kbApiBase}/api/views`, { headers: { Accept: "application/json" } }, 5000, fetchImpl),
+      fetchJsonWithTimeout(manifestUrl, { headers: { Accept: "application/json" } }, 5000, fetchImpl).catch(() => ({
+        ok: false,
+        json: null,
+      })),
+    ]);
+
+    if (!viewsRes.ok || !viewsRes.json?.ok) {
+      return {
+        status: "error",
+        message: `kb-api 返回 HTTP ${viewsRes.status}`,
+        totalViews: 0,
+        articleCount: 0,
+        ranking: [],
+      };
+    }
+
+    const viewsMap = viewsRes.json.views && typeof viewsRes.json.views === "object" ? viewsRes.json.views : {};
+    const posts = Array.isArray(manifestRes?.json?.posts) ? manifestRes.json.posts : [];
+    const metaBySlug = new Map();
+    for (const p of posts) {
+      if (p?.slug) metaBySlug.set(String(p.slug), p);
+    }
+
+    const slugs = new Set([...Object.keys(viewsMap), ...metaBySlug.keys()]);
+    const ranking = [];
+    let totalViews = 0;
+
+    for (const slug of slugs) {
+      const views = Number(viewsMap[slug]) || 0;
+      totalViews += views;
+      const meta = metaBySlug.get(slug);
+      ranking.push({
+        slug,
+        title: String(meta?.title || slug),
+        category: String(meta?.category || "知识库"),
+        date: String(meta?.date || ""),
+        url: meta?.url ? `https://esmorang.dev${meta.url}` : `https://esmorang.dev/kb/${slug}`,
+        views,
+      });
+    }
+
+    ranking.sort((a, b) => b.views - a.views || b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
+
+    return {
+      status: "ok",
+      message: "",
+      totalViews,
+      articleCount: ranking.length,
+      ranking,
+    };
+  } catch (err) {
+    return {
+      status: "error",
+      message: err?.name === "AbortError" ? "kb-api 请求超时" : String(err?.message || "请求失败"),
+      totalViews: 0,
+      articleCount: 0,
+      ranking: [],
+    };
+  }
+}
+
+/**
+ * 3. ESMORANG Agent Hub overview via read-only token
+ */
+export async function fetchHubOverview(env, { fetchImpl = fetch } = {}) {
+  const hubBase = String(env?.HUB_API_URL || "https://hub.esmorang.dev").replace(/\/+$/, "");
+  const token = String(env?.HUB_READONLY_TOKEN || "").trim();
+
+  if (!token) {
+    return {
+      status: "unconfigured",
+      message: "未配置 HUB_READONLY_TOKEN",
+      hubUrl: hubBase,
+      nodes: [],
+      onlineNodesCount: 0,
+      accountPool: [],
+      tasksSummary: { running: 0, queued: 0, waitingApproval: 0, succeeded: 0, failed: 0, total: 0 },
+      recentTasks: [],
+    };
+  }
+
+  try {
+    const res = await fetchJsonWithTimeout(
+      `${hubBase}/api/state`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      },
+      5500,
+      fetchImpl
+    );
+
+    if (!res.ok || !res.json) {
+      return {
+        status: "error",
+        message: `Hub 返回 HTTP ${res.status}`,
+        hubUrl: hubBase,
+        nodes: [],
+        onlineNodesCount: 0,
+        accountPool: [],
+        tasksSummary: { running: 0, queued: 0, waitingApproval: 0, succeeded: 0, failed: 0, total: 0 },
+        recentTasks: [],
+      };
+    }
+
+    const rawNodes = Array.isArray(res.json.nodes) ? res.json.nodes : [];
+    const nodes = rawNodes.map((n) => ({
+      nodeId: String(n?.node_id || ""),
+      name: String(n?.name || n?.node_id || ""),
+      os: String(n?.os || ""),
+      online: Boolean(n?.online),
+      draining: Boolean(n?.draining),
+      activeCount: Array.isArray(n?.active_task_ids) ? n.active_task_ids.length : n?.active_task_id ? 1 : 0,
+      maxConcurrency: Number(n?.max_concurrency) || 1,
+      queuedCount: Number(n?.queued_count) || 0,
+      lastSeenMs: Number(n?.last_seen_ms) || 0,
+      activeAccountAlias: String(n?.quota?.account_alias || ""),
+      planTier: String(n?.quota?.plan_tier || ""),
+      minRemainingPct:
+        n?.quota?.min_remaining_pct !== undefined && n?.quota?.min_remaining_pct !== null
+          ? Number(n.quota.min_remaining_pct)
+          : null,
+      gemini5hPct:
+        n?.quota?.gemini_5h_pct !== undefined && n?.quota?.gemini_5h_pct !== null
+          ? Number(n.quota.gemini_5h_pct)
+          : null,
+      geminiWeeklyPct:
+        n?.quota?.gemini_weekly_pct !== undefined && n?.quota?.gemini_weekly_pct !== null
+          ? Number(n.quota.gemini_weekly_pct)
+          : null,
+    }));
+
+    // Merge shared account pool across nodes (preferring fresher non-stale records)
+    const poolMap = new Map();
+    for (const n of rawNodes) {
+      const pool = Array.isArray(n?.quota?.account_pool) ? n.quota.account_pool : [];
+      for (const acc of pool) {
+        const id = String(acc?.id || acc?.alias || "");
+        if (!id) continue;
+        const checkedMs = Number(acc?.last_checked_ms) || 0;
+        const existing = poolMap.get(id);
+        if (!existing || (!acc.stale && existing.stale) || checkedMs > existing.lastCheckedMs) {
+          poolMap.set(id, {
+            id,
+            alias: String(acc?.alias || id),
+            maskedHint: String(acc?.masked_hint || ""),
+            planTier: String(acc?.plan_tier || ""),
+            active: Boolean(acc?.active),
+            minRemainingPct:
+              acc?.min_remaining_pct !== undefined && acc?.min_remaining_pct !== null
+                ? Number(acc.min_remaining_pct)
+                : null,
+            gemini5hPct:
+              acc?.gemini_5h_pct !== undefined && acc?.gemini_5h_pct !== null ? Number(acc.gemini_5h_pct) : null,
+            geminiWeeklyPct:
+              acc?.gemini_weekly_pct !== undefined && acc?.gemini_weekly_pct !== null
+                ? Number(acc.gemini_weekly_pct)
+                : null,
+            claude5hPct:
+              acc?.claude_5h_pct !== undefined && acc?.claude_5h_pct !== null ? Number(acc.claude_5h_pct) : null,
+            claudeWeeklyPct:
+              acc?.claude_weekly_pct !== undefined && acc?.claude_weekly_pct !== null
+                ? Number(acc.claude_weekly_pct)
+                : null,
+            healthStatus: String(acc?.health_status || "unknown"),
+            stale: Boolean(acc?.stale),
+            quotaErrorBackoff: Boolean(acc?.quota_error_backoff),
+            lastCheckedMs: checkedMs,
+          });
+        } else if (acc?.active) {
+          existing.active = true;
+        }
+      }
+    }
+    const accountPool = Array.from(poolMap.values()).sort((a, b) => a.id.localeCompare(b.id));
+
+    const rawTasks = Array.isArray(res.json.tasks) ? res.json.tasks : [];
+    const tasksSummary = {
+      running: 0,
+      queued: 0,
+      waitingApproval: 0,
+      succeeded: 0,
+      failed: 0,
+      total: rawTasks.length,
+    };
+    for (const t of rawTasks) {
+      const st = String(t?.status || "").toUpperCase();
+      if (st === "RUNNING") tasksSummary.running += 1;
+      else if (st === "QUEUED") tasksSummary.queued += 1;
+      else if (st === "WAITING_APPROVAL") tasksSummary.waitingApproval += 1;
+      else if (st === "SUCCEEDED") tasksSummary.succeeded += 1;
+      else if (st === "FAILED" || st === "CANCELED") tasksSummary.failed += 1;
+    }
+
+    const recentTasks = rawTasks.slice(0, 8).map((t) => ({
+      taskId: String(t?.task_id || ""),
+      title: String(t?.title || "未命名任务"),
+      status: String(t?.status || "UNKNOWN"),
+      node: String(t?.assigned_node || t?.target_node || ""),
+      updatedMs: Number(t?.updated_ms) || 0,
+      url: `${hubBase}/?task=${encodeURIComponent(String(t?.task_id || ""))}`,
+    }));
+
+    return {
+      status: "ok",
+      message: "",
+      hubUrl: hubBase,
+      nodes,
+      onlineNodesCount: nodes.filter((n) => n.online).length,
+      accountPool,
+      tasksSummary,
+      recentTasks,
+    };
+  } catch (err) {
+    return {
+      status: "error",
+      message: err?.name === "AbortError" ? "Hub 请求超时" : String(err?.message || "请求失败"),
+      hubUrl: hubBase,
+      nodes: [],
+      onlineNodesCount: 0,
+      accountPool: [],
+      tasksSummary: { running: 0, queued: 0, waitingApproval: 0, succeeded: 0, failed: 0, total: 0 },
+      recentTasks: [],
+    };
+  }
+}
+
+/**
+ * 4. Redeem sub3 channel health (auxiliary live signal for LinLin card)
+ */
+export async function fetchRedeemHealth(env, { fetchImpl = fetch } = {}) {
+  const redeemBase = String(env?.REDEEM_API_URL || "https://redeem.esmorang.dev").replace(/\/+$/, "");
+  try {
+    const res = await fetchJsonWithTimeout(
+      `${redeemBase}/api/orders?realtimeStats=1&channel=sub3`,
+      { headers: { Accept: "application/json" } },
+      4500,
+      fetchImpl
+    );
+    if (!res.ok || !res.json) {
+      return { status: "error", passRate: null, blocks: [], redeemUrl: redeemBase };
+    }
+    const blocks = Array.isArray(res.json.blocks) ? res.json.blocks.slice(-24) : [];
+    const passRate =
+      res.json.passRate !== undefined && res.json.passRate !== null ? Number(res.json.passRate) : null;
+    return {
+      status: "ok",
+      passRate: Number.isFinite(passRate) ? passRate : null,
+      blocks,
+      redeemUrl: redeemBase,
+    };
+  } catch {
+    return { status: "error", passRate: null, blocks: [], redeemUrl: redeemBase };
+  }
+}

@@ -1,0 +1,25 @@
+name = "esmorang-admin"
+main = "src/index.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = false
+preview_urls = false
+
+routes = [
+  { pattern = "admin.esmorang.dev", custom_domain = true }
+]
+
+[vars]
+KB_API_URL = "https://kb-api.esmorang.dev"
+KB_MANIFEST_URL = "https://esmorang.dev/kb/manifest.json"
+HUB_API_URL = "https://hub.esmorang.dev"
+REDEEM_API_URL = "https://redeem.esmorang.dev"
+LINLIN_MERCHANT_URL = "https://linlinai.com"
+LINLIN_STORE_URL = "https://ai.esmorang.dev"
+
+[[durable_objects.bindings]]
+name = "ADMIN_DO"
+class_name = "AdminLedgerDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AdminLedgerDO"]
