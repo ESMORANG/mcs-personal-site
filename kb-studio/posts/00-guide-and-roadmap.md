@@ -4,7 +4,7 @@ slug: welcome-and-roadmap
 category: 实践索引
 tags: 目录, 实践教程, AI工作流, 工程笔记
 date: 2026-12-14
-updated: 2026-12-20
+updated: 2026-12-21
 summary: ESMORANG 亲手跑通的实操教程与避坑目录，持续更新。
 status: 已发布
 ---
@@ -29,7 +29,7 @@ status: 已发布
    - 校园网自动重连（[已上线：Mac/Win 双平台免关 Clash TUN、六步原理图与真实运行数据](/kb/campus-autologin.html)）
    - 多机AI调度中枢：我的Hub（[已上线：含全景架构图、真实用量数据与五个踩坑复盘](/kb/agent-hub-architecture.html)）
    - 课程报告降AIGC率：100%到2.0%（[已上线：含四轮实测记录与开源脚本](/kb/academic-report-deai-guide.html)）
-   - 本地密钥防泄漏（Gitleaks + Git Hooks）与 CI 门禁配置
+   - AI编程防泄漏和CI门禁（[已上线：多仓Git pre-commit拦截、Gitleaks 8.30.1扫描、CI前置门禁和分支保护实测](/kb/ai-coding-secret-ci-gate.html)）
 2. **机器人工程与嵌入式调试**
    - WSL2 GPU 仿真环境搭建与显存压测笔记
    - STM32 CAN 通信与安全状态机调试要点
@@ -38,7 +38,6 @@ status: 已发布
 
 近期会优先整理并发布以下几篇实操教程，写完并在本地跑通验证后就会更新上线：
 
-- **Gitleaks 与 Git Hooks 防泄漏实战**：记录如何在本地提交前与 CI 环节自动拦截密钥和敏感配置文件，减少误传风险。
 - **WSL2 GPU 仿真环境搭建与显存压测**：整理驱动与 CUDA 环境配置步骤，以及仿真运行时的显存占用基线。
 
 所有新文章都会同步更新在[知识宝库首页](/kb/)，欢迎按分类筛选或搜索关键词查阅。

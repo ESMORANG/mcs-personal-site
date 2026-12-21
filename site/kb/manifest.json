@@ -1,11 +1,29 @@
 {
-  "count": 6,
+  "count": 7,
   "categories": [
     "AI 工作流",
     "实践索引",
     "开源工具"
   ],
   "posts": [
+    {
+      "slug": "ai-coding-secret-ci-gate",
+      "title": "AI编程防泄漏和CI门禁",
+      "category": "AI 工作流",
+      "tags": [
+        "防泄漏",
+        "Gitleaks",
+        "GitHooks",
+        "CI门禁",
+        "GitHubActions",
+        "实践教程"
+      ],
+      "date": "2026-12-21",
+      "updated": "2026-12-21",
+      "summary": "记录我在4个跨平台代码仓库落地Git pre-commit密钥防泄漏、Gitleaks 8.30.1扫描、GitHub Actions CI门禁和分支保护的完整配置，附7张脱敏实拍图和可复用脚本。",
+      "status": "已发布",
+      "url": "/kb/ai-coding-secret-ci-gate.html"
+    },
     {
       "slug": "github-student-site",
       "title": "GitHub学生包0元搭个人网站",
@@ -104,7 +122,7 @@
         "工程笔记"
       ],
       "date": "2026-12-14",
-      "updated": "2026-12-20",
+      "updated": "2026-12-21",
       "summary": "ESMORANG 亲手跑通的实操教程与避坑目录，持续更新。",
       "status": "已发布",
       "url": "/kb/welcome-and-roadmap.html"

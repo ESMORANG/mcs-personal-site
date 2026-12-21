@@ -625,6 +625,7 @@ test("全站前端安全加固：零 script-src unsafe-inline、白名单 URL �
     "site/kb/campus-autologin.html",
     "site/kb/chatgpt-plus-guide.html",
     "site/kb/github-student-site.html",
+    "site/kb/ai-coding-secret-ci-gate.html",
     "site/profile/index.html",
     "site/shop/index.html",
     "site/404.html",
@@ -957,6 +958,7 @@ test("3D 贺卡性能与国内加载优化：舞台单卡懒加载、外置缓�
     "site/kb/campus-autologin.html",
     "site/kb/chatgpt-plus-guide.html",
     "site/kb/github-student-site.html",
+    "site/kb/ai-coding-secret-ci-gate.html",
     "site/profile/index.html",
     "site/404.html",
     "kb-studio/build_kb.py",
@@ -2720,5 +2722,89 @@ test("知识宝库新增 GitHub 学生包 0 元搭个人网站教程：7 张实�
   ]) {
     assert.equal(md.includes(forbidden), false, `源码泄露敏感或订单子域信息: ${forbidden}`);
     assert.equal(html.includes(forbidden), false, `页面泄露敏感或订单子域信息: ${forbidden}`);
+  }
+});
+
+test("知识宝库新增 AI编程防泄漏和CI门禁 教程：7 张脱敏实拍图、短标题、无垫话、去AI硬线与索引站点地图同步", () => {
+  const mdRel = "kb-studio/posts/08-ai-coding-secret-ci-gate.md";
+  const htmlRel = "site/kb/ai-coding-secret-ci-gate.html";
+  assert.ok(fs.existsSync(path.join(ROOT, mdRel)), `缺少源码文件: ${mdRel}`);
+  assert.ok(fs.existsSync(path.join(ROOT, htmlRel)), `缺少构建产物: ${htmlRel}`);
+
+  const md = readUtf8(mdRel);
+  const html = readUtf8(htmlRel);
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  const kbIndex = readUtf8("site/kb/index.html");
+  const roadmapHtml = readUtf8("site/kb/welcome-and-roadmap.html");
+  const sitemap = readUtf8("site/sitemap.xml");
+
+  const expectedTitle = "AI编程防泄漏和CI门禁";
+  const post = manifest.posts.find((p) => p.slug === "ai-coding-secret-ci-gate");
+  assert.ok(post, "kb/manifest.json 应收录 ai-coding-secret-ci-gate");
+  assert.equal(post.title, expectedTitle, "manifest 标题应保持简短准确");
+  assert.ok(post.title.length <= 16, `标题过长: ${post.title}`);
+  assert.ok(
+    kbIndex.includes(`<h2><a href="/kb/ai-coding-secret-ci-gate.html">${expectedTitle}</a></h2>`),
+    "知识宝库首页应渲染新教程卡片"
+  );
+  assert.ok(html.includes(`<h1>${expectedTitle}</h1>`), "文章页 H1 应同步标题");
+  assert.ok(roadmapHtml.includes("/kb/ai-coding-secret-ci-gate.html"), "知识宝库目录页应同步收录新教程链接");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/ai-coding-secret-ci-gate.html"), "sitemap.xml 应收录新教程 URL");
+
+  // 7 张真实脱敏截图均存在且在文章页中启用灯箱缩放
+  const expectedAssets = [
+    "01-ci-gate-three-jobs-green.png",
+    "02-precommit-secret-block-demo.png",
+    "03-allowlist-and-local-verify.png",
+    "04-deploy-pregate-pipeline.png",
+    "05-deploy-pregate-blocked.png",
+    "06-pr-ci-gate-failed.png",
+    "07-github-user-push-protection.png",
+  ];
+  for (const name of expectedAssets) {
+    const assetRel = `site/kb/assets/ai-coding-secret-ci-gate/${name}`;
+    assert.ok(fs.existsSync(path.join(ROOT, assetRel)), `缺少构建配图: ${assetRel}`);
+    assert.ok(
+      html.includes(`class="kb-zoomable" src="/kb/assets/ai-coding-secret-ci-gate/${name}"`),
+      `文章页应引用并启用放大查看: ${name}`
+    );
+  }
+
+  // 关键实操要点
+  for (const required of [
+    "Gitleaks 8.30.1",
+    "core.hooksPath",
+    "gitleaks:allow",
+    "SKIP_SECRET_SCAN=1",
+    "needs: test",
+    "GH013",
+    "HTTP 422",
+    "Push protection for yourself",
+  ]) {
+    assert.ok(md.includes(required), `源码缺少关键实操要点: ${required}`);
+  }
+
+  // 无垫话、无 AI 八股/俚语、严格脱敏
+  for (const forbidden of [
+    "丑话说在前头",
+    "话先说在前头",
+    "先泼盆冷水",
+    "由此可见",
+    "综上所述",
+    "赋能",
+    "抓手",
+    "兜底",
+    "@qq.com",
+    "@gmail.com",
+    "card.esmorang.dev",
+    "card-api.esmorang.dev",
+    "cards.esmorang.dev",
+    "mcs-card-orders",
+    "orders_registry",
+    "invites_registry",
+    "/Users/esmorang",
+  ]) {
+    assert.equal(md.includes(forbidden), false, `源码包含禁用词或敏感信息: ${forbidden}`);
+    assert.equal(html.includes(forbidden), false, `页面包含禁用词或敏感信息: ${forbidden}`);
   }
 });
