@@ -1,0 +1,4 @@
+/assets/sub3-guide/*
+  Cache-Control: public, max-age=604800
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex, nofollow

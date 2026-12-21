@@ -6,6 +6,9 @@ routes = [
   { pattern = "redeem.esmorang.dev", custom_domain = true }
 ]
 
+[assets]
+directory = "./public"
+
 [vars]
 SHOP_URL = "https://esmorang.dev/workshop/gemini-3m/"
 TARGET_URL = "https://linlinai.com/r/E08B8B"

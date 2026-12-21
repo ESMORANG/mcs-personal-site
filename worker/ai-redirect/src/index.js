@@ -20,7 +20,7 @@ function buildHtmlCsp(nonce) {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https://i.ibb.co",
+    "img-src 'self' data:",
     "connect-src 'self'",
     "object-src 'none'",
     "frame-ancestors 'none'",

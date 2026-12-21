@@ -103,7 +103,7 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
         <li>
           使用准备开通的 Google 账号登录并打开
           <a href="https://payments.google.com/gp/w/home/settings" target="_blank" rel="noopener noreferrer">payments.google.com 设置页 ↗</a>。
-          <img class="guide-img" src="https://i.ibb.co/DD6LFv7C/image.png" alt="Google 付款设置" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/01-payment-settings.png" width="640" height="395" alt="Google 付款设置" loading="lazy" />
         </li>
         <li>进入「<strong>设置</strong>」，拉到页面最底部，点击「<strong>关闭支付资料</strong>」并按提示确认关闭。</li>
         <li>
@@ -133,35 +133,35 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
       <ol class="guide-ol">
         <li>
           打开 <a href="https://myaccount.google.com/" target="_blank" rel="noopener noreferrer">myaccount.google.com ↗</a>，左侧点击「<strong>安全性与登录</strong>（Security &amp; sign-in）」，再点击「<strong>两步验证</strong>（2-Step Verification）」。
-          <img class="guide-img" src="https://i.ibb.co/Mk39rsyS/image.png" alt="两步验证入口" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/02-2sv-entry.png" width="640" height="304" alt="两步验证入口" loading="lazy" />
         </li>
         <li>
           点击「<strong>身份验证器</strong>（Authenticator）」。
-          <img class="guide-img" src="https://i.ibb.co/5XgyhcB3/image.png" alt="选择身份验证器" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/03-authenticator.png" width="640" height="439" alt="选择身份验证器" loading="lazy" />
         </li>
         <li>
           如果已有旧验证器，点击右侧<strong>垃圾桶图标</strong>删掉；没有则跳过。
-          <img class="guide-img" src="https://i.ibb.co/5g1DFQF5/image.png" alt="删除旧验证器" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/04-delete-old-auth.png" width="640" height="350" alt="删除旧验证器" loading="lazy" />
         </li>
         <li>
           点击「<strong>+ 设置身份验证器</strong>」。
-          <img class="guide-img" src="https://i.ibb.co/wNT6vJhY/image.png" alt="设置身份验证器" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/05-setup-auth.png" width="640" height="327" alt="设置身份验证器" loading="lazy" />
         </li>
         <li>
           弹出二维码时，点击下方「<strong>无法扫描？</strong>」，页面会显示一串密钥。
-          <img class="guide-img" src="https://i.ibb.co/j9BnvV7t/image.png" alt="无法扫描查看密钥" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/06-cant-scan.png" width="640" height="327" alt="无法扫描查看密钥" loading="lazy" />
         </li>
         <li>
           用身份验证器（或 <a href="https://2fa.run" target="_blank" rel="noopener noreferrer">2fa.run ↗</a>）输入密钥生成 6 位动态码，并将<strong>去掉空格</strong>后的密钥保存好（第 3 步提交时使用）。
-          <img class="guide-img" src="https://i.ibb.co/JRPGbqN5/image.png" alt="获取 6 位动态码" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/07-totp-code.png" width="640" height="315" alt="获取 6 位动态码" loading="lazy" />
         </li>
         <li>
           回到 Google 点击「下一步」，填入刚刚生成的 <strong>6 位验证码</strong> 并点击「<strong>验证</strong>」。
-          <img class="guide-img" src="https://i.ibb.co/Kj6714Dz/image.png" alt="验证 6 位验证码" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/08-verify-code.png" width="640" height="327" alt="验证 6 位验证码" loading="lazy" />
         </li>
         <li>
           回到「两步验证」页面，<strong>确认两步验证已开启</strong>：底部显示「关闭两步验证」说明已开启，<strong>不要点击它</strong>；若显示「开启」，请点击开启。
-          <img class="guide-img" src="https://i.ibb.co/6RJmY1rg/image.png" alt="确认两步验证已开启" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/09-confirm-2sv.png" width="640" height="304" alt="确认两步验证已开启" loading="lazy" />
         </li>
       </ol>
       <div class="guide-note" style="background:var(--amber-soft);border:1px solid var(--amber-border);color:var(--amber-text);">
@@ -287,12 +287,37 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
         <a class="submit-btn" style="max-width:340px;" href="/">我已准备好，返回兑换页提交代开 →</a>
       </div>
     </section>
+
+    <section id="support" class="card" aria-label="人工客服">
+      <div class="card-bar card-bar-pink"></div>
+      <div class="support-card-inner">
+        <div class="support-card-copy">
+          <div class="support-card-head">
+            <h2 class="support-card-title">按步骤排查仍未解决？联系客服</h2>
+            <span class="chip chip-indigo">Telegram 优先</span>
+          </div>
+          <p class="support-card-desc">
+            附上你的单号、邮箱和页面报错提示，优先联系 Telegram 客服，QQ 作为备用（切勿发送明文密码）。
+          </p>
+        </div>
+        <div class="support-card-right">
+          <div class="support-actions">
+            <a class="support-btn support-btn-tg" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">Telegram @ESMORANG ↗</a>
+            <button type="button" class="support-btn support-btn-qq" data-copy-text="68510766" data-copy-msg="已复制客服 QQ：68510766">复制 QQ：68510766（备用）</button>
+          </div>
+          <span id="supportCopyStatus" class="support-copy-status" aria-live="polite" hidden></span>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
     <div class="footer-inner">
       <div class="footer-row">
         <span>© 2026 ESMORANG AI 自助核销中心 · Gemini 3个月会员代开服务</span>
+        <span>客服：<a class="footer-support-link" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">Telegram @ESMORANG ↗</a>（优先） / QQ <span class="mono">68510766</span></span>
+      </div>
+      <div class="footer-row">
         <span>密码与 2FA 仅加密直传通道 · 本站不落库 · 失败自动退还卡密额度</span>
       </div>
       <div class="footer-disclaimer">
@@ -307,6 +332,61 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
         function hideBroken() { img.style.display = "none"; }
         img.addEventListener("error", hideBroken);
         if (img.complete && img.naturalWidth === 0) hideBroken();
+      });
+      function fallbackCopyText(text) {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = document.execCommand && document.execCommand("copy");
+          document.body.removeChild(ta);
+          return Boolean(ok);
+        } catch (e) {
+          return false;
+        }
+      }
+      function showCopyStatus(msg) {
+        var el = document.getElementById("supportCopyStatus");
+        if (!el) return;
+        el.hidden = false;
+        el.textContent = msg;
+        if (showCopyStatus._timer) clearTimeout(showCopyStatus._timer);
+        showCopyStatus._timer = setTimeout(function () {
+          el.hidden = true;
+          el.textContent = "";
+        }, 2600);
+      }
+      document.addEventListener("click", async function (e) {
+        var targetBtn = e.target && e.target.closest ? e.target.closest("[data-copy-text]") : null;
+        if (!targetBtn) return;
+        var text = targetBtn.getAttribute("data-copy-text") || "";
+        if (!text) return;
+        var msg = targetBtn.getAttribute("data-copy-msg") || ("已复制：" + text);
+        var origLabel = targetBtn.getAttribute("data-orig-label") || targetBtn.textContent;
+        targetBtn.setAttribute("data-orig-label", origLabel);
+        var copied = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          }
+        } catch (err) {}
+        if (!copied) copied = fallbackCopyText(text);
+        if (copied) {
+          targetBtn.textContent = "已复制";
+          showCopyStatus(msg);
+        } else {
+          targetBtn.textContent = "请手动复制";
+          showCopyStatus("复制失败，请手动复制：" + text);
+        }
+        if (targetBtn._copyTimer) clearTimeout(targetBtn._copyTimer);
+        targetBtn._copyTimer = setTimeout(function () {
+          targetBtn.textContent = origLabel;
+        }, 1800);
       });
       var btn = document.getElementById("themeToggle");
       if (!btn) return;

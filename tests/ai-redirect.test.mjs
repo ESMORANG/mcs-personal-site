@@ -848,4 +848,64 @@ test("redeem detailed 4-step progress UI: hidden rule, real script execution, di
   assert.equal(rendered.includes("<script>alert(1)</script>"), false, "原始消息中的 script 标签必须被转义");
   assert.equal(rendered.includes("<img src=x onerror=alert(1)>"), false, "邮箱中的 img/onerror 标签必须被转义");
   assert.ok(rendered.includes("&lt;script&gt;alert(1)&lt;/script&gt;"), "转义后的纯文本应安全呈现");
+  assert.ok(rendered.includes("https://t.me/ESMORANG"), "失败订单卡片应包含 Telegram 客服直达链接");
+});
+
+test("redeem support entry & self-hosted guide screenshots: Telegram first, QQ backup, zero overseas image host", async () => {
+  const wranglerToml = fs.readFileSync(
+    path.join(rootDir, "worker/ai-redirect/wrangler.toml"),
+    "utf8",
+  );
+  assert.match(wranglerToml, /\[assets\]\s*\n\s*directory\s*=\s*"\.\/public"/);
+
+  const headersPath = path.join(rootDir, "worker/ai-redirect/public/_headers");
+  assert.equal(fs.existsSync(headersPath), true, "静态资源目录应提供 _headers 安全与缓存配置");
+  const headersText = fs.readFileSync(headersPath, "utf8");
+  assert.match(headersText, /\/assets\/sub3-guide\/\*/);
+  assert.match(headersText, /X-Content-Type-Options:\s*nosniff/i);
+  assert.match(headersText, /Cache-Control:\s*public,/i);
+
+  const tgUrl = "https://t.me/ESMORANG";
+  for (const url of [
+    "https://redeem.esmorang.dev/",
+    "https://redeem.esmorang.dev/sub3",
+    "https://redeem.esmorang.dev/sub3-guide",
+  ]) {
+    const res = await worker.fetch(new Request(url, { method: "GET" }));
+    assert.equal(res.status, 200);
+    const csp = res.headers.get("content-security-policy") || "";
+    assert.equal(csp.includes("i.ibb.co"), false, `${url} CSP 不应再放行海外图床 i.ibb.co`);
+    assert.match(csp, /img-src 'self' data:;/, `${url} img-src 应收敛为 'self' data:`);
+
+    const html = await res.text();
+    assert.equal(html.includes("i.ibb.co"), false, `${url} 不应残留海外图床 i.ibb.co 链接`);
+    assert.equal(/\bonclick\s*=/i.test(html), false, `${url} 不应包含内联 onclick 事件`);
+    assert.ok(html.includes(`href="${tgUrl}"`), `${url} 必须提供 Telegram 客服直达链接`);
+    assert.ok(html.includes("@ESMORANG"), `${url} 必须展示 @ESMORANG`);
+    assert.ok(html.includes("68510766"), `${url} 必须展示备用 QQ 68510766`);
+    assert.ok(html.includes('data-copy-text="68510766"'), `${url} 必须提供一键复制 QQ 按钮`);
+    assert.ok(html.includes('data-copy-msg="已复制客服 QQ：68510766"'), `${url} 复制提示文案应一致`);
+
+    const tgIdx = html.indexOf("@ESMORANG");
+    const qqIdx = html.indexOf("68510766");
+    assert.ok(tgIdx >= 0 && qqIdx > tgIdx, `${url} 应优先展示 Telegram @ESMORANG，其次再展示备用 QQ 68510766`);
+  }
+
+  // Verify every self-hosted screenshot referenced in /sub3-guide exists and is a valid PNG
+  const guideHtml = await (
+    await worker.fetch(new Request("https://redeem.esmorang.dev/sub3-guide", { method: "GET" }))
+  ).text();
+  const imgSrcs = [...guideHtml.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(imgSrcs.length, 9, "/sub3-guide 应包含全部 9 张站内教程截图");
+
+  const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  for (const src of imgSrcs) {
+    assert.match(src, /^\/assets\/sub3-guide\/[a-z0-9-]+\.png$/, `截图路径应指向站内静态目录: ${src}`);
+    const filePath = path.join(rootDir, "worker/ai-redirect/public", src);
+    assert.equal(fs.existsSync(filePath), true, `缺少站内截图文件: ${filePath}`);
+    const stat = fs.statSync(filePath);
+    assert.ok(stat.size > 1000, `截图文件体积异常过小: ${src} (${stat.size} bytes)`);
+    const header = fs.readFileSync(filePath).subarray(0, 8);
+    assert.equal(header.equals(pngMagic), true, `截图文件不是有效 PNG: ${src}`);
+  }
 });

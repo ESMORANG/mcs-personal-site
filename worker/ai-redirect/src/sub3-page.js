@@ -1154,7 +1154,9 @@ const CLIENT_SCRIPT = `
     if (p.normStatus === "Success") {
       extraLinkHtml = ' <a class="order-detail-link" href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer">前往 Google Play 订阅页核实 ↗</a>';
     } else if (p.normStatus === "Failed") {
-      extraLinkHtml = ' <a class="order-detail-link" href="/sub3-guide#messages">查看报错排查指南 ↗</a>';
+      extraLinkHtml = ' <a class="order-detail-link" href="/sub3-guide#messages">查看报错排查指南 ↗</a> · <a class="order-detail-link" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">联系 Telegram @ESMORANG ↗</a>';
+    } else if (p.normStatus === "Uncertain") {
+      extraLinkHtml = ' <a class="order-detail-link" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">联系 Telegram @ESMORANG ↗</a>';
     }
 
     var detailBoxHtml = '<div class="order-detail-box tone-' + p.tone + '">' +
@@ -1474,6 +1476,69 @@ const CLIENT_SCRIPT = `
   }, 3600);
 
   setInterval(refreshTelemetry, 20000);
+
+  /* Support contact copy buttons */
+  function fallbackCopyText(text) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand && document.execCommand("copy");
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function showSupportCopyStatus(msg) {
+    var statusEl = $("supportCopyStatus");
+    if (!statusEl) return;
+    statusEl.hidden = false;
+    statusEl.textContent = msg;
+    if (showSupportCopyStatus._timer) clearTimeout(showSupportCopyStatus._timer);
+    showSupportCopyStatus._timer = setTimeout(function () {
+      statusEl.hidden = true;
+      statusEl.textContent = "";
+    }, 2600);
+  }
+
+  if (typeof document.addEventListener === "function") {
+    document.addEventListener("click", async function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest("[data-copy-text]") : null;
+      if (!btn) return;
+      var text = btn.getAttribute("data-copy-text") || "";
+      if (!text) return;
+      var msg = btn.getAttribute("data-copy-msg") || ("已复制：" + text);
+      var origLabel = btn.getAttribute("data-orig-label") || btn.textContent;
+      btn.setAttribute("data-orig-label", origLabel);
+      var copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        }
+      } catch (err) {}
+      if (!copied) {
+        copied = fallbackCopyText(text);
+      }
+      if (copied) {
+        btn.textContent = "已复制";
+        showSupportCopyStatus(msg);
+      } else {
+        btn.textContent = "请手动复制";
+        showSupportCopyStatus("复制失败，请手动复制：" + text);
+      }
+      if (btn._copyTimer) clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(function () {
+        btn.textContent = origLabel;
+      }, 1800);
+    });
+  }
 
   /* Initial boot */
   renderMatrix([]);
@@ -1824,6 +1889,36 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
             <span>🛡️</span>
             <span>仅支持 3 个月套餐（sub3）· 排队中支持自助取消并退回卡密</span>
           </div>
+
+          <div class="support-inline">
+            <span>遇到问题？联系客服：</span>
+            <a class="support-inline-link" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">Telegram @ESMORANG ↗</a>
+            <span class="support-inline-sep">（优先） / </span>
+            <span>备用 QQ：<span class="mono">68510766</span></span>
+            <button type="button" class="support-inline-copy" data-copy-text="68510766" data-copy-msg="已复制客服 QQ：68510766">复制 QQ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="support" class="card support-card-wrap" aria-label="人工客服">
+      <div class="card-bar card-bar-pink"></div>
+      <div class="support-card-inner">
+        <div class="support-card-copy">
+          <div class="support-card-head">
+            <h2 class="support-card-title">需要协助？联系人工客服</h2>
+            <span class="chip chip-indigo">Telegram 优先</span>
+          </div>
+          <p class="support-card-desc">
+            卡密预检异常、长时间排队未处理或报错无法排查时，附上单号、邮箱和提示文字联系我们（切勿发送明文密码）。
+          </p>
+        </div>
+        <div class="support-card-right">
+          <div class="support-actions">
+            <a class="support-btn support-btn-tg" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">Telegram @ESMORANG ↗</a>
+            <button type="button" class="support-btn support-btn-qq" data-copy-text="68510766" data-copy-msg="已复制客服 QQ：68510766">复制 QQ：68510766（备用）</button>
+          </div>
+          <span id="supportCopyStatus" class="support-copy-status" aria-live="polite" hidden></span>
         </div>
       </div>
     </section>
@@ -1833,6 +1928,9 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
     <div class="footer-inner">
       <div class="footer-row">
         <span>✦ © 2026 ESMORANG AI 自助核销中心 · Gemini 3个月会员代开服务</span>
+        <span>客服：<a class="footer-support-link" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">Telegram @ESMORANG ↗</a>（优先） / QQ <span class="mono">68510766</span></span>
+      </div>
+      <div class="footer-row">
         <span>密码与 2FA 仅加密直传通道 · 本站不落库 · 失败自动退还卡密额度</span>
       </div>
       <div class="footer-disclaimer">
