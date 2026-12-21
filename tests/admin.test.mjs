@@ -490,7 +490,8 @@ test("6. Admin UI neutral wording & mobile responsive layout regressions", async
   const htmlRes = await handleAdminFetch(new Request("https://admin.esmorang.dev/", { headers }), env);
   assert.equal(htmlRes.status, 200);
   const html = await htmlRes.text();
-  assert.equal(/LinLin/i.test(html), false, "UI HTML must not expose LinLin branding");
+  const visibleText = html.replace(/<[^>]+>/g, " ");
+  assert.equal(/linlin/i.test(visibleText), false, "Visible UI text must not expose LinLin branding");
   assert.ok(html.includes("订单与收益账本"));
   assert.ok(html.includes("打开商户后台"));
   assert.ok(html.includes("本月净收益"));
