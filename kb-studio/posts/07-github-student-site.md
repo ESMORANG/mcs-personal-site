@@ -27,7 +27,7 @@ status: 已发布
 
 ## 二、学生包当前权益和.dev域名领取
 
-学生包里的第三方优惠隔阵子就会变，动手前先打开[GitHub Student Developer Pack](https://education.github.com/pack)看一眼当期页面。2026年12月看下来，建站用得上的是这五项。
+要先完成GitHub学生认证，才能领取这个学生包（[GitHub Student Developer Pack](https://education.github.com/pack)）。学生包里的第三方优惠隔阵子就会变，动手前先打开权益页看一眼当期清单。2026年12月看下来，建站用得上的是这五项。
 
 - **Name.com**：提供1年期精选免费域名，可选后缀有25种以上，`.dev`、`.app`、`.live`、`.studio`和`.software`都在名单里。Name.com账号要填本人独立地址，共填同一地址会被判定成重复申领。
 - **Namecheap**：送1年`.me`域名注册，另送1年SSL证书。
