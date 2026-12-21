@@ -24,13 +24,13 @@ status: 已发布
 目前计划按实际使用频率分批整理上线：
 
 1. **AI 工作流与自动化工具**
-   - GitHub学生包0元搭个人网站（[已上线：Name.com领.dev域名、HTTPS、Cloudflare国内优化、前端安全加固和CI防泄漏门禁](/kb/github-student-site.html)）
-   - ChatGPT 注册、Plus 订阅和 Codex 桌面端教程（[已上线：QQ 邮箱注册、ESMORANG的AI工坊直充、Codex 桌面端上手和海外接码指南](/kb/chatgpt-plus-guide.html)）
-   - 校园网自动重连（[已上线：Mac/Win 双平台免关 Clash TUN、六步原理图与真实运行数据](/kb/campus-autologin.html)）
-   - 多机AI调度中枢：我的Hub（[已上线：含全景架构图、真实用量数据与五个踩坑复盘](/kb/agent-hub-architecture.html)）
-   - 课程报告降AIGC率：100%到2.0%（[已上线：含四轮实测记录与开源脚本](/kb/academic-report-deai-guide.html)）
-   - AI编程防泄漏和CI门禁（[已上线：多仓Git pre-commit拦截、Gitleaks 8.30.1扫描、CI前置门禁和分支保护实测](/kb/ai-coding-secret-ci-gate.html)）
-   - 搭一个能长大的AI知识库（[已上线：运行近半年472文件/198条日志/14个Skill实测、零下载现场建库提示词与11文件干净起步包](/kb/ai-knowledge-base.html)）
+   - GitHub学生包0元搭个人网站（[已上线：Name.com领.dev域名、HTTPS、Cloudflare国内优化、前端安全加固和CI防泄漏门禁](/kb/github-student-site)）
+   - ChatGPT 注册、Plus 订阅和 Codex 桌面端教程（[已上线：QQ 邮箱注册、ESMORANG的AI工坊直充、Codex 桌面端上手和海外接码指南](/kb/chatgpt-plus-guide)）
+   - 校园网自动重连（[已上线：Mac/Win 双平台免关 Clash TUN、六步原理图与真实运行数据](/kb/campus-autologin)）
+   - 多机AI调度中枢：我的Hub（[已上线：含全景架构图、真实用量数据与五个踩坑复盘](/kb/agent-hub-architecture)）
+   - 课程报告降AIGC率：100%到2.0%（[已上线：含四轮实测记录与开源脚本](/kb/academic-report-deai-guide)）
+   - AI编程防泄漏和CI门禁（[已上线：多仓Git pre-commit拦截、Gitleaks 8.30.1扫描、CI前置门禁和分支保护实测](/kb/ai-coding-secret-ci-gate)）
+   - 搭一个能长大的AI知识库（[已上线：运行近半年472文件/198条日志/14个Skill实测、零下载现场建库提示词与11文件干净起步包](/kb/ai-knowledge-base)）
 2. **机器人工程与嵌入式调试**
    - WSL2 GPU 仿真环境搭建与显存压测笔记
    - STM32 CAN 通信与安全状态机调试要点

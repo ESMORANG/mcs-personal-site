@@ -7,11 +7,36 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://giscus.app; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com https://giscus.app; frame-src https://giscus.app; connect-src 'self' https://kb-api.esmorang.dev;" />
   <title>课程报告降AIGC率：100%到2.0% · 知识宝库 · ESMORANG</title>
   <meta name="description" content="记录我把一篇中文课程报告的 AIGC 检测率从初版 100% 一步步压到网易有道学术猹 2.0% 的完整过程，附四轮全套脱敏检测报告原图（Phrasly、PaperRR、有道学术猹、腾讯朱雀）、实测图表以及 MIT 开源的本地体检和纯黑高校排版脚本。" />
-  <link rel="canonical" href="https://esmorang.dev/kb/academic-report-deai-guide.html" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://esmorang.dev/kb/academic-report-deai-guide.html" />
+  <meta name="author" content="ESMORANG" />
+  <meta name="applicable-device" content="pc,mobile" />
+  <meta name="keywords" content="降AIGC, 课程报告, 论文排版, Python脚本, 开源工具, 实践教程" />
+  <link rel="canonical" href="https://esmorang.dev/kb/academic-report-deai-guide" />
+  <link rel="alternate" type="application/rss+xml" title="ESMORANG 知识宝库" href="https://esmorang.dev/kb/feed.xml" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://esmorang.dev/kb/academic-report-deai-guide" />
   <meta property="og:title" content="课程报告降AIGC率：100%到2.0% · 知识宝库 · ESMORANG" />
   <meta property="og:description" content="记录我把一篇中文课程报告的 AIGC 检测率从初版 100% 一步步压到网易有道学术猹 2.0% 的完整过程，附四轮全套脱敏检测报告原图（Phrasly、PaperRR、有道学术猹、腾讯朱雀）、实测图表以及 MIT 开源的本地体检和纯黑高校排版脚本。" />
+  <meta property="og:site_name" content="ESMORANG" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:image" content="https://esmorang.dev/kb/assets/academic-report-deai/01-four-rounds-aigc-drop.png" />
+  <meta property="og:image:alt" content="我的课程报告降 AIGC 四轮迭代效果对比数据图" />
+  <meta property="og:image:width" content="1440" />
+  <meta property="og:image:height" content="834" />
+  <meta property="article:published_time" content="2026-12-15" />
+  <meta property="article:modified_time" content="2026-12-16" />
+  <meta property="article:section" content="AI 工作流" />
+  <meta property="article:tag" content="降AIGC" />
+  <meta property="article:tag" content="课程报告" />
+  <meta property="article:tag" content="论文排版" />
+  <meta property="article:tag" content="Python脚本" />
+  <meta property="article:tag" content="开源工具" />
+  <meta property="article:tag" content="实践教程" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="课程报告降AIGC率：100%到2.0% · 知识宝库 · ESMORANG" />
+  <meta name="twitter:description" content="记录我把一篇中文课程报告的 AIGC 检测率从初版 100% 一步步压到网易有道学术猹 2.0% 的完整过程，附四轮全套脱敏检测报告原图（Phrasly、PaperRR、有道学术猹、腾讯朱雀）、实测图表以及 MIT 开源的本地体检和纯黑高校排版脚本。" />
+  <meta name="twitter:image" content="https://esmorang.dev/kb/assets/academic-report-deai/01-four-rounds-aigc-drop.png" />
+  <meta name="twitter:image:alt" content="我的课程报告降 AIGC 四轮迭代效果对比数据图" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://esmorang.dev/kb/academic-report-deai-guide#article","headline":"课程报告降AIGC率：100%到2.0%","description":"记录我把一篇中文课程报告的 AIGC 检测率从初版 100% 一步步压到网易有道学术猹 2.0% 的完整过程，附四轮全套脱敏检测报告原图（Phrasly、PaperRR、有道学术猹、腾讯朱雀）、实测图表以及 MIT 开源的本地体检和纯黑高校排版脚本。","url":"https://esmorang.dev/kb/academic-report-deai-guide","mainEntityOfPage":{"@type":"WebPage","@id":"https://esmorang.dev/kb/academic-report-deai-guide"},"image":"https://esmorang.dev/kb/assets/academic-report-deai/01-four-rounds-aigc-drop.png","datePublished":"2026-12-15","dateModified":"2026-12-16","inLanguage":"zh-CN","articleSection":"AI 工作流","keywords":"降AIGC, 课程报告, 论文排版, Python脚本, 开源工具, 实践教程","author":{"@type":"Person","name":"ESMORANG","alternateName":"莫让","url":"https://esmorang.dev/profile/"},"publisher":{"@type":"Organization","name":"ESMORANG","url":"https://esmorang.dev/","logo":{"@type":"ImageObject","url":"https://esmorang.dev/assets/og-default.png"}},"isPartOf":{"@type":"WebSite","name":"ESMORANG","url":"https://esmorang.dev/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://esmorang.dev/"},{"@type":"ListItem","position":2,"name":"知识宝库","item":"https://esmorang.dev/kb/"},{"@type":"ListItem","position":3,"name":"课程报告降AIGC率：100%到2.0%","item":"https://esmorang.dev/kb/academic-report-deai-guide"}]}]}</script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css?v=20261221a" />
 </head>
@@ -170,9 +195,9 @@ pip install torch transformers</code></pre></div>
 <p>不同平台的模型版本、阈值和语料库都在更新，同一份稿件在不同时间或不同网站测出来的结果本来就会有波动，不保证在所有平台都能复现 2.0%。如果后面涉及本科、硕士毕业论文或者期刊投稿，最终还是以学校或期刊官方指定系统结果和学术规范为准。</p>
 <p>配套的 <a href="https://github.com/ESMORANG/academic-report-deai" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> 和 <a href="/kb/assets/academic-report-deai/academic-report-deai-scripts.zip">站内打包 zip</a> 已经逐文件清理过本机路径和个人信息，按 <strong>MIT 协议</strong>开源，有需要的同学可以直接拿去改词表或者套自己的排版模板。</p>
             <nav class="kb-pager" aria-label="文章翻页">
-              <a class="btn btn-secondary btn-sm" href="/kb/welcome-and-roadmap.html">← 上一篇：知识宝库目录</a>
+              <a class="btn btn-secondary btn-sm" href="/kb/welcome-and-roadmap">← 上一篇：知识宝库目录</a>
               <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/agent-hub-architecture.html">下一篇：多机AI调度中枢：我的Hub →</a>
+              <a class="btn btn-secondary btn-sm" href="/kb/agent-hub-architecture">下一篇：多机AI调度中枢：我的Hub →</a>
             </nav>
           </article>
 

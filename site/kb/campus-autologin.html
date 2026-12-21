@@ -7,11 +7,36 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://giscus.app; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com https://giscus.app; frame-src https://giscus.app; connect-src 'self' https://kb-api.esmorang.dev;" />
   <title>校园网自动重连 · 知识宝库 · ESMORANG</title>
   <meta name="description" content="分享我自用并开源的 macOS 与 Windows 双平台校园网静默自动重连工具（默认预配江苏移动 CMCC-JSLAN）：掉线 30 秒内后台重连、全程不关 Clash Verge Rev TUN、系统加密存账密防钓鱼防锁号，附六步原理流程图、其他高校抓包改参指南与双机 20 次真实重连数据。" />
-  <link rel="canonical" href="https://esmorang.dev/kb/campus-autologin.html" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://esmorang.dev/kb/campus-autologin.html" />
+  <meta name="author" content="ESMORANG" />
+  <meta name="applicable-device" content="pc,mobile" />
+  <meta name="keywords" content="校园网, 自动重连, ClashVerge, macOS, Windows, 开源工具" />
+  <link rel="canonical" href="https://esmorang.dev/kb/campus-autologin" />
+  <link rel="alternate" type="application/rss+xml" title="ESMORANG 知识宝库" href="https://esmorang.dev/kb/feed.xml" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://esmorang.dev/kb/campus-autologin" />
   <meta property="og:title" content="校园网自动重连 · 知识宝库 · ESMORANG" />
   <meta property="og:description" content="分享我自用并开源的 macOS 与 Windows 双平台校园网静默自动重连工具（默认预配江苏移动 CMCC-JSLAN）：掉线 30 秒内后台重连、全程不关 Clash Verge Rev TUN、系统加密存账密防钓鱼防锁号，附六步原理流程图、其他高校抓包改参指南与双机 20 次真实重连数据。" />
+  <meta property="og:site_name" content="ESMORANG" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:image" content="https://esmorang.dev/assets/og-default.png" />
+  <meta property="og:image:alt" content="ESMORANG · 实践教程、AI 工作流与个人工坊" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="article:published_time" content="2026-12-16" />
+  <meta property="article:modified_time" content="2026-12-16" />
+  <meta property="article:section" content="开源工具" />
+  <meta property="article:tag" content="校园网" />
+  <meta property="article:tag" content="自动重连" />
+  <meta property="article:tag" content="ClashVerge" />
+  <meta property="article:tag" content="macOS" />
+  <meta property="article:tag" content="Windows" />
+  <meta property="article:tag" content="开源工具" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="校园网自动重连 · 知识宝库 · ESMORANG" />
+  <meta name="twitter:description" content="分享我自用并开源的 macOS 与 Windows 双平台校园网静默自动重连工具（默认预配江苏移动 CMCC-JSLAN）：掉线 30 秒内后台重连、全程不关 Clash Verge Rev TUN、系统加密存账密防钓鱼防锁号，附六步原理流程图、其他高校抓包改参指南与双机 20 次真实重连数据。" />
+  <meta name="twitter:image" content="https://esmorang.dev/assets/og-default.png" />
+  <meta name="twitter:image:alt" content="ESMORANG · 实践教程、AI 工作流与个人工坊" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://esmorang.dev/kb/campus-autologin#article","headline":"校园网自动重连","description":"分享我自用并开源的 macOS 与 Windows 双平台校园网静默自动重连工具（默认预配江苏移动 CMCC-JSLAN）：掉线 30 秒内后台重连、全程不关 Clash Verge Rev TUN、系统加密存账密防钓鱼防锁号，附六步原理流程图、其他高校抓包改参指南与双机 20 次真实重连数据。","url":"https://esmorang.dev/kb/campus-autologin","mainEntityOfPage":{"@type":"WebPage","@id":"https://esmorang.dev/kb/campus-autologin"},"image":"https://esmorang.dev/assets/og-default.png","datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"zh-CN","articleSection":"开源工具","keywords":"校园网, 自动重连, ClashVerge, macOS, Windows, 开源工具","author":{"@type":"Person","name":"ESMORANG","alternateName":"莫让","url":"https://esmorang.dev/profile/"},"publisher":{"@type":"Organization","name":"ESMORANG","url":"https://esmorang.dev/","logo":{"@type":"ImageObject","url":"https://esmorang.dev/assets/og-default.png"}},"isPartOf":{"@type":"WebSite","name":"ESMORANG","url":"https://esmorang.dev/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://esmorang.dev/"},{"@type":"ListItem","position":2,"name":"知识宝库","item":"https://esmorang.dev/kb/"},{"@type":"ListItem","position":3,"name":"校园网自动重连","item":"https://esmorang.dev/kb/campus-autologin"}]}]}</script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css?v=20261221a" />
 </head>
@@ -142,9 +167,9 @@ Get-Content .\windows\campus-autologin.log -Tail 30 -Wait</code></pre></div>
 [2026-12-16 18:51:20] [INFO] Auto-login succeeded: Authenticated and verified (Online via msftconnecttest)</code></pre></div>
 <p>把这两套脚本稳定跑起来以后，在宿舍基本已经忘了校园网还会半夜踢人这件事。代码和配置模板都在 <a href="https://github.com/ESMORANG/campus-autologin" target="_blank" rel="noopener noreferrer">ESMORANG/campus-autologin</a>，如果你也在用江苏移动或者同类表单认证的校园网，直接拿去改配置就行。跑通了其他高校的配置参数，也欢迎提 PR 补到示例里。</p>
             <nav class="kb-pager" aria-label="文章翻页">
-              <a class="btn btn-secondary btn-sm" href="/kb/agent-hub-architecture.html">← 上一篇：多机AI调度中枢：我的Hub</a>
+              <a class="btn btn-secondary btn-sm" href="/kb/agent-hub-architecture">← 上一篇：多机AI调度中枢：我的Hub</a>
               <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/chatgpt-plus-guide.html">下一篇：ChatGPT 注册、Plus 订阅和 Codex 桌面端教程 →</a>
+              <a class="btn btn-secondary btn-sm" href="/kb/chatgpt-plus-guide">下一篇：ChatGPT 注册、Plus 订阅和 Codex 桌面端教程 →</a>
             </nav>
           </article>
 

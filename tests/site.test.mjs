@@ -1715,10 +1715,10 @@ test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下�
 
   const post = manifest.posts.find((p) => p.slug === "academic-report-deai-guide");
   assert.ok(post, "kb/manifest.json 必须登记 academic-report-deai-guide");
-  assert.equal(post.url, "/kb/academic-report-deai-guide.html");
-  assert.ok(kbIndex.includes('href="/kb/academic-report-deai-guide.html"'), "知识宝库列表页必须展示降 AIGC 教程卡片");
-  assert.ok(roadmapHtml.includes('href="/kb/academic-report-deai-guide.html"'), "知识宝库目录页必须登记降 AIGC 教程");
-  assert.ok(sitemap.includes("https://esmorang.dev/kb/academic-report-deai-guide.html"), "sitemap.xml 必须收录降 AIGC 教程");
+  assert.equal(post.url, "/kb/academic-report-deai-guide");
+  assert.ok(kbIndex.includes('href="/kb/academic-report-deai-guide"'), "知识宝库列表页必须展示降 AIGC 教程卡片");
+  assert.ok(roadmapHtml.includes('href="/kb/academic-report-deai-guide"'), "知识宝库目录页必须登记降 AIGC 教程");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/academic-report-deai-guide"), "sitemap.xml 必须收录降 AIGC 教程");
 });
 
 test("知识宝库全站表格移动端卡片化适配回归：所有表格单元格含 data-label 且 <=640px 无竖排挤压", () => {
@@ -1764,7 +1764,7 @@ test("知识宝库全部文章标题精简且与列表卡片、文章页和 mani
     assert.ok(post, `manifest 缺少 ${slug}`);
     assert.equal(post.title, title, `${slug} manifest 标题应为精简版`);
     assert.ok(title.length <= 22, `${slug} 标题过长: ${title}`);
-    assert.ok(kbIndex.includes(`<h2><a href="/kb/${slug}.html">${title}</a></h2>`), `列表页卡片应显示精简标题: ${title}`);
+    assert.ok(kbIndex.includes(`<h2><a href="/kb/${slug}">${title}</a></h2>`), `列表页卡片应显示精简标题: ${title}`);
     const pageHtml = readUtf8(`site/kb/${slug}.html`);
     assert.ok(pageHtml.includes(`<h1>${title}</h1>`), `${slug}.html H1 应同步精简标题`);
     assert.ok(pageHtml.includes(`<title>${title} · 知识宝库 · ESMORANG</title>`), `${slug}.html <title> 应同步精简标题`);
@@ -1900,10 +1900,10 @@ test("知识宝库新增多机调度中枢教程：事实基线完整、架构�
 
   const post = manifest.posts.find((p) => p.slug === "agent-hub-architecture");
   assert.ok(post, "kb/manifest.json 必须登记 agent-hub-architecture");
-  assert.equal(post.url, "/kb/agent-hub-architecture.html");
-  assert.ok(kbIndex.includes('href="/kb/agent-hub-architecture.html"'), "知识宝库列表页必须展示多机调度中枢卡片");
-  assert.ok(roadmapHtml.includes('href="/kb/agent-hub-architecture.html"'), "知识宝库目录页必须登记多机调度中枢教程");
-  assert.ok(sitemap.includes("https://esmorang.dev/kb/agent-hub-architecture.html"), "sitemap.xml 必须收录多机调度中枢教程");
+  assert.equal(post.url, "/kb/agent-hub-architecture");
+  assert.ok(kbIndex.includes('href="/kb/agent-hub-architecture"'), "知识宝库列表页必须展示多机调度中枢卡片");
+  assert.ok(roadmapHtml.includes('href="/kb/agent-hub-architecture"'), "知识宝库目录页必须登记多机调度中枢教程");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/agent-hub-architecture"), "sitemap.xml 必须收录多机调度中枢教程");
 });
 
 test("圣诞祝福树海报保存链路适配 iOS Safari / 手机内置浏览器 / 安卓 / 桌面端并具备长按兜底", async () => {
@@ -2293,10 +2293,10 @@ test("知识宝库新增校园网自动重连开源教程：五张原绘 SVG、�
   const post = manifest.posts.find((p) => p.slug === "campus-autologin");
   assert.ok(post, "kb/manifest.json 必须登记 campus-autologin");
   assert.equal(post.title, "校园网自动重连");
-  assert.equal(post.url, "/kb/campus-autologin.html");
-  assert.ok(kbIndex.includes('href="/kb/campus-autologin.html"'), "知识宝库列表页必须展示校园网自动重连卡片");
-  assert.ok(roadmapHtml.includes('href="/kb/campus-autologin.html"'), "知识宝库目录页必须登记校园网自动重连教程");
-  assert.ok(sitemap.includes("https://esmorang.dev/kb/campus-autologin.html"), "sitemap.xml 必须收录校园网自动重连教程");
+  assert.equal(post.url, "/kb/campus-autologin");
+  assert.ok(kbIndex.includes('href="/kb/campus-autologin"'), "知识宝库列表页必须展示校园网自动重连卡片");
+  assert.ok(roadmapHtml.includes('href="/kb/campus-autologin"'), "知识宝库目录页必须登记校园网自动重连教程");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/campus-autologin"), "sitemap.xml 必须收录校园网自动重连教程");
 });
 
 test("上线前全站安全审计与逻辑边界回归：blessing-tree 竞态/越界/封存回复/robots、shop.js 脚本转义与 _headers 响应头", async () => {
@@ -2681,10 +2681,10 @@ test("知识宝库新增 GitHub 学生包 0 元搭个人网站教程：7 张实�
   assert.ok(post, "kb/manifest.json 应收录 github-student-site");
   assert.equal(post.title, expectedTitle, "manifest 标题应保持简短准确");
   assert.ok(post.title.length <= 22, `标题过长: ${post.title}`);
-  assert.ok(kbIndex.includes(`<h2><a href="/kb/github-student-site.html">${expectedTitle}</a></h2>`), "知识宝库首页应渲染新教程卡片");
+  assert.ok(kbIndex.includes(`<h2><a href="/kb/github-student-site">${expectedTitle}</a></h2>`), "知识宝库首页应渲染新教程卡片");
   assert.ok(html.includes(`<h1>${expectedTitle}</h1>`), "文章页 H1 应同步标题");
-  assert.ok(roadmapHtml.includes("/kb/github-student-site.html"), "知识宝库目录页应同步收录新教程链接");
-  assert.ok(sitemap.includes("https://esmorang.dev/kb/github-student-site.html"), "sitemap.xml 应收录新教程 URL");
+  assert.ok(roadmapHtml.includes("/kb/github-student-site"), "知识宝库目录页应同步收录新教程链接");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/github-student-site"), "sitemap.xml 应收录新教程 URL");
 
   // 7 张真实脱敏截图均存在且在文章页中启用灯箱缩放
   const expectedAssets = [
@@ -2753,12 +2753,12 @@ test("知识宝库新增 AI编程防泄漏和CI门禁 教程：7 张脱敏实拍
   assert.equal(post.title, expectedTitle, "manifest 标题应保持简短准确");
   assert.ok(post.title.length <= 16, `标题过长: ${post.title}`);
   assert.ok(
-    kbIndex.includes(`<h2><a href="/kb/ai-coding-secret-ci-gate.html">${expectedTitle}</a></h2>`),
+    kbIndex.includes(`<h2><a href="/kb/ai-coding-secret-ci-gate">${expectedTitle}</a></h2>`),
     "知识宝库首页应渲染新教程卡片"
   );
   assert.ok(html.includes(`<h1>${expectedTitle}</h1>`), "文章页 H1 应同步标题");
-  assert.ok(roadmapHtml.includes("/kb/ai-coding-secret-ci-gate.html"), "知识宝库目录页应同步收录新教程链接");
-  assert.ok(sitemap.includes("https://esmorang.dev/kb/ai-coding-secret-ci-gate.html"), "sitemap.xml 应收录新教程 URL");
+  assert.ok(roadmapHtml.includes("/kb/ai-coding-secret-ci-gate"), "知识宝库目录页应同步收录新教程链接");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/ai-coding-secret-ci-gate"), "sitemap.xml 应收录新教程 URL");
 
   // 7 张真实脱敏截图均存在且在文章页中启用灯箱缩放
   const expectedAssets = [
@@ -2839,12 +2839,12 @@ test("知识宝库新增 搭一个能长大的AI知识库 教程：8 张脱敏�
   assert.equal(post.title, expectedTitle, "manifest 标题应保持简短准确");
   assert.ok(post.title.length <= 16, `标题过长: ${post.title}`);
   assert.ok(
-    kbIndex.includes(`<h2><a href="/kb/ai-knowledge-base.html">${expectedTitle}</a></h2>`),
+    kbIndex.includes(`<h2><a href="/kb/ai-knowledge-base">${expectedTitle}</a></h2>`),
     "知识宝库首页应渲染新教程卡片"
   );
   assert.ok(html.includes(`<h1>${expectedTitle}</h1>`), "文章页 H1 应同步标题");
-  assert.ok(roadmapHtml.includes("/kb/ai-knowledge-base.html"), "知识宝库目录页应同步收录新教程链接");
-  assert.ok(sitemap.includes("https://esmorang.dev/kb/ai-knowledge-base.html"), "sitemap.xml 应收录新教程 URL");
+  assert.ok(roadmapHtml.includes("/kb/ai-knowledge-base"), "知识宝库目录页应同步收录新教程链接");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/ai-knowledge-base"), "sitemap.xml 应收录新教程 URL");
   assert.ok(
     html.includes('href="/kb/assets/ai-knowledge-base/ai-kb-starter.zip"'),
     "文章页应提供干净起步包下载链接"
@@ -2969,4 +2969,85 @@ test("Cloudflare Web Analytics 放行策略：仅放行 static.cloudflareinsight
 
   const headersRaw = readUtf8("site/_headers");
   assert.ok(headersRaw.includes("Content-Security-Policy: frame-ancestors 'self'"), "site/_headers 保持仅限制 frame-ancestors");
+});
+
+test("全站 SEO 补强回归：消除 308↔canonical 冲突、补齐 OG/Twitter/JSON-LD、RSS 与 IndexNow", () => {
+  const origin = "https://esmorang.dev";
+  const sitemap = readUtf8("site/sitemap.xml");
+  const locs = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), (m) => m[1].trim());
+  assert.ok(locs.length >= 23, `sitemap.xml 应至少收录 23 个 URL，实际 ${locs.length}`);
+  assert.equal(new Set(locs).size, locs.length, "sitemap.xml 不得存在重复 URL");
+  for (const loc of locs) {
+    assert.ok(loc.startsWith(`${origin}/`), `sitemap URL 必须使用正式主域: ${loc}`);
+    assert.equal(loc.endsWith(".html"), false, `sitemap URL 必须为无 .html 规范路径以避免 308 跳转: ${loc}`);
+    assert.equal(loc.includes("/shop/"), false, "sitemap 不得包含 noindex 跳转页 /shop/");
+    assert.equal(loc.includes("/404"), false, "sitemap 不得包含 404 页面");
+  }
+
+  // 品牌分享图必须为 1200x630 PNG
+  const ogDefaultPath = path.join(ROOT, "site/assets/og-default.png");
+  assert.ok(fs.existsSync(ogDefaultPath), "缺少默认分享图 site/assets/og-default.png");
+  const ogBuf = fs.readFileSync(ogDefaultPath);
+  assert.ok(ogBuf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "og-default.png 必须为合法 PNG");
+  assert.equal(ogBuf.readUInt32BE(16), 1200, "og-default.png 宽度应为 1200");
+  assert.equal(ogBuf.readUInt32BE(20), 630, "og-default.png 高度应为 630");
+
+  // RSS Feed 校验
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  const rss = readUtf8("site/kb/feed.xml");
+  assert.ok(rss.includes('<rss version="2.0"'), "feed.xml 必须为 RSS 2.0");
+  for (const post of manifest.posts) {
+    assert.equal(post.url.endsWith(".html"), false, `manifest post.url 应为无 .html 规范路径: ${post.url}`);
+    assert.ok(locs.includes(`${origin}${post.url}`), `sitemap.xml 必须收录教程: ${post.url}`);
+    assert.ok(rss.includes(`<link>${origin}${post.url}</link>`), `feed.xml 必须收录教程: ${post.url}`);
+  }
+
+  // 所有 sitemap URL 对应本地 HTML 必须具备完整 canonical/OG/Twitter/JSON-LD
+  for (const loc of locs) {
+    const pathname = loc.slice(origin.length);
+    const htmlRel = pathname.endsWith("/")
+      ? `site${pathname}index.html`
+      : `site${pathname}.html`;
+    assert.ok(fs.existsSync(path.join(ROOT, htmlRel)), `sitemap URL 对应静态文件缺失: ${loc} -> ${htmlRel}`);
+    const html = readUtf8(htmlRel);
+    const canon = (html.match(/<link rel="canonical" href="([^"]+)"/) || [])[1];
+    const ogUrl = (html.match(/<meta property="og:url" content="([^"]+)"/) || [])[1];
+    const ogImg = (html.match(/<meta property="og:image" content="([^"]+)"/) || [])[1];
+    assert.equal(canon, loc, `${htmlRel} canonical 必须精确匹配 sitemap 无后缀 URL`);
+    assert.equal(ogUrl, loc, `${htmlRel} og:url 必须与 canonical 一致`);
+    assert.ok(html.includes('property="og:site_name" content="ESMORANG"'), `${htmlRel} 缺少 og:site_name`);
+    assert.ok(html.includes('property="og:locale" content="zh_CN"'), `${htmlRel} 缺少 og:locale`);
+    assert.ok(ogImg && ogImg.startsWith(`${origin}/`) && /\.(?:png|jpe?g)$/i.test(ogImg), `${htmlRel} og:image 必须为站内光栅图 URL: ${ogImg}`);
+    assert.ok(fs.existsSync(path.join(ROOT, "site", ogImg.slice(origin.length + 1))), `${htmlRel} og:image 文件不存在: ${ogImg}`);
+    assert.ok(html.includes('name="twitter:card" content="summary_large_image"'), `${htmlRel} 缺少 twitter:card`);
+    assert.ok(html.includes(`name="twitter:image" content="${ogImg}"`), `${htmlRel} twitter:image 应与 og:image 一致`);
+
+    const ldMatches = Array.from(html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g));
+    assert.equal(ldMatches.length, 1, `${htmlRel} 应包含 1 段 application/ld+json 结构化数据`);
+    const parsedLd = JSON.parse(ldMatches[0][1]);
+    assert.equal(parsedLd["@context"], "https://schema.org", `${htmlRel} JSON-LD @context 必须为 https://schema.org`);
+
+    if (htmlRel.startsWith("site/kb/") && htmlRel !== "site/kb/index.html") {
+      assert.ok(html.includes('property="og:type" content="article"'), `${htmlRel} 教程页 og:type 必须为 article`);
+      assert.ok(html.includes('property="article:published_time"'), `${htmlRel} 教程页缺少 article:published_time`);
+      assert.ok(parsedLd["@graph"].some((n) => n["@type"] === "TechArticle"), `${htmlRel} 教程页 JSON-LD 必须包含 TechArticle`);
+      assert.ok(parsedLd["@graph"].some((n) => n["@type"] === "BreadcrumbList"), `${htmlRel} 教程页 JSON-LD 必须包含 BreadcrumbList`);
+      assert.equal(/href="\/kb\/[^"]+\.html"/.test(html), false, `${htmlRel} 内链不应再指向带 .html 的 /kb/ 地址`);
+    }
+  }
+
+  // 知识宝库首页与目录页不得残留带 .html 的 /kb/ 内链
+  assert.equal(/href="\/kb\/[^"]+\.html"/.test(readUtf8("site/kb/index.html")), false, "site/kb/index.html 不应残留 .html 教程链接");
+  assert.equal(/href="\/kb\/[^"]+\.html"/.test(readUtf8("site/kb/welcome-and-roadmap.html")), false, "welcome-and-roadmap.html 不应残留 .html 教程链接");
+
+  // IndexNow 公钥验证文件与脚本语法校验
+  const keyFiles = fs.readdirSync(path.join(ROOT, "site")).filter((n) => /^[a-f0-9]{32}\.txt$/.test(n));
+  assert.equal(keyFiles.length, 1, "site/ 根目录应有且仅有 1 个 IndexNow 验证文件");
+  assert.equal(readUtf8(`site/${keyFiles[0]}`).trim(), keyFiles[0].replace(/\.txt$/, ""), "IndexNow 验证文件内容必须与文件名一致");
+  execFileSync(process.execPath, ["--check", path.join(ROOT, "scripts/submit-indexnow.mjs")], { stdio: "pipe" });
+
+  // _headers 缓存策略覆盖新增资产
+  const headersRaw = readUtf8("site/_headers");
+  assert.ok(headersRaw.includes("/assets/og-default.png"), "_headers 应配置 /assets/og-default.png 缓存");
+  assert.ok(headersRaw.includes("/kb/feed.xml"), "_headers 应配置 /kb/feed.xml 缓存");
 });

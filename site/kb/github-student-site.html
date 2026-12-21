@@ -7,11 +7,35 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://giscus.app; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com https://giscus.app; frame-src https://giscus.app; connect-src 'self' https://kb-api.esmorang.dev;" />
   <title>GitHub学生包0元搭个人网站 · 知识宝库 · ESMORANG</title>
   <meta name="description" content="用GitHub学生包0元领取Name.com的.dev域名，结合GitHub Pages和Cloudflare Pages完成HTTPS上线、国内访问优化、前端安全加固和CI防泄漏门禁的完整实操记录，附7张脱敏实拍图和可复用配置片段。" />
-  <link rel="canonical" href="https://esmorang.dev/kb/github-student-site.html" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://esmorang.dev/kb/github-student-site.html" />
+  <meta name="author" content="ESMORANG" />
+  <meta name="applicable-device" content="pc,mobile" />
+  <meta name="keywords" content="GitHub学生包, 个人网站, Cloudflare, 前端安全, 实践教程" />
+  <link rel="canonical" href="https://esmorang.dev/kb/github-student-site" />
+  <link rel="alternate" type="application/rss+xml" title="ESMORANG 知识宝库" href="https://esmorang.dev/kb/feed.xml" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://esmorang.dev/kb/github-student-site" />
   <meta property="og:title" content="GitHub学生包0元搭个人网站 · 知识宝库 · ESMORANG" />
   <meta property="og:description" content="用GitHub学生包0元领取Name.com的.dev域名，结合GitHub Pages和Cloudflare Pages完成HTTPS上线、国内访问优化、前端安全加固和CI防泄漏门禁的完整实操记录，附7张脱敏实拍图和可复用配置片段。" />
+  <meta property="og:site_name" content="ESMORANG" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:image" content="https://esmorang.dev/kb/assets/github-student-site/01-student-pack-offers.png" />
+  <meta property="og:image:alt" content="GitHub学生包官方页面Name.com和Namecheap域名权益卡片" />
+  <meta property="og:image:width" content="1600" />
+  <meta property="og:image:height" content="639" />
+  <meta property="article:published_time" content="2026-12-20" />
+  <meta property="article:modified_time" content="2026-12-20" />
+  <meta property="article:section" content="开源工具" />
+  <meta property="article:tag" content="GitHub学生包" />
+  <meta property="article:tag" content="个人网站" />
+  <meta property="article:tag" content="Cloudflare" />
+  <meta property="article:tag" content="前端安全" />
+  <meta property="article:tag" content="实践教程" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="GitHub学生包0元搭个人网站 · 知识宝库 · ESMORANG" />
+  <meta name="twitter:description" content="用GitHub学生包0元领取Name.com的.dev域名，结合GitHub Pages和Cloudflare Pages完成HTTPS上线、国内访问优化、前端安全加固和CI防泄漏门禁的完整实操记录，附7张脱敏实拍图和可复用配置片段。" />
+  <meta name="twitter:image" content="https://esmorang.dev/kb/assets/github-student-site/01-student-pack-offers.png" />
+  <meta name="twitter:image:alt" content="GitHub学生包官方页面Name.com和Namecheap域名权益卡片" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://esmorang.dev/kb/github-student-site#article","headline":"GitHub学生包0元搭个人网站","description":"用GitHub学生包0元领取Name.com的.dev域名，结合GitHub Pages和Cloudflare Pages完成HTTPS上线、国内访问优化、前端安全加固和CI防泄漏门禁的完整实操记录，附7张脱敏实拍图和可复用配置片段。","url":"https://esmorang.dev/kb/github-student-site","mainEntityOfPage":{"@type":"WebPage","@id":"https://esmorang.dev/kb/github-student-site"},"image":"https://esmorang.dev/kb/assets/github-student-site/01-student-pack-offers.png","datePublished":"2026-12-20","dateModified":"2026-12-20","inLanguage":"zh-CN","articleSection":"开源工具","keywords":"GitHub学生包, 个人网站, Cloudflare, 前端安全, 实践教程","author":{"@type":"Person","name":"ESMORANG","alternateName":"莫让","url":"https://esmorang.dev/profile/"},"publisher":{"@type":"Organization","name":"ESMORANG","url":"https://esmorang.dev/","logo":{"@type":"ImageObject","url":"https://esmorang.dev/assets/og-default.png"}},"isPartOf":{"@type":"WebSite","name":"ESMORANG","url":"https://esmorang.dev/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://esmorang.dev/"},{"@type":"ListItem","position":2,"name":"知识宝库","item":"https://esmorang.dev/kb/"},{"@type":"ListItem","position":3,"name":"GitHub学生包0元搭个人网站","item":"https://esmorang.dev/kb/github-student-site"}]}]}</script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css?v=20261221a" />
 </head>
@@ -213,9 +237,9 @@ Sitemap: https://your-domain.dev/sitemap.xml</code></pre></div>
 <ol><li><strong>HTTPS和跳转验收</strong>：用<code>curl -sI</code>检查主域返回<code>HTTP/2 200</code>，检查<code>www</code>返回<code>301</code>跳往主域，确认响应头里已经出现<code>strict-transport-security</code>、<code>x-content-type-options: nosniff</code>和<code>content-security-policy</code>。</li><li><strong>国内无代理首屏实测</strong>：切回手机蜂窝网络或未开代理的浏览器无痕窗口，打开开发者工具Network面板，核对没有任何被墙的外链字体或海外CDN脚本处于长时间Pending状态。</li><li><strong>浏览器控制台检查CSP</strong>：逐页点击按钮、图片灯箱和3D嵌入页，核对自有JS脚本全部正常加载，没有被CSP策略误拦。</li><li><strong>预览域防收录检查</strong>：打开<code>*.pages.dev</code>预览地址，确认响应头带有<code>x-robots-tag: noindex</code>，主域<code>robots.txt</code>和<code>sitemap.xml</code>返回200。</li><li><strong>自动化测试和密钥扫描绿灯</strong>：本地跑一遍<code>node --test tests/*.test.mjs</code>，推上<code>main</code>后确认GitHub Actions的测试、Gitleaks扫描和冒烟检查全部绿灯。</li><li><strong>域名续费日历提醒</strong>：在手机日历里给11个月后加一条提醒。学生包免费期结束前，根据网站是否还在维护决定续费还是提前迁移，避免域名过期掉线或意外扣费。</li></ol>
 <p>本文涉及的<code>_headers</code>、CSP规则、部署工作流和自动化测试脚本均已开源在<a href="https://github.com/ESMORANG/mcs-personal-site" target="_blank" rel="noopener noreferrer">ESMORANG/mcs-personal-site</a>，按自己站点的目录名和域名替换后即可直接使用。</p>
             <nav class="kb-pager" aria-label="文章翻页">
-              <a class="btn btn-secondary btn-sm" href="/kb/chatgpt-plus-guide.html">← 上一篇：ChatGPT 注册、Plus 订阅和 Codex 桌面端教程</a>
+              <a class="btn btn-secondary btn-sm" href="/kb/chatgpt-plus-guide">← 上一篇：ChatGPT 注册、Plus 订阅和 Codex 桌面端教程</a>
               <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-              <a class="btn btn-secondary btn-sm" href="/kb/ai-coding-secret-ci-gate.html">下一篇：AI编程防泄漏和CI门禁 →</a>
+              <a class="btn btn-secondary btn-sm" href="/kb/ai-coding-secret-ci-gate">下一篇：AI编程防泄漏和CI门禁 →</a>
             </nav>
           </article>
 

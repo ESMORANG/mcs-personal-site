@@ -5,22 +5,37 @@ Zero third-party dependencies — converts kb-studio/posts/*.md into:
   - site/kb/index.html
   - site/kb/<slug>.html
   - site/kb/manifest.json
+  - site/kb/search-index.json
+  - site/kb/feed.xml
+  - syncs /kb/ entries in site/sitemap.xml
 """
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from email.utils import format_datetime
 import html
 import json
 import re
 import shutil
+import struct
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 ROOT = Path(__file__).resolve().parent.parent
 POSTS_DIR = ROOT / "kb-studio" / "posts"
 ASSETS_SRC_DIR = ROOT / "kb-studio" / "assets"
-OUT_DIR = ROOT / "site" / "kb"
+SITE_DIR = ROOT / "site"
+OUT_DIR = SITE_DIR / "kb"
 ASSETS_OUT_DIR = OUT_DIR / "assets"
+SITEMAP_PATH = SITE_DIR / "sitemap.xml"
+RSS_FEED_PATH = OUT_DIR / "feed.xml"
 WORKER_SLUGS_PATH = ROOT / "worker" / "kb-views" / "src" / "valid-slugs.js"
+
+SITE_ORIGIN = "https://esmorang.dev"
+DEFAULT_OG_IMAGE = "/assets/og-default.png"
+DEFAULT_OG_ALT = "ESMORANG · 实践教程、AI 工作流与个人工坊"
+RSS_FEED_URL = f"{SITE_ORIGIN}/kb/feed.xml"
 
 STYLE_VERSION = "20261221a"
 SCRIPT_VERSION = "20261221a"
@@ -304,6 +319,152 @@ def extract_plain_text(md: str) -> str:
     return " ".join(lines)
 
 
+def get_raster_image_size(path: Path) -> tuple[int, int] | None:
+    """Read width/height for PNG or JPEG without third-party libraries."""
+    if not path.is_file():
+        return None
+    data = path.read_bytes()
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
+        w, h = struct.unpack(">II", data[16:24])
+        return (w, h) if w > 0 and h > 0 else None
+    if data[:2] == b"\xff\xd8":
+        i = 2
+        n = len(data)
+        while i + 9 < n:
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            while i < n and data[i] == 0xFF:
+                i += 1
+            if i >= n:
+                break
+            marker = data[i]
+            i += 1
+            if marker in (0xD8, 0xD9):
+                continue
+            if i + 2 > n:
+                break
+            seg_len = struct.unpack(">H", data[i : i + 2])[0]
+            if seg_len < 2 or i + seg_len > n:
+                break
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                if i + 7 <= n:
+                    h, w = struct.unpack(">HH", data[i + 3 : i + 7])
+                    return (w, h) if w > 0 and h > 0 else None
+            i += seg_len
+    return None
+
+
+def pick_cover_image(body: str, fallback_alt: str) -> tuple[str, str, tuple[int, int] | None]:
+    """Select the first local raster image from a Markdown post for og:image / TechArticle.image."""
+    for m in re.finditer(r'!\[([^\]]*)\]\(([^\s)]+)(?:\s+"[^"]*")?\)', body):
+        alt = m.group(1).strip()
+        src = m.group(2).strip()
+        if not src.startswith("/") or src.startswith("//"):
+            continue
+        if not re.search(r"\.(?:png|jpe?g)$", src, re.I):
+            continue
+        if re.search(r"-icon\.(?:png|jpe?g)$", src, re.I):
+            continue
+        asset_path = SITE_DIR / src.lstrip("/")
+        if asset_path.is_file():
+            return src, (alt or fallback_alt), get_raster_image_size(asset_path)
+    default_path = SITE_DIR / DEFAULT_OG_IMAGE.lstrip("/")
+    return DEFAULT_OG_IMAGE, DEFAULT_OG_ALT, get_raster_image_size(default_path)
+
+
+def safe_json_ld(payload: dict[str, object]) -> str:
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return raw.replace("</", "<\\/")
+
+
+def format_rfc2822_date(date_str: str) -> str:
+    try:
+        dt = datetime.strptime(date_str.strip(), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError:
+        dt = datetime(2026, 12, 14, tzinfo=timezone.utc)
+    return format_datetime(dt, usegmt=True)
+
+
+def write_rss_feed(posts: list[dict[str, object]]) -> None:
+    latest_updated = max((str(p["updated"]) for p in posts), default="2026-12-21")
+    items_xml: list[str] = []
+    for p in posts:
+        link = f"{SITE_ORIGIN}{p['url']}"
+        items_xml.append(
+            "    <item>\n"
+            f"      <title>{xml_escape(str(p['title']))}</title>\n"
+            f"      <link>{xml_escape(link)}</link>\n"
+            f"      <guid isPermaLink=\"true\">{xml_escape(link)}</guid>\n"
+            f"      <pubDate>{format_rfc2822_date(str(p['date']))}</pubDate>\n"
+            f"      <category>{xml_escape(str(p['category']))}</category>\n"
+            f"      <description>{xml_escape(str(p['summary'] or p['title']))}</description>\n"
+            "    </item>"
+        )
+    rss = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n'
+        "  <channel>\n"
+        "    <title>ESMORANG 知识宝库</title>\n"
+        f"    <link>{SITE_ORIGIN}/kb/</link>\n"
+        "    <description>ESMORANG 亲手跑通的实践教程与踩坑笔记，涵盖 AI 工作流、开源工具与机器人工程。</description>\n"
+        "    <language>zh-CN</language>\n"
+        f"    <lastBuildDate>{format_rfc2822_date(latest_updated)}</lastBuildDate>\n"
+        f'    <atom:link href="{RSS_FEED_URL}" rel="self" type="application/rss+xml" />\n'
+        + "\n".join(items_xml)
+        + "\n  </channel>\n</rss>\n"
+    )
+    RSS_FEED_PATH.write_text(rss, encoding="utf-8")
+
+
+def sync_sitemap_kb_entries(posts: list[dict[str, object]]) -> None:
+    if not SITEMAP_PATH.is_file():
+        return
+    raw = SITEMAP_PATH.read_text(encoding="utf-8")
+    url_blocks = re.findall(r"  <url>\s*.*?\s*</url>", raw, flags=re.S)
+    if not url_blocks:
+        return
+    latest_updated = max((str(p["updated"]) for p in posts), default="2026-12-21")
+    kb_blocks = [
+        "  <url>\n"
+        f"    <loc>{SITE_ORIGIN}/kb/</loc>\n"
+        f"    <lastmod>{latest_updated}</lastmod>\n"
+        "    <priority>0.9</priority>\n"
+        "  </url>"
+    ]
+    for p in posts:
+        prio = "0.8" if p["slug"] == "welcome-and-roadmap" else "0.9"
+        kb_blocks.append(
+            "  <url>\n"
+            f"    <loc>{SITE_ORIGIN}{p['url']}</loc>\n"
+            f"    <lastmod>{p['updated']}</lastmod>\n"
+            f"    <priority>{prio}</priority>\n"
+            "  </url>"
+        )
+
+    merged: list[str] = []
+    inserted = False
+    for block in url_blocks:
+        loc_m = re.search(r"<loc>(.*?)</loc>", block)
+        loc = loc_m.group(1).strip() if loc_m else ""
+        if loc.startswith(f"{SITE_ORIGIN}/kb/"):
+            if not inserted:
+                merged.extend(kb_blocks)
+                inserted = True
+            continue
+        merged.append(block)
+    if not inserted:
+        merged.extend(kb_blocks)
+
+    out = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(merged)
+        + "\n</urlset>\n"
+    )
+    SITEMAP_PATH.write_text(out, encoding="utf-8")
+
+
 def render_shell(
     title: str,
     description: str,
@@ -311,6 +472,12 @@ def render_shell(
     body_html: str,
     *,
     page_kind: str = "index",
+    og_image: str = f"{SITE_ORIGIN}{DEFAULT_OG_IMAGE}",
+    og_image_alt: str = DEFAULT_OG_ALT,
+    og_image_size: tuple[int, int] | None = None,
+    keywords: list[str] | None = None,
+    article_meta: dict[str, object] | None = None,
+    json_ld: dict[str, object] | None = None,
 ) -> str:
     if page_kind == "article":
         csp = (
@@ -331,6 +498,38 @@ def render_shell(
             "script-src 'self' https://static.cloudflareinsights.com; "
             f"connect-src 'self' {KB_VIEWS_API};"
         )
+    og_type = "article" if page_kind == "article" else "website"
+    extra_meta: list[str] = [
+        '  <meta name="author" content="ESMORANG" />',
+        '  <meta name="applicable-device" content="pc,mobile" />',
+    ]
+    if keywords:
+        extra_meta.append(f'  <meta name="keywords" content="{html.escape(", ".join(keywords))}" />')
+    og_extra: list[str] = [
+        '  <meta property="og:site_name" content="ESMORANG" />',
+        '  <meta property="og:locale" content="zh_CN" />',
+        f'  <meta property="og:image" content="{html.escape(og_image)}" />',
+        f'  <meta property="og:image:alt" content="{html.escape(og_image_alt)}" />',
+    ]
+    if og_image_size:
+        og_extra.append(f'  <meta property="og:image:width" content="{og_image_size[0]}" />')
+        og_extra.append(f'  <meta property="og:image:height" content="{og_image_size[1]}" />')
+    if page_kind == "article" and article_meta:
+        og_extra.append(f'  <meta property="article:published_time" content="{html.escape(str(article_meta["date"]))}" />')
+        og_extra.append(f'  <meta property="article:modified_time" content="{html.escape(str(article_meta["updated"]))}" />')
+        og_extra.append(f'  <meta property="article:section" content="{html.escape(str(article_meta["category"]))}" />')
+        for tag in article_meta.get("tags", []):
+            og_extra.append(f'  <meta property="article:tag" content="{html.escape(str(tag))}" />')
+    tw_meta = "\n".join([
+        '  <meta name="twitter:card" content="summary_large_image" />',
+        f'  <meta name="twitter:title" content="{html.escape(title)}" />',
+        f'  <meta name="twitter:description" content="{html.escape(description)}" />',
+        f'  <meta name="twitter:image" content="{html.escape(og_image)}" />',
+        f'  <meta name="twitter:image:alt" content="{html.escape(og_image_alt)}" />',
+    ])
+    ld_block = f'\n  <script type="application/ld+json">{safe_json_ld(json_ld)}</script>' if json_ld else ""
+    extra_meta_str = "\n".join(extra_meta)
+    og_extra_str = "\n".join(og_extra)
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -340,11 +539,15 @@ def render_shell(
   <meta http-equiv="Content-Security-Policy" content="{csp}" />
   <title>{html.escape(title)}</title>
   <meta name="description" content="{html.escape(description)}" />
+{extra_meta_str}
   <link rel="canonical" href="{html.escape(canonical)}" />
-  <meta property="og:type" content="website" />
+  <link rel="alternate" type="application/rss+xml" title="ESMORANG 知识宝库" href="{RSS_FEED_URL}" />
+  <meta property="og:type" content="{og_type}" />
   <meta property="og:url" content="{html.escape(canonical)}" />
   <meta property="og:title" content="{html.escape(title)}" />
   <meta property="og:description" content="{html.escape(description)}" />
+{og_extra_str}
+{tw_meta}{ld_block}
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css?v={STYLE_VERSION}" />
 </head>
@@ -416,6 +619,7 @@ def build() -> None:
         status = meta.get("status") or "已发布"
         body_html, toc = markdown_to_html(body)
         plain_body = extract_plain_text(body)
+        cover_path, cover_alt, cover_size = pick_cover_image(body, title)
 
         posts.append(
             {
@@ -427,7 +631,10 @@ def build() -> None:
                 "updated": updated,
                 "summary": summary,
                 "status": status,
-                "url": f"/kb/{slug}.html",
+                "url": f"/kb/{slug}",
+                "coverPath": cover_path,
+                "coverAlt": cover_alt,
+                "coverSize": cover_size,
                 "bodyHtml": body_html,
                 "plainBody": plain_body,
                 "toc": toc,
@@ -517,12 +724,72 @@ def build() -> None:
     </section>
   </main>"""
 
+        canonical_url = f"{SITE_ORIGIN}{post['url']}"
+        og_image_url = f"{SITE_ORIGIN}{post['coverPath']}"
+        article_ld: dict[str, object] = {
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "TechArticle",
+                    "@id": f"{canonical_url}#article",
+                    "headline": str(post["title"]),
+                    "description": str(post["summary"] or post["title"]),
+                    "url": canonical_url,
+                    "mainEntityOfPage": {"@type": "WebPage", "@id": canonical_url},
+                    "image": og_image_url,
+                    "datePublished": str(post["date"]),
+                    "dateModified": str(post["updated"]),
+                    "inLanguage": "zh-CN",
+                    "articleSection": str(post["category"]),
+                    "keywords": ", ".join(post["tags"]),
+                    "author": {
+                        "@type": "Person",
+                        "name": "ESMORANG",
+                        "alternateName": "莫让",
+                        "url": f"{SITE_ORIGIN}/profile/",
+                    },
+                    "publisher": {
+                        "@type": "Organization",
+                        "name": "ESMORANG",
+                        "url": f"{SITE_ORIGIN}/",
+                        "logo": {
+                            "@type": "ImageObject",
+                            "url": f"{SITE_ORIGIN}{DEFAULT_OG_IMAGE}",
+                        },
+                    },
+                    "isPartOf": {
+                        "@type": "WebSite",
+                        "name": "ESMORANG",
+                        "url": f"{SITE_ORIGIN}/",
+                    },
+                },
+                {
+                    "@type": "BreadcrumbList",
+                    "itemListElement": [
+                        {"@type": "ListItem", "position": 1, "name": "首页", "item": f"{SITE_ORIGIN}/"},
+                        {"@type": "ListItem", "position": 2, "name": "知识宝库", "item": f"{SITE_ORIGIN}/kb/"},
+                        {"@type": "ListItem", "position": 3, "name": str(post["title"]), "item": canonical_url},
+                    ],
+                },
+            ],
+        }
         page_html = render_shell(
             title=f"{post['title']} · 知识宝库 · ESMORANG",
             description=str(post["summary"] or post["title"]),
-            canonical=f"https://esmorang.dev{post['url']}",
+            canonical=canonical_url,
             body_html=article_body,
             page_kind="article",
+            og_image=og_image_url,
+            og_image_alt=str(post["coverAlt"]),
+            og_image_size=post["coverSize"],  # type: ignore[arg-type]
+            keywords=list(post["tags"]),  # type: ignore[arg-type]
+            article_meta={
+                "date": post["date"],
+                "updated": post["updated"],
+                "category": post["category"],
+                "tags": post["tags"],
+            },
+            json_ld=article_ld,
         )
         (OUT_DIR / f"{post['slug']}.html").write_text(page_html, encoding="utf-8")
 
@@ -606,12 +873,50 @@ def build() -> None:
     </section>
   </main>"""
 
+    default_og_size = get_raster_image_size(SITE_DIR / DEFAULT_OG_IMAGE.lstrip("/"))
+    index_ld: dict[str, object] = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "CollectionPage",
+                "@id": f"{SITE_ORIGIN}/kb/#collection",
+                "url": f"{SITE_ORIGIN}/kb/",
+                "name": "ESMORANG 知识宝库",
+                "description": "ESMORANG 知识宝库：分享亲手验证过的实践教程，涵盖 AI 工作流、开源工具与机器人工程笔记。",
+                "inLanguage": "zh-CN",
+                "isPartOf": {"@type": "WebSite", "name": "ESMORANG", "url": f"{SITE_ORIGIN}/"},
+                "mainEntity": {
+                    "@type": "ItemList",
+                    "itemListElement": [
+                        {
+                            "@type": "ListItem",
+                            "position": i,
+                            "name": str(p["title"]),
+                            "url": f"{SITE_ORIGIN}{p['url']}",
+                        }
+                        for i, p in enumerate(posts, start=1)
+                    ],
+                },
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "首页", "item": f"{SITE_ORIGIN}/"},
+                    {"@type": "ListItem", "position": 2, "name": "知识宝库", "item": f"{SITE_ORIGIN}/kb/"},
+                ],
+            },
+        ],
+    }
     index_html = render_shell(
         title="知识宝库 · 实践教程与折腾记录 · ESMORANG",
         description="ESMORANG 知识宝库：分享亲手验证过的实践教程，涵盖 AI 工作流、开源工具与机器人工程笔记。",
-        canonical="https://esmorang.dev/kb/",
+        canonical=f"{SITE_ORIGIN}/kb/",
         body_html=index_body,
         page_kind="index",
+        og_image=f"{SITE_ORIGIN}{DEFAULT_OG_IMAGE}",
+        og_image_alt=DEFAULT_OG_ALT,
+        og_image_size=default_og_size,
+        json_ld=index_ld,
     )
     (OUT_DIR / "index.html").write_text(index_html, encoding="utf-8")
 
@@ -659,7 +964,7 @@ def build() -> None:
         encoding="utf-8",
     )
 
-    # Keep Cloudflare Worker slug whitelist synchronized automatically
+    # Keep Cloudflare Worker slug whitelist, RSS feed, and sitemap.xml synchronized automatically
     if WORKER_SLUGS_PATH.parent.exists():
         slug_lines = ",\n".join(f'  "{p["slug"]}"' for p in posts)
         WORKER_SLUGS_PATH.write_text(
@@ -667,6 +972,8 @@ def build() -> None:
             f"export const VALID_SLUGS = [\n{slug_lines},\n];\n",
             encoding="utf-8",
         )
+    write_rss_feed(posts)
+    sync_sitemap_kb_entries(posts)
 
     print(f"Built {len(posts)} Knowledge Vault post(s) -> {OUT_DIR}")
 

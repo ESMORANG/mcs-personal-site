@@ -611,6 +611,8 @@ def build_external_card_html(
     initial_font_stack: str,
     poster_url: str,
     renderer_version: str,
+    canonical_url: str = "",
+    schema_type: str = "CreativeWork",
 ) -> None:
     """Emit a lightweight externalized card HTML referencing shared cached JS/WebP/WOFF2 assets."""
     template = (skill_assets_dir / "template.html").read_text(encoding="utf-8")
@@ -692,6 +694,38 @@ def build_external_card_html(
         '<meta name="referrer" content="strict-origin-when-cross-origin">\n'
         f'<meta http-equiv="Content-Security-Policy" content="{card_csp}">'
     )
+    seo_extra = ""
+    if canonical_url:
+        og_img = "https://esmorang.dev/assets/og-default.png"
+        og_alt = "ESMORANG · 3D 互动电子贺卡"
+        ld_obj = {
+            "@context": "https://schema.org",
+            "@type": schema_type,
+            "name": title,
+            "description": description,
+            "url": canonical_url,
+            "image": og_img,
+            "inLanguage": "zh-CN",
+            "creator": {"@type": "Person", "name": "ESMORANG", "url": "https://esmorang.dev/"},
+        }
+        ld_json = json.dumps(ld_obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+        seo_extra = (
+            f'\n<meta name="author" content="ESMORANG">'
+            f'\n<link rel="canonical" href="{html_lib.escape(canonical_url)}">'
+            f'\n<meta property="og:site_name" content="ESMORANG">'
+            f'\n<meta property="og:locale" content="zh_CN">'
+            f'\n<meta property="og:url" content="{html_lib.escape(canonical_url)}">'
+            f'\n<meta property="og:image" content="{og_img}">'
+            f'\n<meta property="og:image:width" content="1200">'
+            f'\n<meta property="og:image:height" content="630">'
+            f'\n<meta property="og:image:alt" content="{og_alt}">'
+            f'\n<meta name="twitter:card" content="summary_large_image">'
+            f'\n<meta name="twitter:title" content="{html_lib.escape(title)}">'
+            f'\n<meta name="twitter:description" content="{html_lib.escape(description)}">'
+            f'\n<meta name="twitter:image" content="{og_img}">'
+            f'\n<meta name="twitter:image:alt" content="{og_alt}">'
+            f'\n<script type="application/ld+json">{ld_json}</script>'
+        )
 
     out = (
         template.replace("__LANG__", "zh-CN")
@@ -702,6 +736,11 @@ def build_external_card_html(
         )
         .replace("__TITLE__", html_lib.escape(title))
         .replace("__DESCRIPTION__", html_lib.escape(description))
+        .replace(
+            '<meta name="theme-color" content="#ffffff">',
+            f'<meta name="theme-color" content="#ffffff">{seo_extra}',
+            1,
+        )
         .replace("__HINT__", html_lib.escape(hint))
         .replace("__CANVAS_LABEL__", html_lib.escape(label))
         .replace("/*__FONTS__*/", font_css + poster_css)
@@ -917,6 +956,8 @@ def build_from_catalog(catalog_path: Path) -> None:
             initial_font_stack=str(typo_meta["stack"]),
             poster_url=thumb_url,
             renderer_version=renderer_version,
+            canonical_url=f"https://esmorang.dev/cards/{slug}",
+            schema_type="CreativeWork",
         )
 
         if item.get("featured", True):
@@ -968,6 +1009,8 @@ def build_from_catalog(catalog_path: Path) -> None:
             initial_font_stack=first_showcase_font[2],
             poster_url=first_showcase_poster,
             renderer_version=renderer_version,
+            canonical_url="https://esmorang.dev/cards/showcase",
+            schema_type="CollectionPage",
         )
 
     build_web_font_assets(items)

@@ -7,11 +7,36 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://giscus.app; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com https://giscus.app; frame-src https://giscus.app; connect-src 'self' https://kb-api.esmorang.dev;" />
   <title>搭一个能长大的AI知识库 · 知识宝库 · ESMORANG</title>
   <meta name="description" content="记录我连续使用近6个月的纯Markdown个人AI知识库实测数据（472个文件、260篇Markdown、198条日志、85次Git提交、14个Skill），提供零下载现场建库提示词、干净11文件起步包和8张脱敏实拍图。" />
-  <link rel="canonical" href="https://esmorang.dev/kb/ai-knowledge-base.html" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://esmorang.dev/kb/ai-knowledge-base.html" />
+  <meta name="author" content="ESMORANG" />
+  <meta name="applicable-device" content="pc,mobile" />
+  <meta name="keywords" content="AI知识库, Markdown, AGENTS.md, Skill, Git同步, 实践教程" />
+  <link rel="canonical" href="https://esmorang.dev/kb/ai-knowledge-base" />
+  <link rel="alternate" type="application/rss+xml" title="ESMORANG 知识宝库" href="https://esmorang.dev/kb/feed.xml" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://esmorang.dev/kb/ai-knowledge-base" />
   <meta property="og:title" content="搭一个能长大的AI知识库 · 知识宝库 · ESMORANG" />
   <meta property="og:description" content="记录我连续使用近6个月的纯Markdown个人AI知识库实测数据（472个文件、260篇Markdown、198条日志、85次Git提交、14个Skill），提供零下载现场建库提示词、干净11文件起步包和8张脱敏实拍图。" />
+  <meta property="og:site_name" content="ESMORANG" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:image" content="https://esmorang.dev/kb/assets/ai-knowledge-base/01-kb-real-tree.png" />
+  <meta property="og:image:alt" content="运行半年后的个人AI知识库脱敏顶层目录树和文件规模统计" />
+  <meta property="og:image:width" content="2320" />
+  <meta property="og:image:height" content="1400" />
+  <meta property="article:published_time" content="2026-12-21" />
+  <meta property="article:modified_time" content="2026-12-21" />
+  <meta property="article:section" content="AI 工作流" />
+  <meta property="article:tag" content="AI知识库" />
+  <meta property="article:tag" content="Markdown" />
+  <meta property="article:tag" content="AGENTS.md" />
+  <meta property="article:tag" content="Skill" />
+  <meta property="article:tag" content="Git同步" />
+  <meta property="article:tag" content="实践教程" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="搭一个能长大的AI知识库 · 知识宝库 · ESMORANG" />
+  <meta name="twitter:description" content="记录我连续使用近6个月的纯Markdown个人AI知识库实测数据（472个文件、260篇Markdown、198条日志、85次Git提交、14个Skill），提供零下载现场建库提示词、干净11文件起步包和8张脱敏实拍图。" />
+  <meta name="twitter:image" content="https://esmorang.dev/kb/assets/ai-knowledge-base/01-kb-real-tree.png" />
+  <meta name="twitter:image:alt" content="运行半年后的个人AI知识库脱敏顶层目录树和文件规模统计" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://esmorang.dev/kb/ai-knowledge-base#article","headline":"搭一个能长大的AI知识库","description":"记录我连续使用近6个月的纯Markdown个人AI知识库实测数据（472个文件、260篇Markdown、198条日志、85次Git提交、14个Skill），提供零下载现场建库提示词、干净11文件起步包和8张脱敏实拍图。","url":"https://esmorang.dev/kb/ai-knowledge-base","mainEntityOfPage":{"@type":"WebPage","@id":"https://esmorang.dev/kb/ai-knowledge-base"},"image":"https://esmorang.dev/kb/assets/ai-knowledge-base/01-kb-real-tree.png","datePublished":"2026-12-21","dateModified":"2026-12-21","inLanguage":"zh-CN","articleSection":"AI 工作流","keywords":"AI知识库, Markdown, AGENTS.md, Skill, Git同步, 实践教程","author":{"@type":"Person","name":"ESMORANG","alternateName":"莫让","url":"https://esmorang.dev/profile/"},"publisher":{"@type":"Organization","name":"ESMORANG","url":"https://esmorang.dev/","logo":{"@type":"ImageObject","url":"https://esmorang.dev/assets/og-default.png"}},"isPartOf":{"@type":"WebSite","name":"ESMORANG","url":"https://esmorang.dev/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://esmorang.dev/"},{"@type":"ListItem","position":2,"name":"知识宝库","item":"https://esmorang.dev/kb/"},{"@type":"ListItem","position":3,"name":"搭一个能长大的AI知识库","item":"https://esmorang.dev/kb/ai-knowledge-base"}]}]}</script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css?v=20261221a" />
 </head>
@@ -122,7 +147,7 @@
 <div class="kb-table-wrap"><table data-cols="3"><thead><tr><th>遇到的真实痛点</th><th>当时做的最小改动</th><th>现在库里的实际形态</th></tr></thead><tbody><tr><td data-label="遇到的真实痛点">入口规则越写越长，每次开新对话太占上下文</td><td data-label="当时做的最小改动">把默认必读压成极简入口，长规矩拆成按需索引</td><td data-label="现在库里的实际形态"><code>system/BOOT_MIN.md</code>只有35行，文风和规范文件按需读取</td></tr><tr><td data-label="遇到的真实痛点">重复性多步流程每次都要重新写一大段提示词</td><td data-label="当时做的最小改动">把跑通的SOP和脚本打包进独立技能目录</td><td data-label="现在库里的实际形态"><code>skills/</code>共14个Skill，通过<code>SKILL_ROUTER.md</code>分热区4个和冷备10个</td></tr><tr><td data-label="遇到的真实痛点">跨会话容易忘掉历史技术决策和凭据存放位置</td><td data-label="当时做的最小改动">单独建跨会话事实快照，只记路径不存明文密钥</td><td data-label="现在库里的实际形态"><code>system/CODEX_MEMORY.md</code>统一记录长期决策和索引</td></tr><tr><td data-label="遇到的真实痛点">同时做多个独立代码仓库，方案和审查报告没地方放</td><td data-label="当时做的最小改动">新增项目档案区，源码留在项目仓，文档留在知识库</td><td data-label="现在库里的实际形态"><code>03.项目档案/</code>存放多项目架构方案和脱敏代码审查记录</td></tr><tr><td data-label="遇到的真实痛点">操作日志超过120条，单文件太长拖慢读取</td><td data-label="当时做的最小改动">按季度把旧日志切到归档子目录</td><td data-label="现在库里的实际形态"><code>system/logs/2026-Q2-Q3.md</code>存122条，<code>log.md</code>留最近76条</td></tr><tr><td data-label="遇到的真实痛点">macOS和Windows双端提交容易混进大文件、绝对路径和密钥</td><td data-label="当时做的最小改动">在<code>.githooks/pre-commit</code>加三道本地拦截</td><td data-label="现在库里的实际形态">自动拦截超20MiB文件、本机绝对路径和敏感凭据</td></tr></tbody></table></div>
 <figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/ai-knowledge-base/07-growth-11-to-470.png" alt="从第1天11文件最小骨架演进到运行半年后472文件分层结构的对照图" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：从第1天11文件最小骨架演进到运行半年后472文件分层结构的对照图" /><figcaption>生长路径对照：入口瘦身、Skill热冷分层和季度归档都是随痛点逐步长出来的</figcaption></figure>
 <p>其中最有用的一次瘦身是<strong>Skill热冷分层</strong>。早期我把十几个流程提示词全挂在全局自动发现目录里，每次开聊都要塞进去一大堆无关说明，反而干扰强模型发挥。后来我定了两条铁律：只有带本地脚本、外部CLI或者严格验收链路的硬流程才留在Tier 1热区（目前压到4个）。其余10个低频技能放Tier 2冷备，平时零常驻开销，只有在任务命中路由表时才按路径去读。</p>
-<p>平时我还注意把库里的笔记整理成成品，不让它一直躺在文件夹里。我的<code>02.输出区/</code>里除了日常实验数据处理、科普课资料和速查卡片，很多跑通的工程排坑笔记脱敏之后，直接整理发布到了这个公开的<a href="/kb/">知识宝库</a>。前面提到的双端防泄漏钩子和Gitleaks配置，我也单独整理成了一篇完整教程：<a href="/kb/ai-coding-secret-ci-gate.html">AI编程防泄漏和CI门禁</a>。</p>
+<p>平时我还注意把库里的笔记整理成成品，不让它一直躺在文件夹里。我的<code>02.输出区/</code>里除了日常实验数据处理、科普课资料和速查卡片，很多跑通的工程排坑笔记脱敏之后，直接整理发布到了这个公开的<a href="/kb/">知识宝库</a>。前面提到的双端防泄漏钩子和Gitleaks配置，我也单独整理成了一篇完整教程：<a href="/kb/ai-coding-secret-ci-gate">AI编程防泄漏和CI门禁</a>。</p>
 <figure class="kb-figure"><img class="kb-zoomable" src="/kb/assets/ai-knowledge-base/08-output-zone-showcase.png" alt="个人知识库02.输出区脱敏目录片段和线上公开知识宝库页面实拍" loading="lazy" tabindex="0" role="button" aria-label="点击放大查看：个人知识库02.输出区脱敏目录片段和线上公开知识宝库页面实拍" /><figcaption>本地02.输出区沉淀的实践记录，脱敏整理后直接变成线上可公开复用的实战教程</figcaption></figure>
 <hr />
 <h2 id="六-常见问题和起步清单">六、常见问题和起步清单</h2>
@@ -131,7 +156,7 @@
 <p>如果你今晚就想把自己的第一版AI知识库跑起来，照下面5步做完大约需要15分钟：</p>
 <ol><li>在本地新建空目录（如<code>my-ai-kb</code>），用常用的AI代理工具打开。</li><li>复制第3节第1步提示词让AI现场生成11个文件（或解压<a href="/kb/assets/ai-knowledge-base/ai-kb-starter.zip">ai-kb-starter.zip</a>）。</li><li>复制第3节第2步提示词，完成5个问答，把个人画像和本周重点自动写进文件。</li><li>关掉当前窗口，新开一个空白对话实测，确认AI不用自我介绍就能准确说出你这周在忙什么和输出避雷点。</li><li>执行<code>git init</code>并关联一个GitHub私有仓库，完成首次提交，以后每次被AI踩坑就顺手往<code>system/RULES.md</code>补一条规矩。</li></ol>
             <nav class="kb-pager" aria-label="文章翻页">
-              <a class="btn btn-secondary btn-sm" href="/kb/ai-coding-secret-ci-gate.html">← 上一篇：AI编程防泄漏和CI门禁</a>
+              <a class="btn btn-secondary btn-sm" href="/kb/ai-coding-secret-ci-gate">← 上一篇：AI编程防泄漏和CI门禁</a>
               <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
               
             </nav>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>ESMORANG 知识宝库</title>
+    <link>https://esmorang.dev/kb/</link>
+    <description>ESMORANG 亲手跑通的实践教程与踩坑笔记，涵盖 AI 工作流、开源工具与机器人工程。</description>
+    <language>zh-CN</language>
+    <lastBuildDate>Mon, 21 Dec 2026 00:00:00 GMT</lastBuildDate>
+    <atom:link href="https://esmorang.dev/kb/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>搭一个能长大的AI知识库</title>
+      <link>https://esmorang.dev/kb/ai-knowledge-base</link>
+      <guid isPermaLink="true">https://esmorang.dev/kb/ai-knowledge-base</guid>
+      <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+      <category>AI 工作流</category>
+      <description>记录我连续使用近6个月的纯Markdown个人AI知识库实测数据（472个文件、260篇Markdown、198条日志、85次Git提交、14个Skill），提供零下载现场建库提示词、干净11文件起步包和8张脱敏实拍图。</description>
+    </item>
+    <item>
+      <title>AI编程防泄漏和CI门禁</title>
+      <link>https://esmorang.dev/kb/ai-coding-secret-ci-gate</link>
+      <guid isPermaLink="true">https://esmorang.dev/kb/ai-coding-secret-ci-gate</guid>
+      <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+      <category>AI 工作流</category>
+      <description>记录我在4个跨平台代码仓库落地Git pre-commit密钥防泄漏、Gitleaks 8.30.1扫描、GitHub Actions CI门禁和分支保护的完整配置，附7张脱敏实拍图和可复用脚本。</description>
+    </item>
+    <item>
+      <title>GitHub学生包0元搭个人网站</title>
+      <link>https://esmorang.dev/kb/github-student-site</link>
+      <guid isPermaLink="true">https://esmorang.dev/kb/github-student-site</guid>
+      <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+      <category>开源工具</category>
+      <description>用GitHub学生包0元领取Name.com的.dev域名，结合GitHub Pages和Cloudflare Pages完成HTTPS上线、国内访问优化、前端安全加固和CI防泄漏门禁的完整实操记录，附7张脱敏实拍图和可复用配置片段。</description>
+    </item>
+    <item>
+      <title>ChatGPT 注册、Plus 订阅和 Codex 桌面端教程</title>
+      <link>https://esmorang.dev/kb/chatgpt-plus-guide</link>
+      <guid isPermaLink="true">https://esmorang.dev/kb/chatgpt-plus-guide</guid>
+      <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+      <category>AI 工作流</category>
+      <description>2026 最新 ChatGPT 免费账号注册（QQ 邮箱实操）、Plus 会员订阅（ESMORANG的AI工坊支付宝免密直充和苹果礼品卡备选），以及 Codex 桌面端下载安装、登录验手机避坑（附海外手机接码指南）和基础用法教程，配 11 张实操截图。</description>
+    </item>
+    <item>
+      <title>校园网自动重连</title>
+      <link>https://esmorang.dev/kb/campus-autologin</link>
+      <guid isPermaLink="true">https://esmorang.dev/kb/campus-autologin</guid>
+      <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+      <category>开源工具</category>
+      <description>分享我自用并开源的 macOS 与 Windows 双平台校园网静默自动重连工具（默认预配江苏移动 CMCC-JSLAN）：掉线 30 秒内后台重连、全程不关 Clash Verge Rev TUN、系统加密存账密防钓鱼防锁号，附六步原理流程图、其他高校抓包改参指南与双机 20 次真实重连数据。</description>
+    </item>
+    <item>
+      <title>多机AI调度中枢：我的Hub</title>
+      <link>https://esmorang.dev/kb/agent-hub-architecture</link>
+      <guid isPermaLink="true">https://esmorang.dev/kb/agent-hub-architecture</guid>
+      <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+      <category>AI 工作流</category>
+      <description>分享我自己折腾的多机多 Agent 调度中枢 hub.esmorang.dev：用 Cloudflare Workers 串起 Mac 和 Windows 双机与三账号共享池，解决单机额度撞墙、合盖任务中断和守着点批准三个痛点，附全景架构图、真实用量数据、五个踩坑复盘与最小复刻路径。</description>
+    </item>
+    <item>
+      <title>课程报告降AIGC率：100%到2.0%</title>
+      <link>https://esmorang.dev/kb/academic-report-deai-guide</link>
+      <guid isPermaLink="true">https://esmorang.dev/kb/academic-report-deai-guide</guid>
+      <pubDate>Tue, 15 Dec 2026 00:00:00 GMT</pubDate>
+      <category>AI 工作流</category>
+      <description>记录我把一篇中文课程报告的 AIGC 检测率从初版 100% 一步步压到网易有道学术猹 2.0% 的完整过程，附四轮全套脱敏检测报告原图（Phrasly、PaperRR、有道学术猹、腾讯朱雀）、实测图表以及 MIT 开源的本地体检和纯黑高校排版脚本。</description>
+    </item>
+    <item>
+      <title>知识宝库目录</title>
+      <link>https://esmorang.dev/kb/welcome-and-roadmap</link>
+      <guid isPermaLink="true">https://esmorang.dev/kb/welcome-and-roadmap</guid>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate>
+      <category>实践索引</category>
+      <description>ESMORANG 亲手跑通的实操教程与避坑目录，持续更新。</description>
+    </item>
+  </channel>
+</rss>
