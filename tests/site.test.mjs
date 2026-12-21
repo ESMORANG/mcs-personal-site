@@ -2909,3 +2909,55 @@ test("知识宝库新增 搭一个能长大的AI知识库 教程：8 张脱敏�
     assert.equal(html.includes(forbidden), false, `页面包含禁用词、原模板痕迹或敏感信息: ${forbidden}`);
   }
 });
+
+test("Cloudflare Web Analytics 放行策略：仅放行 static.cloudflareinsights.com，不放宽其他 CSP 指令", () => {
+  const beaconOrigin = "https://static.cloudflareinsights.com";
+  const collectHtml = (dir) => {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        out.push(...collectHtml(full));
+      } else if (entry.name.endsWith(".html")) {
+        out.push(path.relative(ROOT, full).split(path.sep).join("/"));
+      }
+    }
+    return out;
+  };
+  const htmlFiles = collectHtml(path.join(ROOT, "site")).sort();
+  assert.ok(htmlFiles.length >= 25, `应扫描全部 site/**/*.html 页面，当前仅 ${htmlFiles.length} 个`);
+
+  for (const rel of htmlFiles) {
+    const html = readUtf8(rel);
+    const csp = (html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/) || [])[1] || "";
+    assert.ok(csp, `${rel} 必须配置 CSP`);
+    const scriptSrc = (csp.match(/script-src[^;]+/) || [""])[0];
+    const scriptTokens = scriptSrc.split(/\s+/);
+    assert.ok(scriptTokens.includes(beaconOrigin), `${rel} script-src 必须放行 ${beaconOrigin}`);
+    assert.equal(scriptTokens.includes("'unsafe-inline'"), false, `${rel} script-src 不得包含 'unsafe-inline'`);
+    assert.equal(scriptTokens.includes("*"), false, `${rel} script-src 不得包含通配符`);
+    assert.equal(csp.includes("cloudflareinsights.com/cdn-cgi"), false, `${rel} 无需额外放行第三方上报域名`);
+    const connectSrc = (csp.match(/connect-src[^;]+/) || [""])[0];
+    if (connectSrc) {
+      assert.ok(connectSrc.split(/\s+/).includes("'self'"), `${rel} connect-src 必须允许同源 /cdn-cgi/rum`);
+    } else {
+      assert.ok(csp.includes("default-src 'self'"), `${rel} 未显式配置 connect-src 时须由 default-src 'self' 放行同源 /cdn-cgi/rum`);
+    }
+    assert.ok(csp.includes("object-src 'none'"), `${rel} 必须保留 object-src 'none'`);
+  }
+
+  assert.ok(readUtf8("kb-studio/build_kb.py").includes(beaconOrigin), "build_kb.py 模板必须保留信标放行");
+  assert.ok(readUtf8("card-studio/build_cards.py").includes(beaconOrigin), "build_cards.py 模板必须保留信标放行");
+
+  const treeWorkerSrc = readUtf8("worker/blessing-tree/src/index.js");
+  const treeCspLine = treeWorkerSrc.match(/"Content-Security-Policy":\s*`([^`]+)`/);
+  assert.ok(treeCspLine, "blessing-tree Worker 必须定义 CSP 响应头");
+  const treeScriptSrc = (treeCspLine[1].match(/script-src[^;]+/) || [""])[0];
+  assert.ok(treeScriptSrc.includes(beaconOrigin), "tree.esmorang.dev 独立页 CSP script-src 必须放行信标");
+  assert.equal(treeScriptSrc.includes("'unsafe-inline'"), false, "tree.esmorang.dev script-src 不得包含 'unsafe-inline'");
+  assert.ok(treeCspLine[1].includes("frame-ancestors 'none'"), "tree.esmorang.dev 必须保留 frame-ancestors 'none'");
+  assert.ok(treeCspLine[1].includes("connect-src 'self'"), "tree.esmorang.dev 必须保留同源 connect-src");
+
+  const headersRaw = readUtf8("site/_headers");
+  assert.ok(headersRaw.includes("Content-Security-Policy: frame-ancestors 'self'"), "site/_headers 保持仅限制 frame-ancestors");
+});

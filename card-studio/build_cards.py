@@ -684,7 +684,7 @@ def build_external_card_html(
         "img-src 'self' https://esmorang.dev data: blob:; "
         "style-src 'self' 'unsafe-inline' https://esmorang.dev; "
         "font-src 'self' https://esmorang.dev data:; "
-        "script-src 'self' https://esmorang.dev; "
+        "script-src 'self' https://esmorang.dev https://static.cloudflareinsights.com; "
         "connect-src 'self' https://esmorang.dev data: blob:;"
     )
     security_metas = (

@@ -1278,7 +1278,7 @@ export default {
           "X-Frame-Options": "DENY",
           "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
           "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-          "Content-Security-Policy": `default-src 'self' ${publicBase}; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob: ${publicBase}; style-src 'self' 'unsafe-inline' ${publicBase}; font-src 'self' ${publicBase} data:; script-src 'self' ${publicBase}; connect-src 'self' https://tree-api.esmorang.dev ${deliveryBase};`,
+          "Content-Security-Policy": `default-src 'self' ${publicBase}; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob: ${publicBase}; style-src 'self' 'unsafe-inline' ${publicBase}; font-src 'self' ${publicBase} data:; script-src 'self' ${publicBase} https://static.cloudflareinsights.com; connect-src 'self' https://tree-api.esmorang.dev ${deliveryBase};`,
         };
         if (!res.ok || !data.ok || !data.tree) {
           return new Response(method === "HEAD" ? null : renderNotFoundPage(publicBase), { status: 404, headers: htmlHeaders });
