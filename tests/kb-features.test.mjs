@@ -302,21 +302,27 @@ test("知识宝库功能集成与评论区下线回归：全文搜索索引、�
     assert.equal(csp.includes("kb-api.esmorang.dev"), false, `${rel} 不应放行 kb-api.esmorang.dev`);
   }
 
-  // 4. KB index page: popular panel + view badges + connect-src kb-api ONLY (no giscus)
+  // 4. KB index page: refined popular panel (rank + title ONLY, zero public view numbers) + connect-src kb-api
   const kbIndexHtml = readUtf8("site/kb/index.html");
   assert.ok(kbIndexHtml.includes('id="kb-popular"'), "/kb/index.html 应包含热门文章榜");
   assert.ok(kbIndexHtml.includes('id="kb-popular-list"'), "/kb/index.html 应包含热门文章列表");
-  assert.ok(kbIndexHtml.includes("data-kb-views="), "/kb/index.html 卡片应包含阅读量展示槽");
+  assert.ok(kbIndexHtml.includes("kb-popular-item is-lead"), "/kb/index.html 热门榜首位应采用领衔排布");
+  assert.ok(kbIndexHtml.includes("kb-popular-rank is-gold"), "/kb/index.html 热门榜第 1 名应使用古铜金徽章");
+  assert.ok(kbIndexHtml.includes("kb-popular-rank is-cobalt"), "/kb/index.html 热门榜第 2-3 名应使用钴蓝徽章");
+  assert.equal(kbIndexHtml.includes("data-kb-views="), false, "/kb/index.html 列表卡片不应展示阅读量数字");
+  assert.equal(kbIndexHtml.includes("data-kb-pop-views="), false, "/kb/index.html 热门榜不应展示阅读量数字");
+  assert.equal(kbIndexHtml.includes("kb-popular-views"), false, "/kb/index.html 热门榜不应包含阅读数字节点");
   assert.ok(kbIndexHtml.includes('class="kb-match-snippet"'), "/kb/index.html 卡片应包含正文命中摘要槽");
   const kbIndexCsp = (kbIndexHtml.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/) || [])[1] || "";
   assert.ok(kbIndexCsp.includes("connect-src 'self' https://kb-api.esmorang.dev;"), "/kb/index.html 仅放行 kb-api connect-src");
   assert.equal(kbIndexCsp.includes("giscus.app"), false, "/kb/index.html 不应放行 giscus.app");
 
-  // 5. KB article pages: article views kept; comments/Giscus/Discussions completely removed + minimal CSP
+  // 5. KB article pages: silent background tracking kept; NO public view count display & NO comments + minimal CSP
   for (const post of manifest.posts) {
     const html = readUtf8(`site/kb/${post.slug}.html`);
-    assert.ok(html.includes(`data-kb-article-slug="${post.slug}"`), `${post.slug} 应标记文章 slug`);
-    assert.ok(html.includes(`data-kb-article-views="${post.slug}"`), `${post.slug} 元信息栏应包含阅读量槽`);
+    assert.ok(html.includes(`data-kb-article-slug="${post.slug}"`), `${post.slug} 应保留后台统计所需的文章 slug 标记`);
+    assert.equal(html.includes("data-kb-article-views="), false, `${post.slug} 元信息栏不应展示阅读量数字`);
+    assert.equal(html.includes("kb-meta-views"), false, `${post.slug} 不应包含阅读量展示节点`);
     assert.equal(html.includes("kb-comments"), false, `${post.slug} 不应包含评论区容器`);
     assert.equal(html.includes("giscus"), false, `${post.slug} 不应残留 giscus 引用`);
     assert.equal(html.includes("discussions/categories/announcements"), false, `${post.slug} 不应包含跳转 Discussions 按钮`);
@@ -331,10 +337,17 @@ test("知识宝库功能集成与评论区下线回归：全文搜索索引、�
     assert.equal(csp.includes("*"), false, `${post.slug} CSP 不应出现通配符`);
   }
 
-  // 6. Giscus theme, JS mounting code, CSS rules, and _headers rules cleanly removed
+  // 6. Silent view tracking & popular sorting kept in kb.js; zero public count formatting or giscus residue
+  const kbJs = readUtf8("site/kb/kb.js");
+  assert.ok(kbJs.includes(`${"https://kb-api.esmorang.dev"}`), "kb.js 应继续连接后台统计接口");
+  assert.ok(kbJs.includes('method: "POST"'), "kb.js 应保留文章页后台静默阅读上报");
+  assert.equal(kbJs.includes("data-kb-views"), false, "kb.js 不应向页面渲染列表阅读量数字");
+  assert.equal(kbJs.includes("data-kb-article-views"), false, "kb.js 不应向页面渲染文章阅读量数字");
+  assert.equal(kbJs.includes("阅读："), false, "kb.js 不应拼接公开阅读量文案");
+  assert.equal(kbJs.includes(" 阅读`"), false, "kb.js 不应拼接公开阅读量数字后缀");
   assert.equal(fs.existsSync(path.join(ROOT, "site/kb/giscus-theme.css")), false, "site/kb/giscus-theme.css 应已删除");
-  assert.equal(readUtf8("site/kb/kb.js").includes("giscus"), false, "site/kb/kb.js 不应残留 giscus 逻辑");
-  assert.equal(readUtf8("site/kb/kb.js").includes("kb-comments"), false, "site/kb/kb.js 不应残留 kb-comments 逻辑");
+  assert.equal(kbJs.includes("giscus"), false, "site/kb/kb.js 不应残留 giscus 逻辑");
+  assert.equal(kbJs.includes("kb-comments"), false, "site/kb/kb.js 不应残留 kb-comments 逻辑");
   assert.equal(readUtf8("site/styles.css").includes(".kb-comments"), false, "site/styles.css 不应残留 .kb-comments 样式");
   assert.equal(readUtf8("kb-studio/build_kb.py").includes("giscus"), false, "build_kb.py 不应残留 giscus 配置");
   const headersRaw = readUtf8("site/_headers");

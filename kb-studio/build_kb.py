@@ -37,8 +37,8 @@ DEFAULT_OG_IMAGE = "/assets/og-default.png"
 DEFAULT_OG_ALT = "ESMORANG · 实践教程、AI 工作流与个人工坊"
 RSS_FEED_URL = f"{SITE_ORIGIN}/kb/feed.xml"
 
-STYLE_VERSION = "20261221a"
-SCRIPT_VERSION = "20261221b"
+STYLE_VERSION = "20261221b"
+SCRIPT_VERSION = "20261221c"
 KB_VIEWS_API = "https://kb-api.esmorang.dev"
 
 
@@ -660,7 +660,6 @@ def build() -> None:
           <span>发布：{html.escape(str(post["date"]))}</span>
           <span>更新：{html.escape(str(post["updated"]))}</span>
           <span>状态：{html.escape(str(post["status"]))}</span>
-          <span class="kb-meta-views" data-kb-article-views="{html.escape(str(post["slug"]))}" hidden></span>
           <div class="kb-tag-list">{tags_html}</div>
         </div>
       </div>
@@ -759,11 +758,19 @@ def build() -> None:
 
     popular_items_html = []
     for rank_idx, p in enumerate(posts[:5], start=1):
+        item_cls = "kb-popular-item is-lead" if rank_idx == 1 else "kb-popular-item"
+        rank_cls = (
+            "kb-popular-rank is-gold"
+            if rank_idx == 1
+            else ("kb-popular-rank is-cobalt" if rank_idx <= 3 else "kb-popular-rank")
+        )
         popular_items_html.append(
-            f"""<li class="kb-popular-item" data-kb-pop-slug="{html.escape(str(p['slug']))}">
-              <span class="kb-popular-rank">{rank_idx:02d}</span>
-              <a class="kb-popular-link" href="{p['url']}">{html.escape(str(p['title']))}</a>
-              <span class="kb-popular-views" data-kb-pop-views="{html.escape(str(p['slug']))}"></span>
+            f"""<li class="{item_cls}" data-kb-pop-slug="{html.escape(str(p['slug']))}">
+              <a class="kb-popular-link" href="{p['url']}">
+                <span class="{rank_cls}">{rank_idx:02d}</span>
+                <span class="kb-popular-title">{html.escape(str(p['title']))}</span>
+                <span class="kb-popular-arrow" aria-hidden="true">→</span>
+              </a>
             </li>"""
         )
 
@@ -776,10 +783,7 @@ def build() -> None:
             f"""<article class="kb-card" data-kb-slug="{html.escape(str(p['slug']))}" data-kb-category="{html.escape(str(p['category']))}" data-kb-search="{html.escape(search_hay)}">
             <div class="kb-card-top">
               <span class="kb-cat-badge">{html.escape(str(p['category']))}</span>
-              <div class="kb-card-meta">
-                <span class="kb-views-badge" data-kb-views="{html.escape(str(p['slug']))}" hidden></span>
-                <span class="kb-date">{html.escape(str(p['date']))}</span>
-              </div>
+              <span class="kb-date">{html.escape(str(p['date']))}</span>
             </div>
             <h2><a href="{p['url']}">{html.escape(str(p['title']))}</a></h2>
             <p>{html.escape(str(p['summary']))}</p>

@@ -116,13 +116,7 @@
     }
   }
 
-  // 2. Real View Counts & Popular Ranking (kb-api.esmorang.dev)
-  function formatViews(count) {
-    const n = Number(count);
-    if (!Number.isFinite(n) || n < 0) return "";
-    return `${n.toLocaleString("zh-CN")} 阅读`;
-  }
-
+  // 2. Popular Ranking & Silent Real View Tracking (kb-api.esmorang.dev; no public numbers shown)
   function renderPopularList(popularEntries) {
     const popularList = document.getElementById("kb-popular-list");
     if (!popularList || !kbGrid || !Array.isArray(popularEntries)) return;
@@ -154,30 +148,40 @@
 
     popularList.textContent = "";
     ranked.forEach((item, idx) => {
+      const rank = idx + 1;
       const li = document.createElement("li");
-      li.className = "kb-popular-item";
+      li.className = rank === 1 ? "kb-popular-item is-lead" : "kb-popular-item";
       li.dataset.kbPopSlug = item.slug;
-
-      const rankEl = document.createElement("span");
-      rankEl.className = idx < 3 ? "kb-popular-rank is-top" : "kb-popular-rank";
-      rankEl.textContent = String(idx + 1).padStart(2, "0");
 
       const a = document.createElement("a");
       a.className = "kb-popular-link";
       a.href = item.url;
-      a.textContent = item.title;
 
-      const viewsEl = document.createElement("span");
-      viewsEl.className = "kb-popular-views";
-      viewsEl.dataset.kbPopViews = item.slug;
-      viewsEl.textContent = formatViews(item.views);
+      const rankEl = document.createElement("span");
+      rankEl.className =
+        rank === 1
+          ? "kb-popular-rank is-gold"
+          : rank <= 3
+            ? "kb-popular-rank is-cobalt"
+            : "kb-popular-rank";
+      rankEl.textContent = String(rank).padStart(2, "0");
 
-      li.append(rankEl, a, viewsEl);
+      const titleEl = document.createElement("span");
+      titleEl.className = "kb-popular-title";
+      titleEl.textContent = item.title;
+
+      const arrowEl = document.createElement("span");
+      arrowEl.className = "kb-popular-arrow";
+      arrowEl.setAttribute("aria-hidden", "true");
+      arrowEl.textContent = "→";
+
+      a.append(rankEl, titleEl, arrowEl);
+      li.appendChild(a);
       popularList.appendChild(li);
     });
   }
 
-  async function initKbListViews() {
+  async function initKbPopularRanking() {
     if (!kbGrid) return;
     try {
       const res = await fetch(`${KB_VIEWS_API}/api/views`, {
@@ -186,15 +190,7 @@
       });
       if (!res.ok) return;
       const data = await res.json();
-      if (!data || !data.ok || !data.views) return;
-
-      document.querySelectorAll("[data-kb-views]").forEach((badge) => {
-        const slug = badge.getAttribute("data-kb-views") || "";
-        if (Object.prototype.hasOwnProperty.call(data.views, slug)) {
-          badge.textContent = formatViews(data.views[slug]);
-          badge.hidden = false;
-        }
-      });
+      if (!data || !data.ok) return;
 
       if (Array.isArray(data.popular)) {
         renderPopularList(data.popular);
@@ -208,27 +204,6 @@
     const mainEl = document.querySelector("main[data-kb-article-slug]");
     const slug = mainEl ? (mainEl.getAttribute("data-kb-article-slug") || "").trim() : "";
     if (!slug) return;
-
-    const viewsEl = document.querySelector(`[data-kb-article-views="${slug}"]`);
-
-    const renderCount = (count) => {
-      if (!viewsEl) return;
-      const n = Number(count);
-      if (!Number.isFinite(n) || n < 0) return;
-      viewsEl.textContent = `阅读：${n.toLocaleString("zh-CN")}`;
-      viewsEl.hidden = false;
-    };
-
-    // Fetch current count immediately for display
-    fetch(`${KB_VIEWS_API}/api/views/${encodeURIComponent(slug)}`, {
-      method: "GET",
-      mode: "cors",
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && data.ok) renderCount(data.views);
-      })
-      .catch(() => {});
 
     // Skip automated browsers on client side (server enforces independent checks too)
     if (navigator.webdriver === true) return;
@@ -275,7 +250,6 @@
         if (!res.ok) return;
         const data = await res.json();
         if (data && data.ok) {
-          renderCount(data.views);
           try {
             localStorage.setItem(cooldownKey, String(Date.now()));
           } catch {}
@@ -312,7 +286,7 @@
     }
   }
 
-  initKbListViews();
+  initKbPopularRanking();
   initArticleViewTracking();
 
   // 3. Code block one-click copy on article pages
