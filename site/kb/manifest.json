@@ -1,11 +1,29 @@
 {
-  "count": 7,
+  "count": 8,
   "categories": [
     "AI 工作流",
     "实践索引",
     "开源工具"
   ],
   "posts": [
+    {
+      "slug": "ai-knowledge-base",
+      "title": "搭一个能长大的AI知识库",
+      "category": "AI 工作流",
+      "tags": [
+        "AI知识库",
+        "Markdown",
+        "AGENTS.md",
+        "Skill",
+        "Git同步",
+        "实践教程"
+      ],
+      "date": "2026-12-21",
+      "updated": "2026-12-21",
+      "summary": "记录我连续使用近6个月的纯Markdown个人AI知识库实测数据（472个文件、260篇Markdown、198条日志、85次Git提交、14个Skill），提供零下载现场建库提示词、干净11文件起步包和8张脱敏实拍图。",
+      "status": "已发布",
+      "url": "/kb/ai-knowledge-base.html"
+    },
     {
       "slug": "ai-coding-secret-ci-gate",
       "title": "AI编程防泄漏和CI门禁",

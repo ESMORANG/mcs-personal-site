@@ -2808,3 +2808,104 @@ test("知识宝库新增 AI编程防泄漏和CI门禁 教程：7 张脱敏实拍
     assert.equal(html.includes(forbidden), false, `页面包含禁用词或敏感信息: ${forbidden}`);
   }
 });
+
+test("知识宝库新增 搭一个能长大的AI知识库 教程：8 张脱敏实拍图、11 文件干净起步包、短标题、无原课程痕迹与索引站点地图同步", () => {
+  const mdRel = "kb-studio/posts/09-ai-knowledge-base.md";
+  const htmlRel = "site/kb/ai-knowledge-base.html";
+  const zipRel = "site/kb/assets/ai-knowledge-base/ai-kb-starter.zip";
+  assert.ok(fs.existsSync(path.join(ROOT, mdRel)), `缺少源码文件: ${mdRel}`);
+  assert.ok(fs.existsSync(path.join(ROOT, htmlRel)), `缺少构建产物: ${htmlRel}`);
+  assert.ok(fs.existsSync(path.join(ROOT, zipRel)), `缺少干净起步包: ${zipRel}`);
+
+  const md = readUtf8(mdRel);
+  const html = readUtf8(htmlRel);
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  const kbIndex = readUtf8("site/kb/index.html");
+  const roadmapHtml = readUtf8("site/kb/welcome-and-roadmap.html");
+  const sitemap = readUtf8("site/sitemap.xml");
+
+  const expectedTitle = "搭一个能长大的AI知识库";
+  const post = manifest.posts.find((p) => p.slug === "ai-knowledge-base");
+  assert.ok(post, "kb/manifest.json 应收录 ai-knowledge-base");
+  assert.equal(post.title, expectedTitle, "manifest 标题应保持简短准确");
+  assert.ok(post.title.length <= 16, `标题过长: ${post.title}`);
+  assert.ok(
+    kbIndex.includes(`<h2><a href="/kb/ai-knowledge-base.html">${expectedTitle}</a></h2>`),
+    "知识宝库首页应渲染新教程卡片"
+  );
+  assert.ok(html.includes(`<h1>${expectedTitle}</h1>`), "文章页 H1 应同步标题");
+  assert.ok(roadmapHtml.includes("/kb/ai-knowledge-base.html"), "知识宝库目录页应同步收录新教程链接");
+  assert.ok(sitemap.includes("https://esmorang.dev/kb/ai-knowledge-base.html"), "sitemap.xml 应收录新教程 URL");
+  assert.ok(
+    html.includes('href="/kb/assets/ai-knowledge-base/ai-kb-starter.zip"'),
+    "文章页应提供干净起步包下载链接"
+  );
+
+  // 8 张真实脱敏截图均存在且在文章页中启用灯箱缩放
+  const expectedAssets = [
+    "01-kb-real-tree.png",
+    "02-git-stats-and-sync.png",
+    "03-starter-template-tree.png",
+    "04-ai-interview-init.png",
+    "05-init-verify-output.png",
+    "06-log-and-memory-rules.png",
+    "07-growth-11-to-470.png",
+    "08-output-zone-showcase.png",
+  ];
+  for (const name of expectedAssets) {
+    const assetRel = `site/kb/assets/ai-knowledge-base/${name}`;
+    assert.ok(fs.existsSync(path.join(ROOT, assetRel)), `缺少构建配图: ${assetRel}`);
+    assert.ok(
+      html.includes(`class="kb-zoomable" src="/kb/assets/ai-knowledge-base/${name}"`),
+      `文章页应引用并启用放大查看: ${name}`
+    );
+  }
+
+  // 验证起步包 zip 字节有效且非空
+  const zipBuf = fs.readFileSync(path.join(ROOT, zipRel));
+  assert.ok(zipBuf.length > 2000 && zipBuf.subarray(0, 2).toString("ascii") === "PK", "ai-kb-starter.zip 应为有效 zip 压缩包");
+
+  // 关键实测数字与实操要点
+  for (const required of [
+    "472个业务文件",
+    "260篇",
+    "198条",
+    "85次",
+    "14个",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "BOOT_MIN.md",
+    "SKILL_ROUTER.md",
+    "ai-kb-starter.zip",
+  ]) {
+    assert.ok(md.includes(required), `源码缺少关键实操要点: ${required}`);
+  }
+
+  // 无垫话、无 AI 八股/俚语、无原课程模板包痕迹、严格脱敏
+  for (const forbidden of [
+    "丑话说在前头",
+    "话先说在前头",
+    "先泼盆冷水",
+    "由此可见",
+    "综上所述",
+    "赋能",
+    "抓手",
+    "兜底",
+    "V1.5",
+    "最小模板包",
+    "原课程",
+    "原搭建指南",
+    "@qq.com",
+    "@gmail.com",
+    "card.esmorang.dev",
+    "card-api.esmorang.dev",
+    "cards.esmorang.dev",
+    "mcs-card-orders",
+    "orders_registry",
+    "invites_registry",
+    "/Users/esmorang",
+  ]) {
+    assert.equal(md.includes(forbidden), false, `源码包含禁用词、原模板痕迹或敏感信息: ${forbidden}`);
+    assert.equal(html.includes(forbidden), false, `页面包含禁用词、原模板痕迹或敏感信息: ${forbidden}`);
+  }
+});
