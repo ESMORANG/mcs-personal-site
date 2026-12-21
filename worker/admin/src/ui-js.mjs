@@ -1,8 +1,20 @@
 export const DASHBOARD_JS = `const state = {
   days: 7,
   loading: false,
+  loadSeq: 0,
+  abortCtrl: null,
+  importing: false,
   data: null,
 };
+
+function isSafeHttpsUrl(raw) {
+  try {
+    const u = new URL(String(raw || ""));
+    return u.protocol === "https:" && (u.hostname === "esmorang.dev" || u.hostname.endsWith(".esmorang.dev"));
+  } catch {
+    return false;
+  }
+}
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -301,7 +313,7 @@ function renderKb(kb) {
         el("div", { class: "rank-title-row" }, [
           el("a", {
             class: "rank-title",
-            href: art.url,
+            href: isSafeHttpsUrl(art.url) ? art.url : "https://esmorang.dev/kb/",
             target: "_blank",
             rel: "noopener noreferrer",
             text: art.title,
@@ -398,7 +410,7 @@ function renderHub(hub) {
         el("span", { class: \`task-badge task-\${t.status}\`, text: t.status }),
         el("a", {
           class: "task-title",
-          href: t.url,
+          href: isSafeHttpsUrl(t.url) ? t.url : "https://hub.esmorang.dev/",
           target: "_blank",
           rel: "noopener noreferrer",
           text: t.title,
@@ -476,6 +488,10 @@ function renderLedger(ledger, redeem) {
       onclick: async () => {
         if (!confirm(\`确定删除 \${entry.entryDate} 的记账记录？\`)) return;
         const r = await fetch(\`/api/linlin/ledger/\${entry.id}\`, { method: "DELETE" });
+        if (r.status === 401) {
+          location.reload();
+          return;
+        }
         const j = await r.json().catch(() => ({}));
         if (r.ok && j.ok) {
           renderLedger(j, state.data?.redeem);
@@ -511,19 +527,29 @@ function showLedgerMsg(text, isErr) {
 }
 
 async function loadOverview() {
-  if (state.loading) return;
+  if (state.abortCtrl) {
+    try { state.abortCtrl.abort(); } catch {}
+  }
+  const mySeq = ++state.loadSeq;
+  const ctrl = new AbortController();
+  state.abortCtrl = ctrl;
   state.loading = true;
   const btn = $("#refresh-btn");
   btn.textContent = "同步中…";
   btn.disabled = true;
 
   try {
-    const res = await fetch(\`/api/overview?days=\${state.days}\`, { headers: { Accept: "application/json" } });
+    const res = await fetch(\`/api/overview?days=\${state.days}\`, {
+      headers: { Accept: "application/json" },
+      signal: ctrl.signal,
+    });
+    if (mySeq !== state.loadSeq) return;
     if (res.status === 401) {
       location.reload();
       return;
     }
     const data = await res.json();
+    if (mySeq !== state.loadSeq) return;
     state.data = data;
     renderAnalytics(data.analytics);
     renderKb(data.kb);
@@ -532,11 +558,16 @@ async function loadOverview() {
     const ts = new Date(data.generatedAt || Date.now());
     $("#last-updated").textContent = \`最近同步：\${ts.toLocaleTimeString("zh-CN", { hour12: false })}\`;
   } catch (err) {
+    if (err && err.name === "AbortError") return;
+    if (mySeq !== state.loadSeq) return;
     $("#last-updated").textContent = "同步失败：" + String(err?.message || err);
   } finally {
-    state.loading = false;
-    btn.textContent = "刷新";
-    btn.disabled = false;
+    if (mySeq === state.loadSeq) {
+      state.loading = false;
+      state.abortCtrl = null;
+      btn.textContent = "刷新";
+      btn.disabled = false;
+    }
   }
 }
 
@@ -576,6 +607,10 @@ function init() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (r.status === 401) {
+        location.reload();
+        return;
+      }
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ok) {
         $("#f-gross").value = "";
@@ -594,23 +629,38 @@ function init() {
   });
 
   $("#bulk-import-btn").addEventListener("click", async () => {
+    if (state.importing) return;
     const text = $("#bulk-text").value.trim();
     if (!text) {
       showLedgerMsg("请先粘贴 CSV/表格行", true);
       return;
     }
-    const r = await fetch("/api/linlin/ledger/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) {
-      $("#bulk-text").value = "";
-      renderLedger(j, state.data?.redeem);
-      showLedgerMsg(\`成功导入 \${j.inserted} 条流水\`, false);
-    } else {
-      showLedgerMsg(j.error || "导入失败", true);
+    const importBtn = $("#bulk-import-btn");
+    state.importing = true;
+    importBtn.disabled = true;
+    try {
+      const r = await fetch("/api/linlin/ledger/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (r.status === 401) {
+        location.reload();
+        return;
+      }
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) {
+        $("#bulk-text").value = "";
+        renderLedger(j, state.data?.redeem);
+        showLedgerMsg(\`成功导入 \${j.inserted} 条流水\`, false);
+      } else {
+        showLedgerMsg(j.error || "导入失败", true);
+      }
+    } catch (err) {
+      showLedgerMsg("网络错误：" + String(err?.message || err), true);
+    } finally {
+      state.importing = false;
+      importBtn.disabled = false;
     }
   });
 

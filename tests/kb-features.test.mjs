@@ -16,6 +16,7 @@ const readUtf8 = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 function createMockSqlStorage() {
   const articleViews = new Map();
   const viewDedupe = new Map();
+  const slugIpDedupe = new Map();
   const ipRateLimit = new Map();
 
   return {
@@ -42,6 +43,24 @@ function createMockSqlStorage() {
         for (const [k, exp] of viewDedupe.entries()) {
           if (exp <= now) viewDedupe.delete(k);
         }
+        return { toArray: () => [] };
+      }
+      if (q === "DELETE FROM slug_ip_dedupe WHERE expires_at <= ?") {
+        const now = params[0];
+        for (const [k, rec] of slugIpDedupe.entries()) {
+          if (rec.expiresAt <= now) slugIpDedupe.delete(k);
+        }
+        return { toArray: () => [] };
+      }
+      if (q.startsWith("SELECT count FROM slug_ip_dedupe WHERE slug = ? AND ip_hash = ? AND expires_at > ?")) {
+        const key = `${params[0]}|${params[1]}`;
+        const rec = slugIpDedupe.get(key);
+        return { toArray: () => (rec && rec.expiresAt > params[2] ? [{ count: rec.count }] : []) };
+      }
+      if (q.startsWith("INSERT INTO slug_ip_dedupe")) {
+        const key = `${params[0]}|${params[1]}`;
+        const prev = slugIpDedupe.get(key);
+        slugIpDedupe.set(key, { count: (prev ? prev.count : 0) + 1, expiresAt: params[2] });
         return { toArray: () => [] };
       }
       if (q.startsWith("DELETE FROM ip_rate_limit WHERE")) {
@@ -258,6 +277,42 @@ test("知识宝库阅读量 Worker：真实计次、6小时去重、IPv6 /64 归
   assert.equal(listData.views["academic-report-deai-guide"], 0);
   assert.equal(extractUaFamily("Mozilla/5.0 (Macintosh; Intel Mac OS X) Chrome/131.0"), "mac:chrome");
   assert.equal(detectBotOrPrefetch(new Request("https://kb-api.esmorang.dev/", { headers: { "User-Agent": "curl/8.7" } })).blocked, true);
+
+  // 8. Anti-pumping hardening: rotating Accept-Language cannot bypass dedupe, and rotating UA on one slug is capped at 2 per IP/64
+  const pumpEnv = createWorkerEnv({ MAX_COUNTED_PER_IP_HOUR: "15", MAX_POSTS_PER_IP_TEN_MIN: "30" });
+  const pumpIp = "198.51.100.200";
+  const lang1 = await (await worker.fetch(makeViewPost("welcome-and-roadmap", { ip: pumpIp, extraHeaders: { "Accept-Language": "en-US" } }), pumpEnv)).json();
+  const lang2 = await (await worker.fetch(makeViewPost("welcome-and-roadmap", { ip: pumpIp, extraHeaders: { "Accept-Language": "fr-FR" } }), pumpEnv)).json();
+  assert.equal(lang1.counted, true);
+  assert.equal(lang2.counted, false, "rotating Accept-Language must not bypass 6h dedupe");
+  assert.equal(lang2.deduped, true);
+
+  // Second distinct browser/OS on same NAT counts once (cap=2), third distinct browser on same slug from same IP is deduped
+  const nat2 = await (await worker.fetch(makeViewPost("welcome-and-roadmap", { ip: pumpIp, ua: uas[1] }), pumpEnv)).json();
+  const nat3 = await (await worker.fetch(makeViewPost("welcome-and-roadmap", { ip: pumpIp, ua: uas[2] }), pumpEnv)).json();
+  assert.equal(nat2.counted, true, "second distinct device behind NAT should count");
+  assert.equal(nat3.counted, false, "third distinct UA from same IP on same slug must be capped at 2 per 6h");
+  assert.equal(nat3.deduped, true);
+  assert.equal(nat3.views, 2);
+
+  // Cross-site Sec-Fetch-Site and mismatched article Referer are rejected with 403
+  const crossSiteRes = await worker.fetch(
+    makeViewPost("welcome-and-roadmap", { ip: "198.51.100.201", extraHeaders: { "Sec-Fetch-Site": "cross-site" } }),
+    pumpEnv
+  );
+  assert.equal(crossSiteRes.status, 403);
+  const wrongRefRes = await worker.fetch(
+    makeViewPost("welcome-and-roadmap", { ip: "198.51.100.202", referer: "https://esmorang.dev/kb/other-article" }),
+    pumpEnv
+  );
+  assert.equal(wrongRefRes.status, 403);
+
+  // Security headers & workers_dev disabled
+  assert.equal(firstRes.headers.get("X-Frame-Options"), "DENY");
+  assert.equal(firstRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+  const kbToml = readUtf8("worker/kb-views/wrangler.toml");
+  assert.match(kbToml, /^\s*workers_dev\s*=\s*false\s*$/m);
+  assert.match(kbToml, /^\s*preview_urls\s*=\s*false\s*$/m);
 });
 
 test("知识宝库功能集成与评论区下线回归：全文搜索索引、热门榜阅读量 UI、零评论区残留与最小 CSP", () => {

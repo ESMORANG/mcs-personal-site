@@ -62,9 +62,13 @@ export async function fetchCloudflareAnalytics(env, { days = 7, nowMs = Date.now
 
   const since = isoDateDaysAgo(windowDays, nowMs);
   const until = new Date(nowMs + 60_000).toISOString();
-  const siteFilter = siteTag ? `siteTag: "${siteTag.replace(/"/g, "")}",` : "";
+  const safeSiteTag = /^[a-zA-Z0-9_-]{1,64}$/.test(siteTag) ? siteTag : "";
+  const siteFilter = safeSiteTag ? `siteTag: $siteTag,` : "";
+  const queryVarDecl = safeSiteTag
+    ? "$accountTag: String!, $since: Time!, $until: Time!, $siteTag: String!"
+    : "$accountTag: String!, $since: Time!, $until: Time!";
 
-  const query = `query AdminWebAnalytics($accountTag: String!, $since: Time!, $until: Time!) {
+  const query = `query AdminWebAnalytics(${queryVarDecl}) {
     viewer {
       accounts(filter: { accountTag: $accountTag }) {
         daily: rumPageloadEventsAdaptiveGroups(
@@ -109,7 +113,9 @@ export async function fetchCloudflareAnalytics(env, { days = 7, nowMs = Date.now
         },
         body: JSON.stringify({
           query,
-          variables: { accountTag: accountId, since, until },
+          variables: safeSiteTag
+            ? { accountTag: accountId, since, until, siteTag: safeSiteTag }
+            : { accountTag: accountId, since, until },
         }),
       },
       7000,
@@ -245,12 +251,16 @@ export async function fetchKbRanking(env, { fetchImpl = fetch } = {}) {
       const views = Number(viewsMap[slug]) || 0;
       totalViews += views;
       const meta = metaBySlug.get(slug);
+      const rawUrl = typeof meta?.url === "string" ? meta.url.trim() : "";
+      const safePath = rawUrl.startsWith("/") && !rawUrl.startsWith("//")
+        ? rawUrl
+        : `/kb/${encodeURIComponent(slug)}`;
       ranking.push({
         slug,
         title: String(meta?.title || slug),
         category: String(meta?.category || "知识库"),
         date: String(meta?.date || ""),
-        url: meta?.url ? `https://esmorang.dev${meta.url}` : `https://esmorang.dev/kb/${slug}`,
+        url: `https://esmorang.dev${safePath}`,
         views,
       });
     }

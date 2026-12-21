@@ -575,8 +575,8 @@ export class InviteRegistryDO {
         if (rec.used) {
           return jsonResponse({ ok: false, message: "认证码已核销" }, 409);
         }
-        if (reservationId && rec.pendingToken && !timingSafeEqual(String(reservationId), String(rec.pendingToken))) {
-          return jsonResponse({ ok: false, message: "预占令牌不匹配" }, 409);
+        if (!rec.pendingToken || !reservationId || !timingSafeEqual(String(reservationId), String(rec.pendingToken))) {
+          return jsonResponse({ ok: false, message: "预占令牌无效或已过期" }, 409);
         }
         rec.pending = false;
         rec.pendingToken = null;
@@ -985,6 +985,10 @@ export default {
     if (method !== "GET" && method !== "HEAD" && corsCtx.origin && !corsCtx.originAllowed) {
       return jsonResponse({ ok: false, message: "请求来源不被允许" }, 403, { Vary: "Origin" });
     }
+    const fetchSite = (request.headers.get("Sec-Fetch-Site") || "").trim().toLowerCase();
+    if (method !== "GET" && method !== "HEAD" && fetchSite === "cross-site") {
+      return jsonResponse({ ok: false, message: "禁止跨站写请求" }, 403, { Vary: "Origin" });
+    }
 
     try {
       const url = new URL(request.url);
@@ -1160,7 +1164,7 @@ export default {
 
         const treeUrl = `${deliveryBase}/${encodeURIComponent(createdData.code)}`;
         if (!reserveData.reusable) {
-          await inviteStub.fetch("https://invite.internal/internal/commit", {
+          const commitRes = await inviteStub.fetch("https://invite.internal/internal/commit", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1170,6 +1174,14 @@ export default {
               treeUrl,
             }),
           });
+          if (!commitRes.ok) {
+            const commitErr = await safeJson(commitRes);
+            return jsonResponse(
+              { ok: false, message: commitErr.message || "认证码核销冲突，请刷新后重试" },
+              commitRes.status || 409,
+              cors
+            );
+          }
         }
 
         return jsonResponse(

@@ -503,3 +503,166 @@ test("6. Admin UI neutral wording & mobile responsive layout regressions", async
   assert.ok(css.includes(".brand-row .btn-logout-mobile { display: none; }"), "desktop must hide mobile logout button");
   assert.ok(css.includes("font-size: 16px;"), "mobile inputs must use 16px to prevent iOS focus zoom");
 });
+
+test("7. Admin security audit regressions: CSRF, Content-Type, body limit, malformed cookie, nbf/date validation, 401 CSP hash & UI race guard", async () => {
+  clearJwksCache();
+  const { ADMIN_DO } = createMockLedgerDo();
+  const signer = await createRsaTestSigner("audit-key-1");
+  const nowSec = 1_780_000_000;
+  const nowMs = nowSec * 1000;
+  const env = {
+    ADMIN_DO,
+    ADMIN_VERIFY_TOKEN: "audit-bearer-token-99",
+    CF_ACCESS_TEAM_DOMAIN: "esmorang",
+    CF_ACCESS_AUD: "aud-audit-1",
+    CF_ACCESS_ALLOWED_EMAILS: "owner@example.com",
+  };
+  const jwksFetch = async (url) => {
+    if (String(url).includes("/cdn-cgi/access/certs")) {
+      return new Response(JSON.stringify(signer.jwks), { status: 200 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+  const validJwt = await signer.sign({
+    iss: "https://esmorang.cloudflareaccess.com",
+    aud: ["aud-audit-1"],
+    email: "owner@example.com",
+    sub: "u-audit",
+    exp: nowSec + 600,
+    nbf: nowSec - 10,
+  });
+
+  // 1. Malformed percent-encoded cookie must return clean 401 (never crash with 500 URIError)
+  const badCookieRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/", {
+      headers: { Cookie: "CF_Authorization=%E0%A4%A" },
+    }),
+    env,
+    { fetchImpl: jwksFetch, nowMs }
+  );
+  assert.equal(badCookieRes.status, 401);
+  // 401 HTML page CSP must include a sha256 style hash (never unsafe-inline) so inline 401 styles render cleanly
+  const unauthCsp = badCookieRes.headers.get("Content-Security-Policy") || "";
+  assert.match(unauthCsp, /style-src 'self' 'sha256-[A-Za-z0-9+/=]+'/, "401 page CSP should allow exact style hash");
+  assert.equal(unauthCsp.includes("unsafe-inline"), false);
+
+  // 2. Non-numeric nbf claim must be rejected
+  const badNbfJwt = await signer.sign({
+    iss: "https://esmorang.cloudflareaccess.com",
+    aud: ["aud-audit-1"],
+    email: "owner@example.com",
+    exp: nowSec + 600,
+    nbf: "not-a-number",
+  });
+  const badNbfRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/linlin/ledger", {
+      headers: { "CF-Access-JWT-Assertion": badNbfJwt },
+    }),
+    env,
+    { fetchImpl: jwksFetch, nowMs }
+  );
+  assert.equal(badNbfRes.status, 401);
+
+  // 3. Browser cookie session CSRF protection on POST / DELETE ledger routes
+  const csrfNoOrigin = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/linlin/ledger", {
+      method: "POST",
+      headers: { Cookie: `CF_Authorization=${validJwt}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ entryDate: "2026-12-21", ordersCount: 1, grossAmount: 100, netProfit: 20 }),
+    }),
+    env,
+    { fetchImpl: jwksFetch, nowMs }
+  );
+  assert.equal(csrfNoOrigin.status, 403, "cookie-authenticated POST without same-origin proof must be blocked");
+
+  const csrfCrossOrigin = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/linlin/ledger", {
+      method: "POST",
+      headers: {
+        Cookie: `CF_Authorization=${validJwt}`,
+        Origin: "https://evil.example",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ entryDate: "2026-12-21", ordersCount: 1, grossAmount: 100, netProfit: 20 }),
+    }),
+    env,
+    { fetchImpl: jwksFetch, nowMs }
+  );
+  assert.equal(csrfCrossOrigin.status, 403);
+
+  const csrfSameSiteSubdomain = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/linlin/ledger/1", {
+      method: "DELETE",
+      headers: {
+        Cookie: `CF_Authorization=${validJwt}`,
+        "Sec-Fetch-Site": "same-site",
+      },
+    }),
+    env,
+    { fetchImpl: jwksFetch, nowMs }
+  );
+  assert.equal(csrfSameSiteSubdomain.status, 403, "same-site sibling subdomain must not mutate admin ledger");
+
+  // text/plain form-post CSRF attempt must get 415 even with same-origin header
+  const textPlainRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/linlin/ledger", {
+      method: "POST",
+      headers: {
+        Cookie: `CF_Authorization=${validJwt}`,
+        Origin: "https://admin.esmorang.dev",
+        "Content-Type": "text/plain",
+      },
+      body: JSON.stringify({ entryDate: "2026-12-21", ordersCount: 1, grossAmount: 100, netProfit: 20 }),
+    }),
+    env,
+    { fetchImpl: jwksFetch, nowMs }
+  );
+  assert.equal(textPlainRes.status, 415);
+
+  // Oversized POST body rejected with 413
+  const bigBodyRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/linlin/ledger", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.ADMIN_VERIFY_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ entryDate: "2026-12-21", ordersCount: 1, grossAmount: 100, netProfit: 20, note: "a".repeat(5000) }),
+    }),
+    env,
+    { fetchImpl: jwksFetch, nowMs }
+  );
+  assert.equal(bigBodyRes.status, 413);
+
+  // Valid same-origin browser POST succeeds
+  const validSameOrigin = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/api/linlin/ledger", {
+      method: "POST",
+      headers: {
+        Cookie: `CF_Authorization=${validJwt}`,
+        Origin: "https://admin.esmorang.dev",
+        "Sec-Fetch-Site": "same-origin",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ entryDate: "2026-12-21", ordersCount: 1, grossAmount: 100, netProfit: 25 }),
+    }),
+    env,
+    { fetchImpl: jwksFetch, nowMs }
+  );
+  assert.equal(validSameOrigin.status, 201);
+
+  // 4. Impossible calendar dates must be rejected by ledger validator
+  assert.equal(validateLedgerEntry({ entryDate: "2026-02-31", ordersCount: 1, grossAmount: 10, netProfit: 5 }).ok, false);
+  assert.equal(validateLedgerEntry({ entryDate: "2026-13-01", ordersCount: 1, grossAmount: 10, netProfit: 5 }).ok, false);
+  assert.equal(validateLedgerEntry({ entryDate: "2026-02-28", ordersCount: 1, grossAmount: 10, netProfit: 5 }).ok, true);
+
+  // 5. Frontend JS has AbortController/loadSeq race guard and URL validation
+  const jsRes = await handleAdminFetch(
+    new Request("https://admin.esmorang.dev/app.js", { headers: { Authorization: `Bearer ${env.ADMIN_VERIFY_TOKEN}` } }),
+    env,
+    { nowMs }
+  );
+  const jsText = await jsRes.text();
+  assert.ok(jsText.includes("AbortController"), "loadOverview should abort stale range requests");
+  assert.ok(jsText.includes("isSafeHttpsUrl"), "admin UI should validate dynamic https URLs before setting href");
+});

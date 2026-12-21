@@ -1,6 +1,7 @@
 import {
   authenticateRequest,
   buildUnauthorizedHtml,
+  getUnauthorizedCsp,
   jsonResponse,
   normalizeTeamDomain,
   withSecurityHeaders,
@@ -18,6 +19,76 @@ import { FAVICON_SVG, renderDashboardHtml } from "./ui-html.mjs";
 import { DASHBOARD_JS } from "./ui-js.mjs";
 
 export { AdminLedgerDO };
+
+const MAX_LEDGER_ENTRY_BYTES = 4 * 1024;
+const MAX_LEDGER_IMPORT_BYTES = 64 * 1024;
+
+function validateAdminWriteRequest(request, url, auth, { requireJson = false } = {}) {
+  const origin = String(request.headers.get("Origin") || "").trim();
+  const fetchSite = String(request.headers.get("Sec-Fetch-Site") || "").trim().toLowerCase();
+
+  if (origin && origin !== url.origin) {
+    return { ok: false, status: 403, error: "forbidden_origin" };
+  }
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+    return { ok: false, status: 403, error: "forbidden_fetch_site" };
+  }
+  // Browser Zero Trust cookie sessions must prove same-origin on state-changing routes (CSRF defense)
+  if (auth?.method === "cloudflare_access") {
+    const sameOriginProven = origin === url.origin || fetchSite === "same-origin";
+    if (!sameOriginProven) {
+      return { ok: false, status: 403, error: "csrf_origin_required" };
+    }
+  }
+  if (requireJson) {
+    const contentType = String(request.headers.get("Content-Type") || "").trim().toLowerCase();
+    if (!/^application\/json(?:\s*;|$)/.test(contentType)) {
+      return { ok: false, status: 415, error: "unsupported_content_type" };
+    }
+  }
+  return { ok: true };
+}
+
+async function readBodyTextWithLimit(request, maxBytes) {
+  const declared = request.headers.get("Content-Length");
+  if (declared !== null) {
+    const n = Number(declared);
+    if (Number.isFinite(n) && n > maxBytes) {
+      return { ok: false, status: 413, error: "payload_too_large" };
+    }
+  }
+  if (!request.body) {
+    return { ok: false, status: 400, error: "empty_body" };
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          try {
+            await reader.cancel();
+          } catch {}
+          return { ok: false, status: 413, error: "payload_too_large" };
+        }
+        chunks.push(value);
+      }
+    }
+  } catch {
+    return { ok: false, status: 400, error: "invalid_body" };
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const ch of chunks) {
+    merged.set(ch, offset);
+    offset += ch.byteLength;
+  }
+  return { ok: true, text: new TextDecoder("utf-8").decode(merged) };
+}
 
 async function getLedgerFromDo(env) {
   if (!env?.ADMIN_DO) {
@@ -86,12 +157,13 @@ export async function handleAdminFetch(request, env, { fetchImpl = fetch, nowMs 
         { "WWW-Authenticate": 'Bearer realm="esmorang-admin"' }
       );
     }
+    const unauthCsp = await getUnauthorizedCsp();
     return withSecurityHeaders(
       new Response(buildUnauthorizedHtml(auth.accessConfigured), {
         status: 401,
         headers: { "Content-Type": "text/html; charset=utf-8" },
       }),
-      { isHtml: true }
+      { isHtml: true, cspOverride: unauthCsp }
     );
   }
 
@@ -170,24 +242,44 @@ export async function handleAdminFetch(request, env, { fetchImpl = fetch, nowMs 
   }
 
   if (url.pathname === "/api/linlin/ledger" && method === "POST") {
+    const writeCheck = validateAdminWriteRequest(request, url, auth, { requireJson: true });
+    if (!writeCheck.ok) {
+      return jsonResponse({ ok: false, error: writeCheck.error }, writeCheck.status);
+    }
+    if (!env?.ADMIN_DO) {
+      return jsonResponse({ ok: false, error: "ledger_unavailable" }, 503);
+    }
+    const bodyRead = await readBodyTextWithLimit(request, MAX_LEDGER_ENTRY_BYTES);
+    if (!bodyRead.ok) {
+      return jsonResponse({ ok: false, error: bodyRead.error }, bodyRead.status);
+    }
     const stub = env.ADMIN_DO.get(env.ADMIN_DO.idFromName("admin-ledger-v1"));
-    const bodyText = await request.text();
     const res = await stub.fetch("https://do.internal/internal/ledger", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: bodyText,
+      body: bodyRead.text,
     });
     const data = await res.json();
     return jsonResponse(data, res.status);
   }
 
   if (url.pathname === "/api/linlin/ledger/import" && method === "POST") {
+    const writeCheck = validateAdminWriteRequest(request, url, auth, { requireJson: true });
+    if (!writeCheck.ok) {
+      return jsonResponse({ ok: false, error: writeCheck.error }, writeCheck.status);
+    }
+    if (!env?.ADMIN_DO) {
+      return jsonResponse({ ok: false, error: "ledger_unavailable" }, 503);
+    }
+    const bodyRead = await readBodyTextWithLimit(request, MAX_LEDGER_IMPORT_BYTES);
+    if (!bodyRead.ok) {
+      return jsonResponse({ ok: false, error: bodyRead.error }, bodyRead.status);
+    }
     const stub = env.ADMIN_DO.get(env.ADMIN_DO.idFromName("admin-ledger-v1"));
-    const bodyText = await request.text();
     const res = await stub.fetch("https://do.internal/internal/ledger/import", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: bodyText,
+      body: bodyRead.text,
     });
     const data = await res.json();
     return jsonResponse(data, res.status);
@@ -195,6 +287,13 @@ export async function handleAdminFetch(request, env, { fetchImpl = fetch, nowMs 
 
   const ledgerDelMatch = url.pathname.match(/^\/api\/linlin\/ledger\/(\d+)$/);
   if (ledgerDelMatch && method === "DELETE") {
+    const writeCheck = validateAdminWriteRequest(request, url, auth, { requireJson: false });
+    if (!writeCheck.ok) {
+      return jsonResponse({ ok: false, error: writeCheck.error }, writeCheck.status);
+    }
+    if (!env?.ADMIN_DO) {
+      return jsonResponse({ ok: false, error: "ledger_unavailable" }, 503);
+    }
     const stub = env.ADMIN_DO.get(env.ADMIN_DO.idFromName("admin-ledger-v1"));
     const res = await stub.fetch(`https://do.internal/internal/ledger/${ledgerDelMatch[1]}`, {
       method: "DELETE",

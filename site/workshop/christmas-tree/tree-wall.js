@@ -1320,14 +1320,7 @@
       }
     });
 
-    document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    document.querySelectorAll(".modal-backdrop:not([hidden])").forEach((m) => {
-      m.hidden = true;
-    });
-  });
-
-  if (elSlots) {
+    if (elSlots) {
       elSlots.innerHTML = SLOT_COORDS.map((pos, idx) => {
         const globalSlot = pageStart + idx;
         const orn = slotMap.get(idx);

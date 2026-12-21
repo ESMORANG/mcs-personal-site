@@ -1415,7 +1415,14 @@ test("Cloudflare Pages 迁移配置：_headers 分层缓存合法、Pretty URLs 
   assert.ok(defaultBlock.lines.includes("X-Content-Type-Options: nosniff"), "/* 必须设置 X-Content-Type-Options: nosniff");
   assert.ok(defaultBlock.lines.includes("X-Frame-Options: SAMEORIGIN"), "/* 必须使用 SAMEORIGIN 以允许同源贺卡 iframe");
   assert.equal(headersRaw.includes("X-Frame-Options: DENY"), false, "_headers 严禁使用 DENY 误杀同源贺卡 iframe");
-  assert.equal(headersRaw.includes("camera=()"), false, "_headers 严禁禁用 camera 误杀星海圣诞树手势识别");
+  assert.ok(defaultBlock.lines.includes("Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()"), "全站默认 /* 应收紧 camera=()");
+  for (const treeRoute of ["/tree", "/tree.html"]) {
+    const tb = byPattern.get(treeRoute);
+    assert.ok(tb, `_headers 必须为 ${treeRoute} 单独配置摄像头放行`);
+    const detIdx = tb.lines.indexOf("! Permissions-Policy");
+    const ppIdx = tb.lines.findIndex((l) => l.startsWith("Permissions-Policy: camera=(self)"));
+    assert.ok(detIdx !== -1 && ppIdx > detIdx, `${treeRoute} 覆写 Permissions-Policy 前必须先 ! Permissions-Policy 并允许 camera=(self)`);
+  }
 
   const previewBlock = byPattern.get("https://:project.pages.dev/*");
   assert.ok(previewBlock && previewBlock.lines.includes("X-Robots-Tag: noindex"), "预览域必须配置 X-Robots-Tag: noindex 防搜索引擎重复收录");
@@ -3041,4 +3048,68 @@ test("全站 SEO 补强回归：消除 308↔canonical 冲突、补齐 OG/Twitte
   const headersRaw = readUtf8("site/_headers");
   assert.ok(headersRaw.includes("/assets/og-default.png"), "_headers 应配置 /assets/og-default.png 缓存");
   assert.ok(headersRaw.includes("/kb/feed.xml"), "_headers 应配置 /kb/feed.xml 缓存");
+});
+
+test("全站深度安全与逻辑审查回归：blessing-tree 预占提交校验/跨站拦截/workers_dev 关闭、tree-wall 无监听器泄漏与 shop/app 加固", async () => {
+  // 1. blessing-tree wrangler.toml disables workers_dev and preview_urls
+  const treeToml = readUtf8("worker/blessing-tree/wrangler.toml");
+  assert.match(treeToml, /^\s*workers_dev\s*=\s*false\s*$/m, "blessing-tree workers_dev 必须关闭");
+  assert.match(treeToml, /^\s*preview_urls\s*=\s*false\s*$/m, "blessing-tree preview_urls 必须关闭");
+
+  // 2. blessing-tree worker blocks Sec-Fetch-Site: cross-site on write routes and rejects empty/mismatched reservationId on commit
+  const treeWorkerMod = await import("../worker/blessing-tree/src/index.js");
+  const { InviteRegistryDO, sha256Hex } = treeWorkerMod;
+  const mem = new Map();
+  const invDo = new InviteRegistryDO(
+    {
+      storage: {
+        get: async (k) => mem.get(k),
+        put: async (k, v) => {
+          mem.set(k, structuredClone(v));
+        },
+      },
+    },
+    { INVITE_HMAC_SECRET: "audit-hmac-secret" }
+  );
+  const codeHash = await sha256Hex("SINGLE-AUDIT-01");
+  await invDo.fetch(
+    new Request("https://invite.internal/internal/seed", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ singleUseHashes: [codeHash] }),
+    })
+  );
+  // Attempting commit without prior reservation or empty reservationId must return 409
+  const badCommit = await invDo.fetch(
+    new Request("https://invite.internal/internal/commit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ codeHash, reservationId: "", treeCode: "ABCD1234", treeUrl: "https://tree.esmorang.dev/ABCD1234" }),
+    })
+  );
+  assert.equal(badCommit.status, 409, "无有效预占令牌时 commit 必须返回 409");
+
+  const crossSiteWrite = await treeWorkerMod.default.fetch(
+    new Request("https://tree-api.esmorang.dev/api/invite/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Sec-Fetch-Site": "cross-site" },
+      body: JSON.stringify({ code: "TEST" }),
+    }),
+    { ALLOWED_ORIGINS: "https://esmorang.dev" }
+  );
+  assert.equal(crossSiteWrite.status, 403, "Sec-Fetch-Site: cross-site 写请求必须被拦截");
+
+  // 3. tree-wall.js must only register Escape keydown listener once (never inside renderTreeStage)
+  const treeWallJs = readUtf8("site/workshop/christmas-tree/tree-wall.js");
+  const keydownMatches = treeWallJs.match(/document\.addEventListener\("keydown"/g) || [];
+  assert.equal(keydownMatches.length, 1, "tree-wall.js 全局 Escape keydown 监听器应仅注册一次，避免 renderTreeStage 泄漏");
+
+  // 4. shop.js enforces postMessage origin check, photo dataURL check, and pollInFlight concurrency lock
+  const shopJs = readUtf8("site/shop.js");
+  assert.ok(shopJs.includes("event.origin !== expectedOrigin"), "shop.js postMessage 监听应校验 event.origin");
+  assert.ok(shopJs.includes("let pollInFlight = false;"), "shop.js startOrderPolling 应具备并发锁");
+
+  // 5. kb.js validates article slug pattern before view tracking
+  const kbJs = readUtf8("site/kb/kb.js");
+  assert.ok(kbJs.includes("/^[a-z0-9-]{2,80}$/.test(slug)"), "kb.js 计次前应校验 slug 格式");
 });

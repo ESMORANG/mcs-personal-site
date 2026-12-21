@@ -909,3 +909,80 @@ test("redeem support entry & self-hosted guide screenshots: Telegram first, QQ b
     assert.equal(header.equals(pngMagic), true, `截图文件不是有效 PNG: ${src}`);
   }
 });
+
+test("redeem security audit regressions: orderIds/telemetry rate limits, unknown-IP non-bypass, redirect error & workers_dev disabled", async () => {
+  resetProxyRateLimits();
+
+  // 1. wrangler.toml must disable workers_dev and preview_urls
+  const toml = fs.readFileSync(path.join(rootDir, "worker/ai-redirect/wrangler.toml"), "utf8");
+  assert.match(toml, /^\s*workers_dev\s*=\s*false\s*$/m, "workers_dev must be false");
+  assert.match(toml, /^\s*preview_urls\s*=\s*false\s*$/m, "preview_urls must be false");
+
+  // 2. Upstream fetch must disable redirects (redirect: "error") to prevent SSRF via 30x
+  let capturedInit = null;
+  const mockOkFetch = async (_url, init) => {
+    capturedInit = init;
+    return new Response(JSON.stringify({ ok: true, orders: [] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  // 3. Missing CF-Connecting-IP must NOT bypass rate limiting on checkCard
+  for (let i = 0; i < 40; i++) {
+    const r = await handleFetch(
+      new Request("https://redeem.esmorang.dev/api/orders?checkCard=SUB3-TEST-1234"),
+      {},
+      mockOkFetch
+    );
+    assert.equal(r.status, 200);
+  }
+  assert.equal(capturedInit?.redirect, "error", "upstream fetch must set redirect: error");
+  const blockedNoIp = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/orders?checkCard=SUB3-TEST-1234"),
+    {},
+    mockOkFetch
+  );
+  assert.equal(blockedNoIp.status, 429, "missing CF-Connecting-IP must still hit rate limit bucket");
+
+  // 4. GET /api/geminipro?orderIds=... must be rate limited against bulk enumeration
+  resetProxyRateLimits();
+  for (let i = 0; i < 90; i++) {
+    const r = await handleFetch(
+      new Request("https://redeem.esmorang.dev/api/geminipro?orderIds=ord_1001", {
+        headers: { "CF-Connecting-IP": "198.51.100.77" },
+      }),
+      {},
+      mockOkFetch
+    );
+    assert.equal(r.status, 200);
+  }
+  const blockedOrderPoll = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/geminipro?orderIds=ord_1001", {
+      headers: { "CF-Connecting-IP": "198.51.100.77" },
+    }),
+    {},
+    mockOkFetch
+  );
+  assert.equal(blockedOrderPoll.status, 429, "orderIds polling must be rate limited");
+
+  // 5. GET /api/orders?realtimeStats=1 must be rate limited against upstream amplification
+  for (let i = 0; i < 90; i++) {
+    const r = await handleFetch(
+      new Request("https://redeem.esmorang.dev/api/orders?realtimeStats=1", {
+        headers: { "CF-Connecting-IP": "198.51.100.78" },
+      }),
+      {},
+      mockOkFetch
+    );
+    assert.equal(r.status, 200);
+  }
+  const blockedStats = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/orders?realtimeStats=1", {
+      headers: { "CF-Connecting-IP": "198.51.100.78" },
+    }),
+    {},
+    mockOkFetch
+  );
+  assert.equal(blockedStats.status, 429, "realtimeStats must be rate limited");
+});

@@ -422,14 +422,16 @@
       }
       emptyMsg.hidden = true;
 
-      matches.forEach((entry, idx) => {
+      let renderedIdx = 0;
+      matches.forEach((entry) => {
         const { post, snippet, tokens } = entry;
         if (!isSafeInternalUrl(post.url)) return;
+        const itemIdx = renderedIdx++;
 
         const li = document.createElement("li");
         li.className = "site-search-item";
         li.setAttribute("role", "option");
-        li.setAttribute("aria-selected", idx === 0 ? "true" : "false");
+        li.setAttribute("aria-selected", itemIdx === 0 ? "true" : "false");
 
         const link = document.createElement("a");
         link.className = "site-search-link";
@@ -454,7 +456,7 @@
 
         link.append(topRow, snippetEl);
         li.appendChild(link);
-        li.addEventListener("mouseenter", () => setActiveResult(idx));
+        li.addEventListener("mouseenter", () => setActiveResult(itemIdx));
         resultsList.appendChild(li);
       });
 

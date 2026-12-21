@@ -3,6 +3,8 @@ const UPSTREAM_TIMEOUT_MS = 25000;
 const MAX_POST_BODY_BYTES = 16 * 1024;
 const RATE_WINDOW_MS = 5 * 60 * 1000;
 const RATE_LIMIT_LOOKUP_MAX = 40;
+const RATE_LIMIT_POLL_MAX = 90;
+const RATE_LIMIT_TELEMETRY_MAX = 90;
 const RATE_LIMIT_WRITE_MAX = 120;
 const RATE_MAP_MAX_KEYS = 2000;
 
@@ -50,7 +52,6 @@ export function normalizeRateLimitIp(rawIp) {
 
 function checkEdgeRateLimit(request, scope, maxAllowed) {
   const ip = normalizeRateLimitIp(request.headers.get("CF-Connecting-IP") || "");
-  if (ip === "unknown") return true;
   const key = `${scope}:${ip}`;
   const now = Date.now();
   if (rateBuckets.size > RATE_MAP_MAX_KEYS) {
@@ -197,6 +198,7 @@ async function fetchUpstreamJson(targetUrl, init, fetchImpl = fetch) {
   try {
     const res = await fetchImpl(targetUrl, {
       ...init,
+      redirect: "error",
       signal: controller.signal,
       headers: {
         Accept: "application/json",
@@ -255,6 +257,12 @@ export async function handleApiOrders(request, env = {}, fetchImpl = fetch) {
   const upstreamUrl = new URL("/api/orders", upstreamBase);
 
   if (realtimeStats === "1") {
+    if (!checkEdgeRateLimit(request, "orders-stats", RATE_LIMIT_TELEMETRY_MAX)) {
+      return jsonResponse(
+        { success: false, error: "状态刷新过于频繁，请稍后再试" },
+        429,
+      );
+    }
     upstreamUrl.searchParams.set("realtimeStats", "1");
     upstreamUrl.searchParams.set("channel", "sub3");
   } else if (checkCard) {
@@ -312,6 +320,12 @@ export async function handleApiGeminiPro(
           400,
         );
       }
+      if (!checkEdgeRateLimit(request, "geminipro-mode", RATE_LIMIT_TELEMETRY_MAX)) {
+        return jsonResponse(
+          { success: false, error: "状态拉取过于频繁，请稍后再试" },
+          429,
+        );
+      }
       upstreamUrl.searchParams.set("mode", mode);
     } else if (q) {
       if (q.length < 4) {
@@ -340,6 +354,12 @@ export async function handleApiGeminiPro(
         return jsonResponse(
           { success: false, error: "orderIds 格式无效" },
           400,
+        );
+      }
+      if (!checkEdgeRateLimit(request, "geminipro-orderIds", RATE_LIMIT_POLL_MAX)) {
+        return jsonResponse(
+          { success: false, error: "进度轮询过于频繁，请稍后再试" },
+          429,
         );
       }
       upstreamUrl.searchParams.set("orderIds", cleanedIds.join(","));

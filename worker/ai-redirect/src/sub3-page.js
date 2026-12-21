@@ -1262,11 +1262,20 @@ const CLIENT_SCRIPT = `
     if (copyBtn) {
       var val = copyBtn.getAttribute("data-copy");
       var origLabel = copyBtn.getAttribute("data-copy-label") || "复制单号";
+      var copiedMini = false;
       try {
-        await navigator.clipboard.writeText(val);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(val);
+          copiedMini = true;
+        }
+      } catch (err) {}
+      if (!copiedMini) {
+        copiedMini = fallbackCopyText(val);
+      }
+      if (copiedMini) {
         copyBtn.textContent = "已复制";
         setTimeout(function () { copyBtn.textContent = origLabel; }, 1400);
-      } catch (err) {}
+      }
       return;
     }
 
@@ -1453,6 +1462,7 @@ const CLIENT_SCRIPT = `
 
   /* Timers: 1s sync countdown + ticker + 20s telemetry refresh */
   setInterval(function () {
+    if (document.hidden) return;
     var list = getDisplayedOrders();
     var hasActive = list.some(function (o) { return isActiveStatus(o.status); });
     var badge = $("syncBadge");
@@ -1470,12 +1480,16 @@ const CLIENT_SCRIPT = `
   }, 1000);
 
   setInterval(function () {
+    if (document.hidden) return;
     state.tickerIdx = (state.tickerIdx + 1) % TICKER_MESSAGES.length;
     var el = $("liveTickerText");
     if (el) el.textContent = TICKER_MESSAGES[state.tickerIdx];
   }, 3600);
 
-  setInterval(refreshTelemetry, 20000);
+  setInterval(function () {
+    if (document.hidden) return;
+    refreshTelemetry();
+  }, 20000);
 
   /* Support contact copy buttons */
   function fallbackCopyText(text) {

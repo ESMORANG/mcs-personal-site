@@ -28,13 +28,13 @@ export const BASE_SECURITY_HEADERS = {
 export const HTML_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
 
-export function withSecurityHeaders(response, { isHtml = false } = {}) {
+export function withSecurityHeaders(response, { isHtml = false, cspOverride = "" } = {}) {
   const headers = new Headers(response.headers);
   for (const [k, v] of Object.entries(BASE_SECURITY_HEADERS)) {
     headers.set(k, v);
   }
   if (isHtml) {
-    headers.set("Content-Security-Policy", HTML_CSP);
+    headers.set("Content-Security-Policy", cspOverride || HTML_CSP);
   }
   return new Response(response.body, {
     status: response.status,
@@ -91,7 +91,12 @@ export function parseCookie(cookieHeader, name) {
     if (idx === -1) continue;
     const k = part.slice(0, idx).trim();
     if (k === name) {
-      return decodeURIComponent(part.slice(idx + 1).trim());
+      const rawVal = part.slice(idx + 1).trim();
+      try {
+        return decodeURIComponent(rawVal);
+      } catch {
+        return "";
+      }
     }
   }
   return "";
@@ -187,8 +192,11 @@ export async function verifyAccessJwt(token, env, { fetchImpl = fetch, nowSec = 
   if (!Number.isFinite(Number(payload?.exp)) || Number(payload.exp) <= nowSec) {
     return { ok: false, reason: "token_expired" };
   }
-  if (payload?.nbf !== undefined && Number(payload.nbf) > nowSec + 60) {
-    return { ok: false, reason: "token_not_yet_valid" };
+  if (payload?.nbf !== undefined) {
+    const nbfNum = Number(payload.nbf);
+    if (!Number.isFinite(nbfNum) || nbfNum > nowSec + 60) {
+      return { ok: false, reason: "token_not_yet_valid" };
+    }
   }
 
   const allowedEmailsRaw = String(env?.CF_ACCESS_ALLOWED_EMAILS || "").trim();
@@ -289,6 +297,22 @@ export async function authenticateRequest(request, env, opts = {}) {
   };
 }
 
+const UNAUTHORIZED_CSS =
+  'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F6F5F0;color:#161B22;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;padding:24px;}' +
+  ".card{max-width:440px;width:100%;background:#FFFFFF;border:1px solid #DEDCD3;border-radius:14px;padding:28px 26px;box-shadow:0 8px 24px rgba(22,27,34,.05);}" +
+  ".tag{display:inline-block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9A7230;background:#F7F1E3;border:1px solid #E8D9B5;padding:3px 10px;border-radius:999px;margin-bottom:14px;}" +
+  "h1{margin:0 0 10px;font-size:20px;color:#161B22;}" +
+  "p{margin:0 0 18px;font-size:14px;line-height:1.65;color:#55606E;}" +
+  "a{display:inline-block;font-size:13px;color:#1E4D8C;text-decoration:none;border:1px solid #1E4D8C;padding:7px 14px;border-radius:8px;}";
+
+export async function getUnauthorizedCsp() {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(UNAUTHORIZED_CSS));
+  let bin = "";
+  for (const b of new Uint8Array(digest)) bin += String.fromCharCode(b);
+  const hash = btoa(bin);
+  return HTML_CSP.replace("style-src 'self'", `style-src 'self' 'sha256-${hash}'`);
+}
+
 export function buildUnauthorizedHtml(accessConfigured) {
   const desc = accessConfigured
     ? "该后台受 Cloudflare Zero Trust Access 保护，请通过管理员身份登录后访问。"
@@ -300,14 +324,7 @@ export function buildUnauthorizedHtml(accessConfigured) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <title>401 · 仅限管理员访问 · ESMORANG</title>
-  <style>
-    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F6F5F0;color:#161B22;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;padding:24px;}
-    .card{max-width:440px;width:100%;background:#FFFFFF;border:1px solid #DEDCD3;border-radius:14px;padding:28px 26px;box-shadow:0 8px 24px rgba(22,27,34,.05);}
-    .tag{display:inline-block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9A7230;background:#F7F1E3;border:1px solid #E8D9B5;padding:3px 10px;border-radius:999px;margin-bottom:14px;}
-    h1{margin:0 0 10px;font-size:20px;color:#161B22;}
-    p{margin:0 0 18px;font-size:14px;line-height:1.65;color:#55606E;}
-    a{display:inline-block;font-size:13px;color:#1E4D8C;text-decoration:none;border:1px solid #1E4D8C;padding:7px 14px;border-radius:8px;}
-  </style>
+  <style>${UNAUTHORIZED_CSS}</style>
 </head>
 <body>
   <main class="card">

@@ -126,10 +126,12 @@
       const slug = card.dataset.kbSlug || "";
       const link = card.querySelector("h2 a");
       if (slug && link) {
+        const rawHref = (link.getAttribute("href") || "").trim();
+        const safeHref = rawHref.startsWith("/") && !rawHref.startsWith("//") ? rawHref : `/kb/${slug}.html`;
         cardMetaBySlug.set(slug, {
           slug,
           title: (link.textContent || "").trim(),
-          url: link.getAttribute("href") || `/kb/${slug}.html`,
+          url: safeHref,
           orderIdx,
         });
       }
@@ -203,7 +205,7 @@
   function initArticleViewTracking() {
     const mainEl = document.querySelector("main[data-kb-article-slug]");
     const slug = mainEl ? (mainEl.getAttribute("data-kb-article-slug") || "").trim() : "";
-    if (!slug) return;
+    if (!/^[a-z0-9-]{2,80}$/.test(slug)) return;
 
     // Skip automated browsers on client side (server enforces independent checks too)
     if (navigator.webdriver === true) return;

@@ -2,12 +2,29 @@
  * AdminLedgerDO — SQLite Durable Object for LinLin bookkeeping & daily snapshots.
  */
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function isValidCalendarDate(dateStr) {
+  const m = DATE_RE.exec(dateStr);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
 
 export function validateLedgerEntry(input) {
   const entryDate = String(input?.entryDate || input?.entry_date || "").trim();
-  if (!DATE_RE.test(entryDate)) {
-    return { ok: false, error: "日期格式需为 YYYY-MM-DD" };
+  if (!isValidCalendarDate(entryDate)) {
+    return { ok: false, error: "日期格式需为有效 YYYY-MM-DD" };
   }
   const ordersCount = Number(input?.ordersCount ?? input?.orders_count ?? 0);
   const grossAmount = Number(input?.grossAmount ?? input?.gross_amount ?? 0);
@@ -171,17 +188,24 @@ export class AdminLedgerDO {
   insertEntries(list, nowMs = Date.now()) {
     this.ensureSchema();
     const sql = this.state.storage.sql;
-    for (const item of list) {
-      sql.exec(
-        `INSERT INTO linlin_entries (entry_date, orders_count, gross_amount, net_profit, note, created_ms)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        item.entryDate,
-        item.ordersCount,
-        item.grossAmount,
-        item.netProfit,
-        item.note,
-        nowMs
-      );
+    const runBatch = () => {
+      for (const item of list) {
+        sql.exec(
+          `INSERT INTO linlin_entries (entry_date, orders_count, gross_amount, net_profit, note, created_ms)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          item.entryDate,
+          item.ordersCount,
+          item.grossAmount,
+          item.netProfit,
+          item.note,
+          nowMs
+        );
+      }
+    };
+    if (typeof this.state.storage.transactionSync === "function") {
+      this.state.storage.transactionSync(runBatch);
+    } else {
+      runBatch();
     }
     return this.getLedgerSnapshot(nowMs);
   }

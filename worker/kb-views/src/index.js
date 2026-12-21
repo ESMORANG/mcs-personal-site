@@ -21,8 +21,10 @@ const DEFAULT_ALLOWED_ORIGINS = [
 const SLUG_RE = /^[a-z0-9-]{2,80}$/;
 const MAX_POST_BODY_BYTES = 1024;
 const MIN_DWELL_MS = 2500;
+const MAX_DWELL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_DEDUPE_SECONDS = 6 * 60 * 60;
 const DEFAULT_MAX_COUNTED_PER_IP_HOUR = 15;
+const DEFAULT_MAX_COUNTED_PER_SLUG_IP_WINDOW = 2;
 const DEFAULT_MAX_POSTS_PER_IP_TEN_MIN = 30;
 const TEN_MIN_MS = 10 * 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -139,6 +141,10 @@ export function detectBotOrPrefetch(request) {
   if (fetchMode && fetchMode !== "cors") {
     return { blocked: true, reason: "invalid_fetch_mode" };
   }
+  const fetchSite = (request.headers.get("Sec-Fetch-Site") || "").toLowerCase();
+  if (fetchSite === "cross-site") {
+    return { blocked: true, reason: "cross_site_blocked" };
+  }
   return { blocked: false, reason: null };
 }
 
@@ -147,6 +153,8 @@ function buildSecurityHeaders(origin, allowedOrigins, extra = {}) {
     "Content-Type": "application/json; charset=utf-8",
     "Strict-Transport-Security": "max-age=31536000",
     "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "X-Robots-Tag": "noindex, nofollow",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     Vary: "Origin",
     ...extra,
@@ -250,6 +258,14 @@ export class KbViewsDO {
         count INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (ip_hash, window_type, bucket)
       );
+      CREATE TABLE IF NOT EXISTS slug_ip_dedupe (
+        slug TEXT NOT NULL,
+        ip_hash TEXT NOT NULL,
+        count INTEGER NOT NULL DEFAULT 0,
+        expires_at INTEGER NOT NULL,
+        PRIMARY KEY (slug, ip_hash)
+      );
+      CREATE INDEX IF NOT EXISTS idx_slug_ip_dedupe_expires ON slug_ip_dedupe(expires_at);
     `);
     this.schemaReady = true;
   }
@@ -283,114 +299,159 @@ export class KbViewsDO {
     return rows.length > 0 ? Number(rows[0].views) || 0 : 0;
   }
 
-  recordView({ slug, visitorHash, ipHash, now, dedupeMs, maxCountedPerHour, maxPostsPerTenMin }) {
+  recordView({
+    slug,
+    visitorHash,
+    ipHash,
+    now,
+    dedupeMs,
+    maxCountedPerHour,
+    maxCountedPerSlugIpWindow = DEFAULT_MAX_COUNTED_PER_SLUG_IP_WINDOW,
+    maxPostsPerTenMin,
+  }) {
     this.ensureSchema();
     const sql = this.state.storage.sql;
     const tenMinBucket = Math.floor(now / TEN_MIN_MS);
     const hourBucket = Math.floor(now / ONE_HOUR_MS);
 
-    // Cleanup expired dedupe and stale rate-limit buckets
-    sql.exec("DELETE FROM view_dedupe WHERE expires_at <= ?", now);
-    sql.exec(
-      "DELETE FROM ip_rate_limit WHERE (window_type = '10m' AND bucket < ?) OR (window_type = '1h' AND bucket < ?)",
-      tenMinBucket - 2,
-      hourBucket - 2
-    );
+    const execAtomic = () => {
+      // Cleanup expired dedupe and stale rate-limit buckets
+      sql.exec("DELETE FROM view_dedupe WHERE expires_at <= ?", now);
+      sql.exec("DELETE FROM slug_ip_dedupe WHERE expires_at <= ?", now);
+      sql.exec(
+        "DELETE FROM ip_rate_limit WHERE (window_type = '10m' AND bucket < ?) OR (window_type = '1h' AND bucket < ?)",
+        tenMinBucket - 2,
+        hourBucket - 2
+      );
 
-    // 1. Check 10-minute raw POST burst limit per IP
-    const burstRows = sql
-      .exec(
-        "SELECT count FROM ip_rate_limit WHERE ip_hash = ? AND window_type = '10m' AND bucket = ?",
+      // 1. Check 10-minute raw POST burst limit per IP
+      const burstRows = sql
+        .exec(
+          "SELECT count FROM ip_rate_limit WHERE ip_hash = ? AND window_type = '10m' AND bucket = ?",
+          ipHash,
+          tenMinBucket
+        )
+        .toArray();
+      const burstCount = burstRows.length > 0 ? Number(burstRows[0].count) || 0 : 0;
+      if (burstCount >= maxPostsPerTenMin) {
+        return {
+          status: 429,
+          slug,
+          views: this.getSingleView(slug),
+          counted: false,
+          rateLimited: true,
+        };
+      }
+      sql.exec(
+        `INSERT INTO ip_rate_limit (ip_hash, window_type, bucket, count)
+         VALUES (?, '10m', ?, 1)
+         ON CONFLICT(ip_hash, window_type, bucket) DO UPDATE SET count = count + 1`,
         ipHash,
         tenMinBucket
-      )
-      .toArray();
-    const burstCount = burstRows.length > 0 ? Number(burstRows[0].count) || 0 : 0;
-    if (burstCount >= maxPostsPerTenMin) {
-      return {
-        status: 429,
-        slug,
-        views: this.getSingleView(slug),
-        counted: false,
-        rateLimited: true,
-      };
-    }
-    sql.exec(
-      `INSERT INTO ip_rate_limit (ip_hash, window_type, bucket, count)
-       VALUES (?, '10m', ?, 1)
-       ON CONFLICT(ip_hash, window_type, bucket) DO UPDATE SET count = count + 1`,
-      ipHash,
-      tenMinBucket
-    );
+      );
 
-    // 2. Check per-(slug, visitorHash) deduplication window
-    const dedupeRows = sql
-      .exec(
-        "SELECT expires_at FROM view_dedupe WHERE slug = ? AND visitor_hash = ? AND expires_at > ?",
+      // 2. Check per-(slug, visitorHash) deduplication window
+      const dedupeRows = sql
+        .exec(
+          "SELECT expires_at FROM view_dedupe WHERE slug = ? AND visitor_hash = ? AND expires_at > ?",
+          slug,
+          visitorHash,
+          now
+        )
+        .toArray();
+      if (dedupeRows.length > 0) {
+        return {
+          status: 200,
+          slug,
+          views: this.getSingleView(slug),
+          counted: false,
+          deduped: true,
+        };
+      }
+
+      // 2b. Check per-(slug, ipHash) cap within dedupe window (prevents UA/header rotation pumping a single article)
+      const slugIpRows = sql
+        .exec(
+          "SELECT count FROM slug_ip_dedupe WHERE slug = ? AND ip_hash = ? AND expires_at > ?",
+          slug,
+          ipHash,
+          now
+        )
+        .toArray();
+      const slugIpCount = slugIpRows.length > 0 ? Number(slugIpRows[0].count) || 0 : 0;
+      if (slugIpCount >= maxCountedPerSlugIpWindow) {
+        return {
+          status: 200,
+          slug,
+          views: this.getSingleView(slug),
+          counted: false,
+          deduped: true,
+        };
+      }
+
+      // 3. Check hourly counted-views cap per IP (blocks UA-rotation spam across articles)
+      const hourRows = sql
+        .exec(
+          "SELECT count FROM ip_rate_limit WHERE ip_hash = ? AND window_type = '1h' AND bucket = ?",
+          ipHash,
+          hourBucket
+        )
+        .toArray();
+      const hourCounted = hourRows.length > 0 ? Number(hourRows[0].count) || 0 : 0;
+      if (hourCounted >= maxCountedPerHour) {
+        return {
+          status: 429,
+          slug,
+          views: this.getSingleView(slug),
+          counted: false,
+          rateLimited: true,
+        };
+      }
+
+      // 4. Atomically record dedupe, per-slug IP counter, hourly IP counter, and increment article views
+      sql.exec(
+        `INSERT INTO view_dedupe (slug, visitor_hash, expires_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(slug, visitor_hash) DO UPDATE SET expires_at = excluded.expires_at`,
         slug,
         visitorHash,
+        now + dedupeMs
+      );
+      sql.exec(
+        `INSERT INTO slug_ip_dedupe (slug, ip_hash, count, expires_at)
+         VALUES (?, ?, 1, ?)
+         ON CONFLICT(slug, ip_hash) DO UPDATE SET count = count + 1, expires_at = excluded.expires_at`,
+        slug,
+        ipHash,
+        now + dedupeMs
+      );
+      sql.exec(
+        `INSERT INTO ip_rate_limit (ip_hash, window_type, bucket, count)
+         VALUES (?, '1h', ?, 1)
+         ON CONFLICT(ip_hash, window_type, bucket) DO UPDATE SET count = count + 1`,
+        ipHash,
+        hourBucket
+      );
+      sql.exec(
+        `INSERT INTO article_views (slug, views, updated_at)
+         VALUES (?, 1, ?)
+         ON CONFLICT(slug) DO UPDATE SET views = views + 1, updated_at = excluded.updated_at`,
+        slug,
         now
-      )
-      .toArray();
-    if (dedupeRows.length > 0) {
+      );
+
       return {
         status: 200,
         slug,
         views: this.getSingleView(slug),
-        counted: false,
-        deduped: true,
+        counted: true,
       };
-    }
-
-    // 3. Check hourly counted-views cap per IP (blocks UA-rotation spam)
-    const hourRows = sql
-      .exec(
-        "SELECT count FROM ip_rate_limit WHERE ip_hash = ? AND window_type = '1h' AND bucket = ?",
-        ipHash,
-        hourBucket
-      )
-      .toArray();
-    const hourCounted = hourRows.length > 0 ? Number(hourRows[0].count) || 0 : 0;
-    if (hourCounted >= maxCountedPerHour) {
-      return {
-        status: 429,
-        slug,
-        views: this.getSingleView(slug),
-        counted: false,
-        rateLimited: true,
-      };
-    }
-
-    // 4. Atomically record dedupe, hourly IP counter, and increment article views
-    sql.exec(
-      `INSERT INTO view_dedupe (slug, visitor_hash, expires_at)
-       VALUES (?, ?, ?)
-       ON CONFLICT(slug, visitor_hash) DO UPDATE SET expires_at = excluded.expires_at`,
-      slug,
-      visitorHash,
-      now + dedupeMs
-    );
-    sql.exec(
-      `INSERT INTO ip_rate_limit (ip_hash, window_type, bucket, count)
-       VALUES (?, '1h', ?, 1)
-       ON CONFLICT(ip_hash, window_type, bucket) DO UPDATE SET count = count + 1`,
-      ipHash,
-      hourBucket
-    );
-    sql.exec(
-      `INSERT INTO article_views (slug, views, updated_at)
-       VALUES (?, 1, ?)
-       ON CONFLICT(slug) DO UPDATE SET views = views + 1, updated_at = excluded.updated_at`,
-      slug,
-      now
-    );
-
-    return {
-      status: 200,
-      slug,
-      views: this.getSingleView(slug),
-      counted: true,
     };
+
+    if (typeof this.state.storage.transactionSync === "function") {
+      return this.state.storage.transactionSync(execAtomic);
+    }
+    return execAtomic();
   }
 
   async fetch(request) {
@@ -429,6 +490,8 @@ export class KbViewsDO {
           now: Number(body.now) || Date.now(),
           dedupeMs: Number(body.dedupeMs) || DEFAULT_DEDUPE_SECONDS * 1000,
           maxCountedPerHour: Number(body.maxCountedPerHour) || DEFAULT_MAX_COUNTED_PER_IP_HOUR,
+          maxCountedPerSlugIpWindow:
+            Number(body.maxCountedPerSlugIpWindow) || DEFAULT_MAX_COUNTED_PER_SLUG_IP_WINDOW,
           maxPostsPerTenMin: Number(body.maxPostsPerTenMin) || DEFAULT_MAX_POSTS_PER_IP_TEN_MIN,
         });
         return Response.json(
@@ -536,13 +599,17 @@ export default {
           );
         }
 
-        // Validate Referer if sent (must come from allowed origin /kb/...)
+        // Validate Referer if sent (must come from allowed origin matching the exact article path)
         const referer = request.headers.get("Referer") || "";
         if (referer) {
           let validRef = false;
           try {
             const refUrl = new URL(referer);
-            if (allowedOrigins.has(refUrl.origin) && refUrl.pathname.startsWith("/kb/")) {
+            const refPath = refUrl.pathname.replace(/\/+$/, "");
+            if (
+              allowedOrigins.has(refUrl.origin) &&
+              (refPath === `/kb/${slug}` || refPath === `/kb/${slug}.html`)
+            ) {
               validRef = true;
             }
           } catch {}
@@ -581,7 +648,7 @@ export default {
           );
         }
         const dwellMs = Number(parsed.data.dwellMs);
-        if (!Number.isFinite(dwellMs) || dwellMs < MIN_DWELL_MS) {
+        if (!Number.isFinite(dwellMs) || dwellMs < MIN_DWELL_MS || dwellMs > MAX_DWELL_MS) {
           return jsonResponse(
             { ok: false, counted: false, message: "dwell_too_short" },
             400,
@@ -598,16 +665,19 @@ export default {
         const normalizedIp = normalizeRateLimitIp(rawIp);
         const ua = request.headers.get("User-Agent") || "";
         const uaFamily = extractUaFamily(ua);
-        const lang = (request.headers.get("Accept-Language") || "").split(",")[0].trim().slice(0, 16).toLowerCase();
         const salt = String(env?.HASH_SALT || "esmorang-kb-views-v1");
 
         const [ipHash, visitorHash] = await Promise.all([
           sha256Hex(`ip|${salt}|${normalizedIp}`),
-          sha256Hex(`vis|${salt}|${normalizedIp}|${uaFamily}|${lang}`),
+          sha256Hex(`vis|${salt}|${normalizedIp}|${uaFamily}`),
         ]);
 
         const dedupeSeconds = Math.max(60, Number(env?.DEDUPE_WINDOW_SECONDS) || DEFAULT_DEDUPE_SECONDS);
         const maxCountedPerHour = Math.max(1, Number(env?.MAX_COUNTED_PER_IP_HOUR) || DEFAULT_MAX_COUNTED_PER_IP_HOUR);
+        const maxCountedPerSlugIpWindow = Math.max(
+          1,
+          Number(env?.MAX_COUNTED_PER_SLUG_IP_WINDOW) || DEFAULT_MAX_COUNTED_PER_SLUG_IP_WINDOW
+        );
         const maxPostsPerTenMin = Math.max(1, Number(env?.MAX_POSTS_PER_IP_TEN_MIN) || DEFAULT_MAX_POSTS_PER_IP_TEN_MIN);
 
         const innerRes = await stub.fetch(`https://do.internal/internal/views/${slug}`, {
@@ -619,6 +689,7 @@ export default {
             now: Date.now(),
             dedupeMs: dedupeSeconds * 1000,
             maxCountedPerHour,
+            maxCountedPerSlugIpWindow,
             maxPostsPerTenMin,
           }),
         });

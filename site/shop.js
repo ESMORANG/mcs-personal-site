@@ -91,20 +91,23 @@
   }
 
   if (stageFrame) {
+    const expectedOrigin =
+      window.location.origin && window.location.origin !== "null" ? window.location.origin : "*";
     window.addEventListener("message", (event) => {
+      if (expectedOrigin !== "*" && event.origin !== expectedOrigin) return;
       if (event.data && event.data.type === "gc-ready" && event.source === stageFrame.contentWindow) {
         hideStagePoster();
       }
     });
     stageFrame.addEventListener("load", () => {
       try {
-        stageFrame.contentWindow && stageFrame.contentWindow.postMessage({ type: "gc-ping" }, "*");
+        stageFrame.contentWindow && stageFrame.contentWindow.postMessage({ type: "gc-ping" }, expectedOrigin);
       } catch {}
       clearTimeout(posterHideTimer);
       posterHideTimer = setTimeout(hideStagePoster, 1800);
     });
     try {
-      stageFrame.contentWindow && stageFrame.contentWindow.postMessage({ type: "gc-ping" }, "*");
+      stageFrame.contentWindow && stageFrame.contentWindow.postMessage({ type: "gc-ping" }, expectedOrigin);
     } catch {}
     posterHideTimer = setTimeout(hideStagePoster, 2400);
   }
@@ -460,7 +463,7 @@
       if (fontMeta) {
         patchedHtml = patchTemplateFont(patchedHtml, fontMeta);
       }
-      if (uploadedPhotoDataUrl) {
+      if (uploadedPhotoDataUrl && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(uploadedPhotoDataUrl)) {
         patchedHtml = patchedHtml.replace(
           /(<div class="gc-poster"[^>]*><img src=")([^"]*)(")/,
           (_, p1, _p2, p3) => `${p1}${uploadedPhotoDataUrl}${p3}`
@@ -604,7 +607,10 @@
     clearInterval(pollTimer);
     if (!slug || !pollToken) return;
     let attempts = 0;
+    let pollInFlight = false;
     pollTimer = setInterval(async () => {
+      if (pollInFlight) return;
+      pollInFlight = true;
       attempts += 1;
       try {
         const st = await INVITE_ADAPTER.fetchOrderStatus(slug, pollToken);
@@ -628,7 +634,9 @@
           clearInterval(pollTimer);
           if (generatedStatus) generatedStatus.textContent = "正在收尾，可先复制链接，稍等几秒打开。";
         }
-      } catch {}
+      } catch {} finally {
+        pollInFlight = false;
+      }
     }, 3000);
   }
 

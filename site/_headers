@@ -10,6 +10,15 @@
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Content-Security-Policy: frame-ancestors 'self'
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+# 1b. Only the 3D Gesture Christmas Tree page (both pretty URL & .html) requests same-origin camera access
+/tree
+  ! Permissions-Policy
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()
+
+/tree.html
+  ! Permissions-Policy
   Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()
 
 # 2. Production domain HSTS (without includeSubDomains to keep subdomain flexibility & safe rollback)
