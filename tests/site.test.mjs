@@ -1155,12 +1155,12 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
   for (const rel of versionedPages) {
     const html = readUtf8(rel);
     assert.ok(
-      html.includes('/styles.css?v=20261221b"'),
-      `${rel} 应统一引用最新 styles.css?v=20261221b`
+      html.includes('/styles.css?v=20261221d"'),
+      `${rel} 应统一引用最新 styles.css?v=20261221d`
     );
   }
   assert.ok(
-    readUtf8("site/workshop/christmas-tree/index.html").includes('tree-wall.css?v=20261216b"'),
+    readUtf8("site/workshop/christmas-tree/index.html").includes('tree-wall.css?v=20261221d"'),
     "圣诞树页应为 tree-wall.css 附加最新版本号防止缓存残留"
   );
 
@@ -1489,7 +1489,7 @@ test("3D 贺卡即时发卡前端与跨域共享资源头回归：无 30 秒等�
     "shop.js 应在后端返回 orderStatus=ready 时立即显示链接已生效而无需等待轮询"
   );
   const workshopHtml = readUtf8("site/workshop/index.html");
-  assert.ok(workshopHtml.includes('/shop.js?v=20261215c"'), "工坊页应引用最新版本号的 shop.js");
+  assert.ok(workshopHtml.includes('/shop.js?v=20261221d"'), "工坊页应引用最新版本号的 shop.js");
 
   const headersRaw = readUtf8("site/_headers");
   for (const route of [
@@ -1539,7 +1539,7 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.equal(guideHtml.includes("从原店铺下架"), false, "引导页标题下方导语不应再出现「从原店铺下架」字样");
   assert.ok(guideHtml.includes("添加下方客服 Telegram 或 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
-  assert.ok(guideHtml.includes('/styles.css?v=20261221b"'), "引导页应引用带最新版本号的 styles.css");
+  assert.ok(guideHtml.includes('/styles.css?v=20261221d"'), "引导页应引用带最新版本号的 styles.css");
   assert.ok(/src="\/app\.js(?:\?v=[^"]+)?"/.test(guideHtml), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
@@ -1922,7 +1922,7 @@ test("圣诞祝福树海报保存链路适配 iOS Safari / 手机内置浏览器
     assert.ok(src.includes('id="poster-preview-img"'), `${label} 海报弹窗应包含可长按保存的 <img> 预览节点`);
     assert.ok(src.includes('id="poster-save-tip"'), `${label} 海报弹窗应包含明确保存提示区域`);
     assert.ok(src.includes("tree-wall.js?v=20261216a"), `${label} 应升级 tree-wall.js 版本号清除移动端缓存`);
-    assert.ok(src.includes("tree-wall.css?v=20261216b"), `${label} 应升级 tree-wall.css 版本号清除移动端缓存`);
+    assert.ok(src.includes("tree-wall.css?v=20261221d"), `${label} 应升级 tree-wall.css 版本号清除移动端缓存`);
   }
   assert.ok(
     /\.poster-preview-wrap \.poster-preview-img\s*\{[\s\S]*?-webkit-touch-callout:\s*default;/.test(treeCss),
@@ -2469,7 +2469,7 @@ test("全站多尺寸 UI 精修回归：首页3D卡防裁切、对比度达标�
   const buildKbPy = readUtf8("kb-studio/build_kb.py");
 
   // 1. 构建模板同步最新样式版本
-  assert.ok(buildKbPy.includes('STYLE_VERSION = "20261221b"'), "build_kb.py 应同步最新 styles.css 版本号");
+  assert.ok(buildKbPy.includes('STYLE_VERSION = "20261221d"'), "build_kb.py 应同步最新 styles.css 版本号");
 
   // 2. 古铜金小字使用 --gilt-ink (#7A581F) 保障 WCAG AA 对比度
   assert.match(styles, /--gilt-ink:\s*#7A581F/i);
@@ -2548,7 +2548,7 @@ test("海外手机接码上架：工坊页 3 列次级商品卡、视觉舞台�
   const qqPos = smsGuideHtml.indexOf("QQ：68510766");
   assert.ok(tgPos >= 0 && qqPos > tgPos, "接码引导页应优先展示 Telegram 客服联系方式，其次再展示 QQ 68510766");
   assert.ok(smsGuideHtml.includes('href="/workshop/"'), "接码引导页必须提供返回个人工坊入口");
-  assert.ok(smsGuideHtml.includes('/styles.css?v=20261221b"'), "接码引导页应引用最新版本号的 styles.css");
+  assert.ok(smsGuideHtml.includes('/styles.css?v=20261221d"'), "接码引导页应引用最新版本号的 styles.css");
   assert.ok(/src="\/app\.js(?:\?v=[^"]+)?"/.test(smsGuideHtml), "接码引导页应引入 app.js 以启用一键复制与 Toast 提示");
 
   const sitemap = readUtf8("site/sitemap.xml");
@@ -3112,4 +3112,43 @@ test("全站深度安全与逻辑审查回归：blessing-tree 预占提交校验
   // 5. kb.js validates article slug pattern before view tracking
   const kbJs = readUtf8("site/kb/kb.js");
   assert.ok(kbJs.includes("/^[a-z0-9-]{2,80}$/.test(slug)"), "kb.js 计次前应校验 slug 格式");
+});
+
+test("全站双端 UI 精修回归：字号层级、图注防遮挡、表格防溢出、字体选择器与三列状态栏", () => {
+  const styles = readUtf8("site/styles.css");
+  const shopJs = readUtf8("site/shop.js");
+  const treeCss = readUtf8("site/workshop/christmas-tree/tree-wall.css");
+  const kbIndex = readUtf8("site/kb/index.html");
+
+  // 1. 移动端 H1 必须高于 H2，防止层级倒挂
+  assert.match(styles, /\.page-intro h1\s*\{[\s\S]*?font-size:\s*clamp\(1\.66rem,\s*6\.4vw,\s*2rem\);/);
+  assert.match(styles, /\.section h2\s*\{[\s\S]*?font-size:\s*clamp\(1\.32rem,\s*5vw,\s*1\.54rem\);/);
+  assert.match(styles, /\.order-qq-number\s*\{[\s\S]*?font-size:\s*1\.42rem;/);
+
+  // 2. 按钮不意外拆词换行、文章图注不被移动端「点击放大」角标遮挡、表格 sr-only thead 不横向溢出
+  assert.match(styles, /\.btn\s*\{[\s\S]*?white-space:\s*nowrap;/);
+  assert.match(styles, /\.kb-figure img\.kb-zoomable\s*\{[\s\S]*?min-height:\s*108px;/);
+  assert.match(styles, /\.kb-prose table\s*\{[\s\S]*?position:\s*relative;[\s\S]*?overflow:\s*hidden;/);
+
+  // 3. 知识宝库搜索框占位文案不过长截断
+  assert.ok(
+    kbIndex.includes('placeholder="搜索标题或正文（如：Gitleaks、Clash、AIGC）"'),
+    "知识宝库搜索占位文案应简洁避免在 390px 移动端被截断"
+  );
+
+  // 4. 工坊封面缩略图取消 lazy 防止空白框，字体名称使用常规无衬线避免黄油体加粗糊成蓝块
+  assert.equal(
+    shopJs.includes('item.thumbnailUrl)}" alt="${escapeHtml(item.name)}" loading="lazy"'),
+    false,
+    "工坊 6 张小缩略图不应使用 loading=lazy 导致空白占位闪烁"
+  );
+  assert.ok(
+    shopJs.includes("<strong>${escapeHtml(f.name)}</strong>"),
+    "字体选择器名称应使用清晰无衬线字体，仅示例字应用自定义预览字体"
+  );
+  assert.match(styles, /\.stage-topbar\s*\{[\s\S]*?flex-wrap:\s*nowrap;/);
+  assert.match(styles, /\.claude-plan-card\s*\{[\s\S]*?min-height:\s*82px;/);
+
+  // 5. 圣诞祝福树移动端信息条改为均衡三列网格，避免 2+1 换行
+  assert.match(treeCss, /\.tree-meta-row\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/);
 });

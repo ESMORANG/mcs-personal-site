@@ -37,7 +37,7 @@ DEFAULT_OG_IMAGE = "/assets/og-default.png"
 DEFAULT_OG_ALT = "ESMORANG · 实践教程、AI 工作流与个人工坊"
 RSS_FEED_URL = f"{SITE_ORIGIN}/kb/feed.xml"
 
-STYLE_VERSION = "20261221b"
+STYLE_VERSION = "20261221d"
 SCRIPT_VERSION = "20261221c"
 KB_VIEWS_API = "https://kb-api.esmorang.dev"
 
@@ -822,7 +822,7 @@ def build() -> None:
           </div>
           <label class="kb-search-box">
             <span class="sr-only-select">搜索教程</span>
-            <input id="kb-search-input" type="search" placeholder="搜索教程标题或正文（如：Gitleaks、Clash、降AIGC）" aria-label="搜索知识宝库教程标题和正文" />
+            <input id="kb-search-input" type="search" placeholder="搜索标题或正文（如：Gitleaks、Clash、AIGC）" aria-label="搜索知识宝库教程标题和正文" />
           </label>
         </div>
 

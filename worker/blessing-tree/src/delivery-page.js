@@ -89,7 +89,7 @@ export function renderStandaloneTreePage({ tree, publicBase, deliveryBase }) {
   <meta property="og:description" content="留言先保密，到点才能拆开。点开链接即可给 ${ownerName} 的圣诞树挂上挂件与祝福。" />
   <link rel="icon" type="image/svg+xml" href="${escapeHtml(publicBase)}/favicon.svg" />
   <link rel="stylesheet" href="${escapeHtml(publicBase)}/styles.css?v=20261221b" />
-  <link rel="stylesheet" href="${escapeHtml(publicBase)}/workshop/christmas-tree/tree-wall.css?v=20261216b" />
+  <link rel="stylesheet" href="${escapeHtml(publicBase)}/workshop/christmas-tree/tree-wall.css?v=20261221d" />
 </head>
 <body class="standalone-tree-body" data-theme="${theme}">
   <main class="standalone-shell">

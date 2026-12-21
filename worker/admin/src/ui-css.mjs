@@ -105,7 +105,7 @@ a:hover { text-decoration: underline; }
 .brand-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--ink);
@@ -118,6 +118,9 @@ a:hover { text-decoration: underline; }
   margin: 2px 0 0;
   font-size: 12px;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-row .btn-logout-mobile { display: none; }
@@ -131,6 +134,8 @@ a:hover { text-decoration: underline; }
 
 .segmented {
   display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
@@ -144,7 +149,8 @@ a:hover { text-decoration: underline; }
   font: inherit;
   font-size: 12.5px;
   font-weight: 500;
-  padding: 5px 12px;
+  min-height: 30px;
+  padding: 4px 12px;
   border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
@@ -157,12 +163,15 @@ a:hover { text-decoration: underline; }
 }
 
 .auth-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--gilt-ink);
   background: var(--gilt-soft);
   border: 1px solid var(--gilt-rule);
-  padding: 5px 10px;
+  padding: 0 11px;
   border-radius: 999px;
   max-width: 280px;
   overflow: hidden;
@@ -439,7 +448,7 @@ a:hover { text-decoration: underline; }
 
 .chart-svg {
   width: 100%;
-  height: 168px;
+  height: 178px;
   display: block;
 }
 
@@ -474,6 +483,18 @@ a:hover { text-decoration: underline; }
   color: var(--muted);
   font-size: 12.5px;
   padding: 24px 12px;
+}
+
+/* Subtle loading stability so panels do not violently jump before first paint */
+.rank-list:empty,
+.hub-nodes:empty,
+.pool-grid:empty,
+.task-list:empty,
+.ledger-list:empty {
+  min-height: 72px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-tint);
+  border: 1px dashed rgba(222, 220, 211, 0.72);
 }
 
 /* Rank Lists (Top Pages & KB) */
@@ -724,10 +745,10 @@ a:hover { text-decoration: underline; }
   white-space: nowrap;
 }
 
-.task-RUNNING { background: var(--cobalt-soft); color: var(--cobalt); }
-.task-QUEUED, .task-WAITING_APPROVAL { background: var(--warn-soft); color: var(--warn); }
-.task-SUCCEEDED { background: var(--ok-soft); color: var(--ok); }
-.task-FAILED, .task-CANCELED { background: var(--bad-soft); color: var(--bad); }
+.task-RUNNING, .task-running { background: var(--cobalt-soft); color: var(--cobalt); }
+.task-QUEUED, .task-queued, .task-WAITING_APPROVAL, .task-waiting_approval { background: var(--warn-soft); color: var(--warn); }
+.task-SUCCEEDED, .task-succeeded { background: var(--ok-soft); color: var(--ok); }
+.task-FAILED, .task-failed, .task-CANCELED, .task-canceled { background: var(--bad-soft); color: var(--bad); }
 
 .task-title {
   color: var(--ink);
@@ -1041,7 +1062,7 @@ a:hover { text-decoration: underline; }
   }
 
   .brand-seal { width: 34px; height: 34px; font-size: 17px; border-radius: 9px; }
-  .brand-title { font-size: 17px; }
+  .brand-title { font-size: 18px; }
   .brand-sub { font-size: 11.5px; }
 
   .brand-row .btn-logout-mobile { display: inline-flex; min-height: 32px; padding: 0 10px; font-size: 12px; flex-shrink: 0; }
@@ -1051,6 +1072,7 @@ a:hover { text-decoration: underline; }
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 8px;
+    align-items: center;
   }
 
   .segmented { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
@@ -1074,11 +1096,22 @@ a:hover { text-decoration: underline; }
 
   .bento-grid { gap: 14px; }
   .panel { padding: 16px 15px; border-radius: 11px; }
-  .panel-head { margin-bottom: 12px; }
-  .panel-title { font-size: 15.5px; }
+  .panel-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 3px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .panel-title-group { display: contents; }
+  .panel-title { grid-column: 1; grid-row: 1; font-size: 15.5px; }
+  .panel-head > .status-chip,
+  .panel-head > .panel-link { grid-column: 2; grid-row: 1; justify-self: end; padding-top: 0; }
+  .panel-desc { grid-column: 1 / -1; grid-row: 2; margin-top: 1px; line-height: 1.45; }
 
-  .chart-wrap { padding: 10px 8px 6px; min-height: 162px; }
-  .chart-svg { height: 148px; }
+  .chart-wrap { padding: 10px 8px 6px; min-height: 170px; }
+  .chart-svg { height: 158px; }
 
   .hub-nodes { grid-template-columns: 1fr; gap: 8px; }
   .pool-grid { grid-template-columns: 1fr; gap: 8px; }
@@ -1097,11 +1130,17 @@ a:hover { text-decoration: underline; }
   }
   .btn-merchant-main { grid-column: 1 / -1; min-height: 42px; font-size: 14px; }
 
-  /* Keep 3-col horizontal ledger metrics compact on mobile */
-  .lm-cell { padding: 9px 8px; }
+  /* Keep 3-col horizontal ledger metrics compact & untruncated on mobile */
+  .lm-cell { padding: 9px 7px; }
   .lm-label { font-size: 10.5px; }
   .lm-val { font-size: 14.5px; }
-  .lm-sub { font-size: 10px; }
+  .lm-sub {
+    font-size: 10px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
 
   /* Balanced 12-col mobile form (zero gaps, zero iOS focus zoom) */
   .ledger-form { padding: 12px; }

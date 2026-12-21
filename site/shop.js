@@ -568,7 +568,7 @@
       .map(
         (item) => `
       <button type="button" class="style-chip" role="radio" aria-checked="false" data-slug="${escapeHtml(item.slug)}">
-        <img src="${escapeHtml(item.thumbnailUrl)}" alt="${escapeHtml(item.name)}" loading="lazy" />
+        <img src="${escapeHtml(item.thumbnailUrl)}" alt="${escapeHtml(item.name)}" decoding="async" />
         <span class="style-chip-name">${escapeHtml(item.name)}</span>
       </button>`
       )
@@ -589,7 +589,7 @@
       <button type="button" class="font-chip" role="radio" aria-checked="false" data-font-id="${escapeHtml(f.id)}">
         <span class="font-chip-sample" style="font-family: 'Sample_${escapeHtml(f.id)}', ${escapeHtml(f.fallback)};">${escapeHtml(f.sampleText || "生日快乐")}</span>
         <span class="font-chip-meta">
-          <strong style="font-family: 'Sample_${escapeHtml(f.id)}', ${escapeHtml(f.fallback)};">${escapeHtml(f.name)}</strong>
+          <strong>${escapeHtml(f.name)}</strong>
           <small>${escapeHtml(f.styleDesc || "")}</small>
         </span>
       </button>`

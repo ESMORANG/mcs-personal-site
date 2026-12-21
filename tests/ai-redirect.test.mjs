@@ -995,3 +995,37 @@ test("redeem security audit regressions: orderIds/telemetry rate limits, unknown
   );
   assert.equal(blockedStats.status, 429, "realtimeStats must be rate limited");
 });
+
+test("教程页与核销页双端 UI 精修回归：顶栏按钮顺序、移动端字号层级、核对清单 2x2 网格与防截断文案", async () => {
+  const redeemRes = await worker.fetch(new Request("https://redeem.esmorang.dev/", { method: "GET" }));
+  assert.equal(redeemRes.status, 200);
+  const redeemHtml = await redeemRes.text();
+
+  // 1. 核销页移动端 2x2 核对按钮、隐藏窄屏喇叭占位、简洁占位文案与中性引导文案
+  assert.ok(
+    redeemHtml.includes(".checklist-actions {\n    display: grid;\n    grid-template-columns: repeat(2, minmax(0, 1fr));"),
+    "移动端核对清单快捷按钮应使用 2x2 等宽网格"
+  );
+  assert.ok(redeemHtml.includes(".announce-icon { display: none; }"), "移动端公告卡片应隐藏左侧图标占位避免正文挤压");
+  assert.ok(
+    redeemHtml.includes('placeholder="Google 邮箱（必填，如 you@gmail.com）"'),
+    "邮箱输入框占位文案应避免在 390px 窄屏截断"
+  );
+  assert.equal(
+    redeemHtml.includes("在左侧填入卡密"),
+    false,
+    "空状态引导文案不应硬编码“左侧”，以适配移动端上下排版"
+  );
+
+  // 2. 教程页顶栏主题切换按钮置于最右侧，且移动端 H1 (24px) 明显大于 H2 (18px)
+  const guideRes = await worker.fetch(new Request("https://redeem.esmorang.dev/sub3-guide", { method: "GET" }));
+  assert.equal(guideRes.status, 200);
+  const guideHtml = await guideRes.text();
+
+  const backBtnIdx = guideHtml.indexOf("返回兑换页");
+  const themeBtnIdx = guideHtml.indexOf('id="themeToggle"');
+  assert.ok(backBtnIdx > 0 && themeBtnIdx > backBtnIdx, "教程页顶栏主题切换按钮应与核销页一致置于最右侧");
+  assert.ok(guideHtml.includes(".guide-hero-title { font-size: 24px;"), "教程页移动端 H1 应为 24px");
+  assert.ok(guideHtml.includes(".guide-section h2 { font-size: 18px;"), "教程页移动端 H2 应为 18px 保持清晰层级");
+  assert.ok(guideHtml.includes("position: relative;\n    overflow: hidden;"), "教程页移动端表格容器应裁切 sr-only 表头防横向溢出");
+});

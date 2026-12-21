@@ -1248,7 +1248,7 @@ const CLIENT_SCRIPT = `
       $("emptyTitle").textContent = state.searchMode ? "未查到匹配订单" : "等待提交 3 个月代开任务";
       $("emptyDesc").textContent = state.searchMode
         ? "未找到与「" + state.searchQuery + "」关联的 3 个月代开记录，请核对邮箱、卡密或单号。"
-        : "在左侧填入卡密、Google 账号邮箱、密码和 2FA 密钥后提交，此处将自动同步排队与开通结果。";
+        : "填入卡密、Google 账号邮箱、密码和 2FA 密钥后提交，此处将自动同步排队与开通结果。";
       return;
     }
 
@@ -1656,8 +1656,8 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
         <div class="announce-icon" aria-hidden="true">📢</div>
         <div style="min-width:0;flex:1;">
           <div class="announce-head">
-            <h2 id="announceTitle" class="announce-title">【Gemini 3个月会员代开通道】正在同步实时公告与排队状态...</h2>
-            <span id="announceBadge" class="announce-badge">状态同步中</span>
+            <h2 id="announceTitle" class="announce-title">【Gemini 3个月会员代开通道】24H 全自动排队代开</h2>
+            <span id="announceBadge" class="announce-badge">通道运行中</span>
           </div>
           <p id="announceBody" class="announce-body">提交前请确认：关闭 Google 付款资料、退出所有家庭群组、账号位于支持地区且已完成年龄验证，并填写 32 位 2FA 密钥（非 6 位验证码），优先使用可信老号。
 排队期间请勿修改密码或手动登录；未成功开通或排队中主动取消均自动全额退回卡密额度。</p>
@@ -1784,7 +1784,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
                   </div>
                 </div>
                 <div class="field-stack">
-                  <input id="singleEmail" class="input" type="email" autocomplete="off" placeholder="Google 账号邮箱（必填，例如 example@gmail.com）" required />
+                  <input id="singleEmail" class="input" type="email" autocomplete="off" placeholder="Google 邮箱（必填，如 you@gmail.com）" required />
                   <div class="input-row">
                     <input id="singlePassword" class="input input-with-btn" type="password" autocomplete="new-password" placeholder="账号密码（必填）" required />
                     <button id="togglePwdBtn" class="input-inline-btn" type="button">显示</button>
@@ -1799,7 +1799,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
                   </div>
 
                   <div id="singleTotpWrap">
-                    <input id="singleTwofa" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx" />
+                    <input id="singleTwofa" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="粘贴 16～32 位 2FA 密钥（不含空格）" />
                   </div>
 
                   <div id="singleBackupWrap" hidden>
@@ -1865,7 +1865,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
             </form>
           </div>
         </div>
-        <div class="panel-footer-bar">🛡️ 开通即享 3 个月 Gemini 高级会员权益 · 密码与 2FA 不落库</div>
+        <div class="panel-footer-bar">🛡️ 开通即享 3 个月 Gemini 高级会员 · 密码与 2FA 不落库</div>
       </div>
 
       <!-- Right: Live Progress & Query -->
@@ -1894,7 +1894,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
           <div id="ordersEmpty" class="empty-state">
             <div class="empty-icon" aria-hidden="true">〰️</div>
             <h3 id="emptyTitle">等待提交 3 个月代开任务</h3>
-            <p id="emptyDesc">在左侧填入卡密、Google 账号邮箱、密码和 2FA 密钥后提交，此处将自动同步排队与开通结果。</p>
+            <p id="emptyDesc">填入卡密、Google 账号邮箱、密码和 2FA 密钥后提交，此处将自动同步排队与开通结果。</p>
           </div>
 
           <div id="ordersList" class="orders-list" hidden></div>

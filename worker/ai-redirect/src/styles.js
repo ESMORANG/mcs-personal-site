@@ -617,6 +617,7 @@ button, input, textarea { font: inherit; }
   border-radius: var(--radius-sm);
   font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
   border: 1px solid var(--border);
   background: var(--surface-muted);
   color: var(--text-secondary);
@@ -1941,10 +1942,13 @@ button, input, textarea { font: inherit; }
   padding: 24px;
   scroll-margin-top: 78px;
 }
-.guide-section h1 {
+.guide-section h1,
+.guide-hero-title {
+  margin: 0 0 10px;
   font-family: var(--font-serif);
-  font-size: clamp(20px, 5.2vw, 28px);
-  line-height: 1.3;
+  font-size: clamp(24px, 3.4vw, 31px);
+  line-height: 1.28;
+  letter-spacing: -0.015em;
   font-weight: 600;
   color: var(--text);
   text-wrap: balance;
@@ -2106,9 +2110,35 @@ button, input, textarea { font: inherit; }
     width: 38px;
     padding: 0;
   }
-  .container { padding: 20px 14px 36px; }
-  .guide-container { padding: 20px 14px 36px; }
+  .container { padding: 18px 14px 36px; }
+  .hero { margin-bottom: 20px; }
+  .hero-pill {
+    font-size: 11.5px;
+    padding: 5px 10px;
+    line-height: 1.45;
+    margin-bottom: 12px;
+  }
+  .hero h1 {
+    font-size: 25px;
+    line-height: 1.28;
+    margin-bottom: 10px;
+  }
+  .hero-sub {
+    font-size: 13.5px;
+    line-height: 1.65;
+    margin-bottom: 14px;
+  }
+  .trust-pills { gap: 6px; }
+  .trust-pill {
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+  .guide-container { padding: 18px 14px 36px; gap: 16px; }
   .guide-section { padding: 18px 16px; }
+  .guide-section h1,
+  .guide-hero-title { font-size: 24px; line-height: 1.3; }
+  .guide-section h2 { font-size: 18px; line-height: 1.38; }
+  .guide-ol { padding-left: 16px; gap: 12px; font-size: 13.5px; }
   .guide-table-wrap {
     overflow-x: visible;
     border: 0;
@@ -2116,6 +2146,8 @@ button, input, textarea { font: inherit; }
     background: transparent;
   }
   .guide-table {
+    position: relative;
+    overflow: hidden;
     display: block;
     border-collapse: separate;
   }
@@ -2158,10 +2190,30 @@ button, input, textarea { font: inherit; }
     color: var(--text-secondary);
   }
   .card-pad { padding: 16px; }
-  .announce { padding: 14px 16px; }
+  .announce { padding: 14px 15px; gap: 12px; }
+  .announce-icon { display: none; }
+  .announce-head { gap: 6px 8px; }
+  .announce-title { font-size: 14.5px; }
+  .announce-body { font-size: 12.5px; line-height: 1.62; }
   .announce-guard { white-space: normal; max-width: 100%; }
-  .checklist-header { padding: 14px 16px; }
-  .checklist-body { padding: 0 16px 16px; }
+  .checklist-header { padding: 14px 15px; gap: 10px; }
+  .checklist-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+  .checklist-actions .pill-link {
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .checklist-body { padding: 0 15px 16px; }
+  .panel-footer-bar {
+    padding: 10px 14px;
+    font-size: 12px;
+    text-wrap: balance;
+  }
   .matrix { grid-template-columns: repeat(22, minmax(0, 1fr)); gap: 3px; }
   .checklist-grid { grid-template-columns: 1fr; }
   .backup-grid, .backup-grid-3 { grid-template-columns: 1fr; }

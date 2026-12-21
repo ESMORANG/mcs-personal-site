@@ -502,6 +502,15 @@ test("6. Admin UI neutral wording & mobile responsive layout regressions", async
   assert.ok(css.includes("grid-template-columns: repeat(24, minmax(0, 1fr))"), "redeem pulse strip must fit inside card via 24-col grid");
   assert.ok(css.includes(".brand-row .btn-logout-mobile { display: none; }"), "desktop must hide mobile logout button");
   assert.ok(css.includes("font-size: 16px;"), "mobile inputs must use 16px to prevent iOS focus zoom");
+  assert.ok(css.includes(".panel-title-group { display: contents; }"), "mobile panel-head must give panel-desc full width to avoid single-char wraps");
+  assert.ok(css.includes("white-space: normal;\n    overflow: visible;"), "mobile ledger summary sub-labels must wrap cleanly without ellipsis clipping");
+  assert.ok(css.includes(".rank-list:empty"), "empty async lists should reserve minimal height to reduce loading layout shift");
+  assert.ok(css.includes(".task-RUNNING, .task-running"), "task badges should style both uppercase and lowercase statuses");
+
+  const jsRes = await handleAdminFetch(new Request("https://admin.esmorang.dev/app.js", { headers }), env);
+  assert.equal(jsRes.status, 200);
+  const js = await jsRes.text();
+  assert.ok(js.includes('setAttribute("font-size", "11.5")'), "SVG chart axis labels should use readable 11.5px font size");
 });
 
 test("7. Admin security audit regressions: CSRF, Content-Type, body limit, malformed cookie, nbf/date validation, 401 CSP hash & UI race guard", async () => {

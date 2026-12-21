@@ -84,8 +84,8 @@ function renderTrendChart(container, daily) {
   }
 
   const W = 620;
-  const H = 168;
-  const pad = { top: 14, right: 16, bottom: 26, left: 36 };
+  const H = 178;
+  const pad = { top: 14, right: 16, bottom: 28, left: 40 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
@@ -140,7 +140,7 @@ function renderTrendChart(container, daily) {
     lbl.setAttribute("x", pad.left - 7);
     lbl.setAttribute("y", y + 3.5);
     lbl.setAttribute("text-anchor", "end");
-    lbl.setAttribute("font-size", "10");
+    lbl.setAttribute("font-size", "11.5");
     lbl.setAttribute("fill", "#6B7684");
     lbl.textContent = String(val);
     svg.appendChild(lbl);
@@ -194,7 +194,7 @@ function renderTrendChart(container, daily) {
       tx.setAttribute("x", cx);
       tx.setAttribute("y", H - 6);
       tx.setAttribute("text-anchor", "middle");
-      tx.setAttribute("font-size", "10");
+      tx.setAttribute("font-size", "11.5");
       tx.setAttribute("fill", "#6B7684");
       tx.textContent = d.date.slice(5);
       svg.appendChild(tx);
@@ -407,7 +407,7 @@ function renderHub(hub) {
   } else {
     hub.recentTasks.slice(0, 6).forEach((t) => {
       const item = el("li", { class: "task-item" }, [
-        el("span", { class: \`task-badge task-\${t.status}\`, text: t.status }),
+        el("span", { class: \`task-badge task-\${String(t.status || "").toUpperCase()}\`, text: String(t.status || "").toUpperCase() }),
         el("a", {
           class: "task-title",
           href: isSafeHttpsUrl(t.url) ? t.url : "https://hub.esmorang.dev/",

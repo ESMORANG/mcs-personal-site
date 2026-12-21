@@ -1149,9 +1149,22 @@
   }
 
   .tree-meta-row {
-    gap: 6px 12px;
-    padding: 10px 12px;
-    font-size: 0.82rem;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px 10px;
+    font-size: 0.78rem;
+  }
+
+  .tree-meta-row span {
+    display: block;
+    min-width: 0;
+    line-height: 1.45;
+  }
+
+  .tree-meta-row span strong::before {
+    content: "\A";
+    white-space: pre;
   }
 
   .ornament-picker-grid {

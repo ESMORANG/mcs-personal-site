@@ -54,8 +54,8 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
       </a>
       <div class="topbar-actions">
         <a class="nav-btn" href="${safeShopUrl}" target="_blank" rel="noopener noreferrer">购买卡密</a>
-        <button id="themeToggle" class="nav-btn icon-btn" type="button" aria-label="切换深色/浅色模式" title="切换深色/浅色模式">◐</button>
         <a class="nav-btn nav-btn-cta" href="/">返回兑换页</a>
+        <button id="themeToggle" class="nav-btn icon-btn" type="button" aria-label="切换深色/浅色模式" title="切换深色/浅色模式">◐</button>
       </div>
     </div>
   </header>
@@ -65,7 +65,7 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
       <div class="card-bar"></div>
       <div class="guide-section">
         <span class="chip chip-indigo" style="margin-bottom:10px;">Gemini Pro 3个月（sub3）代开指南</span>
-        <h1 style="margin:0 0 8px;font-size:clamp(22px,3.2vw,30px);letter-spacing:-0.015em;">4 步完成 Gemini Pro 3 个月激活</h1>
+        <h1 class="guide-hero-title">4 步完成 Gemini Pro 3 个月激活</h1>
         <p style="margin:0;font-size:14px;line-height:1.65;color:var(--text-secondary);">
           绝大多数失败都是第 1 步或第 2 步未设置好导致，请务必逐项确认完成后再提交。
         </p>
@@ -103,7 +103,7 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
         <li>
           使用准备开通的 Google 账号登录并打开
           <a href="https://payments.google.com/gp/w/home/settings" target="_blank" rel="noopener noreferrer">payments.google.com 设置页 ↗</a>。
-          <img class="guide-img" src="/assets/sub3-guide/01-payment-settings.png" width="640" height="395" alt="Google 付款设置" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/01-payment-settings.png" width="640" height="395" alt="Google 付款设置" decoding="async" />
         </li>
         <li>进入「<strong>设置</strong>」，拉到页面最底部，点击「<strong>关闭支付资料</strong>」并按提示确认关闭。</li>
         <li>
@@ -133,7 +133,7 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
       <ol class="guide-ol">
         <li>
           打开 <a href="https://myaccount.google.com/" target="_blank" rel="noopener noreferrer">myaccount.google.com ↗</a>，左侧点击「<strong>安全性与登录</strong>（Security &amp; sign-in）」，再点击「<strong>两步验证</strong>（2-Step Verification）」。
-          <img class="guide-img" src="/assets/sub3-guide/02-2sv-entry.png" width="640" height="304" alt="两步验证入口" loading="lazy" />
+          <img class="guide-img" src="/assets/sub3-guide/02-2sv-entry.png" width="640" height="304" alt="两步验证入口" decoding="async" />
         </li>
         <li>
           点击「<strong>身份验证器</strong>（Authenticator）」。
