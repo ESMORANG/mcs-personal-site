@@ -31,6 +31,15 @@ function fmtMoney(n) {
   return "¥" + v.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function fmtMoneyCompact(n) {
+  const v = Number(n) || 0;
+  const isInt = Math.abs(v - Math.round(v)) < 0.005;
+  return "¥" + v.toLocaleString("zh-CN", {
+    minimumFractionDigits: isInt ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 function fmtRelTime(ms) {
   if (!ms) return "—";
   const diff = Math.max(0, Math.floor((Date.now() - ms) / 1000));
@@ -47,6 +56,14 @@ function quotaBarClass(pct) {
   return "bar-fill";
 }
 
+function niceAxisTop(maxVal) {
+  const raw = Math.max(8, Number(maxVal) || 0);
+  const step = Math.pow(10, Math.floor(Math.log10(raw / 4 || 1)));
+  const candidates = [1, 2, 2.5, 5, 10].map((m) => m * step);
+  const chosenStep = candidates.find((s) => s * 4 >= raw) || Math.ceil(raw / 4);
+  return { max: chosenStep * 4, step: chosenStep };
+}
+
 function renderTrendChart(container, daily) {
   container.replaceChildren();
   if (!Array.isArray(daily) || daily.length === 0) {
@@ -55,20 +72,20 @@ function renderTrendChart(container, daily) {
   }
 
   const W = 620;
-  const H = 165;
-  const pad = { top: 14, right: 16, bottom: 26, left: 40 };
+  const H = 168;
+  const pad = { top: 14, right: 16, bottom: 26, left: 36 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
   const maxY = Math.max(
-    10,
+    1,
     ...daily.map((d) => Math.max(Number(d.views) || 0, Number(d.visits) || 0))
   );
-  const niceMax = Math.ceil(maxY / 10) * 10;
+  const axis = niceAxisTop(maxY);
 
   const xAt = (i) =>
     daily.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (daily.length - 1)) * plotW;
-  const yAt = (v) => pad.top + plotH - (Math.max(0, Number(v) || 0) / niceMax) * plotH;
+  const yAt = (v) => pad.top + plotH - (Math.max(0, Number(v) || 0) / axis.max) * plotH;
 
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -85,7 +102,7 @@ function renderTrendChart(container, daily) {
   const s1 = document.createElementNS(ns, "stop");
   s1.setAttribute("offset", "0%");
   s1.setAttribute("stop-color", "#1E4D8C");
-  s1.setAttribute("stop-opacity", "0.22");
+  s1.setAttribute("stop-opacity", "0.20");
   const s2 = document.createElementNS(ns, "stop");
   s2.setAttribute("offset", "100%");
   s2.setAttribute("stop-color", "#1E4D8C");
@@ -94,25 +111,25 @@ function renderTrendChart(container, daily) {
   defs.appendChild(grad);
   svg.appendChild(defs);
 
-  // Horizontal grid lines
-  for (let t = 0; t <= 3; t++) {
-    const val = Math.round((niceMax * t) / 3);
+  // Horizontal grid lines (4 clean intervals)
+  for (let t = 0; t <= 4; t++) {
+    const val = Math.round(axis.step * t);
     const y = yAt(val);
     const line = document.createElementNS(ns, "line");
     line.setAttribute("x1", pad.left);
     line.setAttribute("x2", W - pad.right);
     line.setAttribute("y1", y);
     line.setAttribute("y2", y);
-    line.setAttribute("stroke", "#E5E3DA");
+    line.setAttribute("stroke", t === 0 ? "#D5D2C8" : "#EAE8DF");
     line.setAttribute("stroke-width", "1");
     svg.appendChild(line);
 
     const lbl = document.createElementNS(ns, "text");
-    lbl.setAttribute("x", pad.left - 6);
-    lbl.setAttribute("y", y + 4);
+    lbl.setAttribute("x", pad.left - 7);
+    lbl.setAttribute("y", y + 3.5);
     lbl.setAttribute("text-anchor", "end");
     lbl.setAttribute("font-size", "10");
-    lbl.setAttribute("fill", "#55606E");
+    lbl.setAttribute("fill", "#6B7684");
     lbl.textContent = String(val);
     svg.appendChild(lbl);
   }
@@ -120,7 +137,6 @@ function renderTrendChart(container, daily) {
   const pvPts = daily.map((d, i) => [xAt(i), yAt(d.views)]);
   const visPts = daily.map((d, i) => [xAt(i), yAt(d.visits)]);
 
-  // Area under PV
   const areaD =
     \`M \${pvPts[0][0]} \${pad.top + plotH} \` +
     pvPts.map((p) => \`L \${p[0]} \${p[1]}\`).join(" ") +
@@ -130,7 +146,6 @@ function renderTrendChart(container, daily) {
   area.setAttribute("fill", "url(#cobaltArea)");
   svg.appendChild(area);
 
-  // Visits dashed gilt line
   const visLine = document.createElementNS(ns, "polyline");
   visLine.setAttribute("fill", "none");
   visLine.setAttribute("stroke", "#9A7230");
@@ -139,15 +154,13 @@ function renderTrendChart(container, daily) {
   visLine.setAttribute("points", visPts.map((p) => p.join(",")).join(" "));
   svg.appendChild(visLine);
 
-  // PV solid cobalt line
   const pvLine = document.createElementNS(ns, "polyline");
   pvLine.setAttribute("fill", "none");
   pvLine.setAttribute("stroke", "#1E4D8C");
-  pvLine.setAttribute("stroke-width", "2.2");
+  pvLine.setAttribute("stroke-width", "2.25");
   pvLine.setAttribute("points", pvPts.map((p) => p.join(",")).join(" "));
   svg.appendChild(pvLine);
 
-  // Points & x-axis ticks
   const step = Math.max(1, Math.ceil(daily.length / 7));
   daily.forEach((d, i) => {
     const cx = pvPts[i][0];
@@ -155,8 +168,10 @@ function renderTrendChart(container, daily) {
     const dot = document.createElementNS(ns, "circle");
     dot.setAttribute("cx", cx);
     dot.setAttribute("cy", cy);
-    dot.setAttribute("r", daily.length <= 10 ? "3.2" : "2.2");
+    dot.setAttribute("r", daily.length <= 10 ? "3.4" : "2.2");
     dot.setAttribute("fill", "#1E4D8C");
+    dot.setAttribute("stroke", "#FFFFFF");
+    dot.setAttribute("stroke-width", "1.2");
     const tip = document.createElementNS(ns, "title");
     tip.textContent = \`\${d.date} · PV \${fmtNum(d.views)} · 访次 \${fmtNum(d.visits)}\`;
     dot.appendChild(tip);
@@ -168,16 +183,22 @@ function renderTrendChart(container, daily) {
       tx.setAttribute("y", H - 6);
       tx.setAttribute("text-anchor", "middle");
       tx.setAttribute("font-size", "10");
-      tx.setAttribute("fill", "#55606E");
+      tx.setAttribute("fill", "#6B7684");
       tx.textContent = d.date.slice(5);
       svg.appendChild(tx);
     }
   });
 
   container.appendChild(svg);
+  const peak = daily.reduce((best, cur) => (cur.views > best.views ? cur : best), daily[0]);
   const legend = el("div", { class: "chart-legend" }, [
-    el("span", {}, [el("i", { class: "legend-dot", style: "background:#1E4D8C" }), "页面浏览 PV"]),
-    el("span", {}, [el("i", { class: "legend-dot", style: "background:#9A7230" }), "独立访次 Visits"]),
+    el("div", { class: "chart-legend-items" }, [
+      el("span", {}, [el("i", { class: "legend-dot", style: "background:#1E4D8C" }), "页面浏览 PV"]),
+      el("span", {}, [el("i", { class: "legend-dot", style: "background:#9A7230" }), "独立访次 Visits"]),
+    ]),
+    peak && peak.views > 0
+      ? el("span", { text: \`峰值 \${peak.date.slice(5)} · \${fmtNum(peak.views)} PV\` })
+      : null,
   ]);
   container.appendChild(legend);
 }
@@ -186,7 +207,7 @@ function renderAnalytics(cf) {
   const chip = $("#cf-status-chip");
   const notice = $("#cf-notice");
   const topList = $("#cf-top-pages");
-  const hostsEl = $("#cf-hosts-summary");
+  const hostsWrap = $("#cf-hosts-summary");
 
   $("#kpi-cf-tag").textContent = \`近 \${cf.days} 天\`;
 
@@ -195,20 +216,36 @@ function renderAnalytics(cf) {
     chip.textContent = "已连接";
     notice.hidden = true;
     $("#kpi-cf-views").textContent = fmtNum(cf.totals.views);
-    $("#kpi-cf-sub").textContent = \`独立访次 \${fmtNum(cf.totals.visits)} · 覆盖 \${cf.hosts.length || 1} 个域\`;
+    $("#kpi-cf-sub").textContent = \`独立访次 \${fmtNum(cf.totals.visits)} · \${cf.hosts.length || 1} 个域\`;
     renderTrendChart($("#cf-chart-wrap"), cf.daily);
-    hostsEl.textContent = cf.hosts.map((h) => \`\${h.host}: \${fmtNum(h.views)}\`).join(" · ");
+
+    hostsWrap.replaceChildren();
+    if (Array.isArray(cf.hosts) && cf.hosts.length > 0) {
+      hostsWrap.hidden = false;
+      cf.hosts.forEach((h) => {
+        const shortHost = h.host.replace(/\.esmorang\.dev$/, "") || "esmorang.dev";
+        hostsWrap.appendChild(
+          el("span", { class: "host-pill" }, [
+            shortHost === "esmorang.dev" ? "主站" : shortHost,
+            " ",
+            el("strong", { text: fmtNum(h.views) }),
+          ])
+        );
+      });
+    } else {
+      hostsWrap.hidden = true;
+    }
   } else {
     chip.className = cf.status === "unconfigured" ? "status-chip status-warn" : "status-chip status-bad";
     chip.textContent = cf.status === "unconfigured" ? "待配 Token" : "拉取失败";
     notice.hidden = false;
     notice.textContent = cf.message || "Cloudflare Web Analytics 暂不可用";
     $("#kpi-cf-views").textContent = "—";
-    $("#kpi-cf-sub").textContent = cf.status === "unconfigured" ? "配置 CF_ANALYTICS_TOKEN 后自动点亮" : cf.message;
+    $("#kpi-cf-sub").textContent = cf.status === "unconfigured" ? "配置只读 Token 后自动点亮" : cf.message;
     $("#cf-chart-wrap").replaceChildren(
-      el("div", { class: "empty-hint", text: "配置只读 Analytics Token 后显示近 7/30 天 PV 与访次折线图" })
+      el("div", { class: "empty-hint", text: "配置只读 Analytics Token 后显示近 7/30 天趋势图" })
     );
-    hostsEl.textContent = "";
+    hostsWrap.hidden = true;
   }
 
   topList.replaceChildren();
@@ -220,11 +257,12 @@ function renderAnalytics(cf) {
   const maxViews = Math.max(1, ...pages.map((p) => p.views));
   pages.forEach((p, idx) => {
     const pct = Math.max(4, Math.round((p.views / maxViews) * 100));
+    const shortHost = p.host === "esmorang.dev" ? "主站" : p.host.replace(/\.esmorang\.dev$/, "");
     const item = el("li", { class: "rank-item" }, [
       el("span", { class: idx < 3 ? "rank-num is-top" : "rank-num", text: String(idx + 1) }),
       el("div", { class: "rank-main" }, [
         el("div", { class: "rank-title-row" }, [
-          p.host ? el("span", { class: "rank-host", text: p.host.replace(".esmorang.dev", "") }) : null,
+          shortHost ? el("span", { class: "rank-host", text: shortHost }) : null,
           el("span", { class: "rank-title", text: p.path, title: p.host + p.path }),
         ]),
         el("div", { class: "bar-track" }, [el("div", { class: "bar-fill", style: \`width:\${pct}%\` })]),
@@ -252,7 +290,7 @@ function renderKb(kb) {
   $("#kpi-kb-tag").textContent = \`\${kb.articleCount} 篇\`;
   $("#kpi-kb-views").textContent = fmtNum(kb.totalViews);
   const top1 = kb.ranking[0];
-  $("#kpi-kb-sub").textContent = top1 ? \`榜首：\${top1.title}（\${fmtNum(top1.views)}）\` : "暂无文章";
+  $("#kpi-kb-sub").textContent = top1 ? \`榜首：\${top1.title}\` : "暂无文章";
 
   const maxV = Math.max(1, ...kb.ranking.map((r) => r.views));
   kb.ranking.slice(0, 10).forEach((art, idx) => {
@@ -299,14 +337,18 @@ function renderHub(hub) {
 
   const activeTotal = hub.tasksSummary.running + hub.tasksSummary.queued + hub.tasksSummary.waitingApproval;
   $("#kpi-hub-tag").textContent = \`\${hub.onlineNodesCount}/\${hub.nodes.length} 在线\`;
-  $("#kpi-hub-val").textContent = \`\${activeTotal} 进行中\`;
+  const hubVal = $("#kpi-hub-val");
+  hubVal.replaceChildren(
+    document.createTextNode(String(activeTotal)),
+    el("span", { class: "kpi-unit", text: "进行中" })
+  );
 
   const activePool = hub.accountPool.find((a) => a.active) || hub.accountPool[0];
+  const roundPct = (v) => (v === null || v === undefined ? "—" : Math.round(Number(v)) + "%");
   $("#kpi-hub-sub").textContent = activePool
-    ? \`当前 \${activePool.alias} · 5h \${activePool.gemini5hPct ?? "—"}% / 周 \${activePool.geminiWeeklyPct ?? "—"}%\`
-    : \`近 30 条任务成功 \${hub.tasksSummary.succeeded}\`;
+    ? \`\${activePool.alias} · 5h \${roundPct(activePool.gemini5hPct)} / 周 \${roundPct(activePool.geminiWeeklyPct)}\`
+    : \`近 30 条完成 \${hub.tasksSummary.succeeded}\`;
 
-  // Nodes
   hub.nodes.forEach((n) => {
     const pill = el("div", { class: "node-pill" }, [
       el("div", { class: "node-left" }, [
@@ -324,8 +366,7 @@ function renderHub(hub) {
     nodesWrap.appendChild(pill);
   });
 
-  // Shared Account Pool
-  $("#hub-pool-summary").textContent = \`共 \${hub.accountPool.length} 个隔离账号\`;
+  $("#hub-pool-summary").textContent = \`\${hub.accountPool.length} 个隔离账号\`;
   if (hub.accountPool.length === 0) {
     poolWrap.appendChild(el("div", { class: "empty-hint", text: "暂无共享池额度记录" }));
   } else {
@@ -335,7 +376,9 @@ function renderHub(hub) {
       const card = el("div", { class: acc.active ? "pool-card is-active" : "pool-card" }, [
         el("div", { class: "pool-top" }, [
           el("span", { class: "pool-name", text: \`\${acc.alias} (\${acc.planTier || "Pro"})\` }),
-          acc.active ? el("span", { class: "pool-badge", text: "使用中" }) : el("span", { class: "node-meta", text: acc.maskedHint }),
+          acc.active
+            ? el("span", { class: "pool-badge", text: "使用中" })
+            : el("span", { class: "pool-hint", text: acc.maskedHint }),
         ]),
         el("div", { class: "pool-row" }, [el("span", { text: "Gemini 5h" }), el("strong", { text: \`\${acc.gemini5hPct ?? "—"}%\` })]),
         el("div", { class: "bar-track" }, [el("div", { class: quotaBarClass(acc.gemini5hPct), style: \`width:\${Math.min(100, Math.max(0, g5))}%\` })]),
@@ -346,7 +389,6 @@ function renderHub(hub) {
     });
   }
 
-  // Recent tasks
   $("#hub-tasks-summary").textContent = \`运行 \${hub.tasksSummary.running} · 待审 \${hub.tasksSummary.waitingApproval} · 完成 \${hub.tasksSummary.succeeded}\`;
   if (hub.recentTasks.length === 0) {
     tasksList.appendChild(el("li", { class: "empty-hint", text: "暂无近期任务" }));
@@ -369,7 +411,7 @@ function renderHub(hub) {
   }
 }
 
-function renderLinLin(linlin, redeem) {
+function renderLedger(ledger, redeem) {
   const chip = $("#redeem-chip");
   if (redeem && redeem.status === "ok" && redeem.passRate !== null) {
     chip.className = redeem.passRate >= 75 ? "status-chip status-ok" : "status-chip status-warn";
@@ -377,33 +419,45 @@ function renderLinLin(linlin, redeem) {
     const strip = $("#redeem-strip");
     const blocks = $("#redeem-blocks");
     blocks.replaceChildren();
+    const okCount = redeem.blocks.filter((b) => b === "success").length;
+    $("#redeem-ratio").textContent = \`\${okCount} / \${redeem.blocks.length} 成功\`;
     redeem.blocks.forEach((b) => {
       blocks.appendChild(el("span", { class: b === "success" ? "r-blk ok" : "r-blk fail", title: b }));
     });
     strip.hidden = redeem.blocks.length === 0;
   } else {
     chip.className = "status-chip status-gilt";
-    chip.textContent = "手工账本";
+    chip.textContent = "订单账本";
     $("#redeem-strip").hidden = true;
   }
 
-  const s = linlin?.summary || {
+  const s = ledger?.summary || {
     thisMonth: { orders: 0, gross: 0, net: 0 },
     last30d: { orders: 0, gross: 0, net: 0 },
     allTime: { orders: 0, gross: 0, net: 0 },
   };
 
-  $("#kpi-linlin-tag").textContent = linlin?.month || "本月";
-  $("#kpi-linlin-net").textContent = fmtMoney(s.thisMonth.net);
-  $("#kpi-linlin-sub").textContent =
-    \`本月 \${fmtNum(s.thisMonth.orders)} 单 · 销售额 \${fmtMoney(s.thisMonth.gross)}\` +
-    (redeem?.passRate != null ? \` · 通道 \${redeem.passRate}%\` : "");
+  $("#kpi-ledger-tag").textContent = ledger?.month || "本月";
+  const netEl = $("#kpi-ledger-net");
+  const netFormatted = (Number(s.thisMonth.net) || 0).toLocaleString("zh-CN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  netEl.replaceChildren(
+    el("span", { class: "kpi-currency", text: "¥" }),
+    document.createTextNode(netFormatted)
+  );
+  $("#kpi-ledger-sub").textContent =
+    \`\${fmtNum(s.thisMonth.orders)} 单 · 销 \${fmtMoneyCompact(s.thisMonth.gross)}\`;
 
-  $("#lm-month").textContent = \`\${fmtNum(s.thisMonth.orders)} 单 / \${fmtMoney(s.thisMonth.net)}\`;
-  $("#lm-30d").textContent = fmtMoney(s.last30d.net);
-  $("#lm-all").textContent = \`\${fmtNum(s.allTime.orders)} 单 / \${fmtMoney(s.allTime.net)}\`;
+  $("#lm-month-net").textContent = fmtMoneyCompact(s.thisMonth.net);
+  $("#lm-month-sub").textContent = \`\${fmtNum(s.thisMonth.orders)}单 · 销\${fmtMoneyCompact(s.thisMonth.gross)}\`;
+  $("#lm-30d-net").textContent = fmtMoneyCompact(s.last30d.net);
+  $("#lm-30d-sub").textContent = \`\${fmtNum(s.last30d.orders)}单 · 销\${fmtMoneyCompact(s.last30d.gross)}\`;
+  $("#lm-all-net").textContent = fmtMoneyCompact(s.allTime.net);
+  $("#lm-all-sub").textContent = \`\${fmtNum(s.allTime.orders)}单 · 销\${fmtMoneyCompact(s.allTime.gross)}\`;
 
-  const entries = Array.isArray(linlin?.entries) ? linlin.entries : [];
+  const entries = Array.isArray(ledger?.entries) ? ledger.entries : [];
   $("#ledger-count").textContent = \`\${entries.length} 条\`;
   const list = $("#ledger-list");
   list.replaceChildren();
@@ -424,20 +478,27 @@ function renderLinLin(linlin, redeem) {
         const r = await fetch(\`/api/linlin/ledger/\${entry.id}\`, { method: "DELETE" });
         const j = await r.json().catch(() => ({}));
         if (r.ok && j.ok) {
-          renderLinLin(j, state.data?.redeem);
+          renderLedger(j, state.data?.redeem);
           showLedgerMsg("已删除记录", false);
         } else {
           showLedgerMsg(j.error || "删除失败", true);
         }
       },
     });
-    const desc = \`\${entry.ordersCount}单 · 销 \${fmtMoney(entry.grossAmount)}\${entry.note ? " · " + entry.note : ""}\`;
+    const detail = \`销 \${fmtMoney(entry.grossAmount)}\${entry.note ? " · " + entry.note : ""}\`;
     list.appendChild(
       el("li", { class: "ledger-item" }, [
-        el("span", { class: "ledger-date", text: entry.entryDate }),
-        el("span", { class: "ledger-note", text: desc, title: desc }),
-        el("span", { class: "ledger-amt", text: fmtMoney(entry.netProfit) }),
-        delBtn,
+        el("div", { class: "ledger-left" }, [
+          el("div", { class: "ledger-top-line" }, [
+            el("span", { class: "ledger-date", text: entry.entryDate }),
+            el("span", { class: "ledger-qty", text: \`\${entry.ordersCount} 单\` }),
+          ]),
+          el("div", { class: "ledger-note", text: detail, title: detail }),
+        ]),
+        el("div", { class: "ledger-right" }, [
+          el("span", { class: "ledger-amt", text: \`+\${fmtMoney(entry.netProfit)}\` }),
+          delBtn,
+        ]),
       ])
     );
   });
@@ -467,7 +528,7 @@ async function loadOverview() {
     renderAnalytics(data.analytics);
     renderKb(data.kb);
     renderHub(data.hub);
-    renderLinLin(data.linlin, data.redeem);
+    renderLedger(data.linlin, data.redeem);
     const ts = new Date(data.generatedAt || Date.now());
     $("#last-updated").textContent = \`最近同步：\${ts.toLocaleTimeString("zh-CN", { hour12: false })}\`;
   } catch (err) {
@@ -480,7 +541,6 @@ async function loadOverview() {
 }
 
 function init() {
-  // Default ledger date = today (local)
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
@@ -521,7 +581,7 @@ function init() {
         $("#f-gross").value = "";
         $("#f-net").value = "";
         $("#f-note").value = "";
-        renderLinLin(j, state.data?.redeem);
+        renderLedger(j, state.data?.redeem);
         showLedgerMsg("已记录 1 条流水", false);
       } else {
         showLedgerMsg(j.error || "保存失败", true);
@@ -547,7 +607,7 @@ function init() {
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
       $("#bulk-text").value = "";
-      renderLinLin(j, state.data?.redeem);
+      renderLedger(j, state.data?.redeem);
       showLedgerMsg(\`成功导入 \${j.inserted} 条流水\`, false);
     } else {
       showLedgerMsg(j.error || "导入失败", true);

@@ -480,3 +480,25 @@ test("5. Graceful degradation when CF Analytics token is unconfigured and Hub re
   assert.equal(data.kb.status, "ok");
   assert.equal(data.kb.totalViews, 5);
 });
+
+test("6. Admin UI neutral wording & mobile responsive layout regressions", async () => {
+  const { ADMIN_DO } = createMockLedgerDo();
+  const BEARER = "demo-ui-check-token";
+  const env = { ADMIN_DO, ADMIN_VERIFY_TOKEN: BEARER };
+  const headers = { Authorization: `Bearer ${BEARER}` };
+
+  const htmlRes = await handleAdminFetch(new Request("https://admin.esmorang.dev/", { headers }), env);
+  assert.equal(htmlRes.status, 200);
+  const html = await htmlRes.text();
+  assert.equal(/LinLin/i.test(html), false, "UI HTML must not expose LinLin branding");
+  assert.ok(html.includes("订单与收益账本"));
+  assert.ok(html.includes("打开商户后台"));
+  assert.ok(html.includes("本月净收益"));
+
+  const cssRes = await handleAdminFetch(new Request("https://admin.esmorang.dev/app.css", { headers }), env);
+  assert.equal(cssRes.status, 200);
+  const css = await cssRes.text();
+  assert.ok(css.includes("grid-template-columns: repeat(24, minmax(0, 1fr))"), "redeem pulse strip must fit inside card via 24-col grid");
+  assert.ok(css.includes(".brand-row .btn-logout-mobile { display: none; }"), "desktop must hide mobile logout button");
+  assert.ok(css.includes("font-size: 16px;"), "mobile inputs must use 16px to prevent iOS focus zoom");
+});
