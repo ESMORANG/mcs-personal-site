@@ -50,6 +50,11 @@ https://:project.pages.dev/*
   ! Cache-Control
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 
+/kb/giscus-theme.css
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+  Access-Control-Allow-Origin: *
+
 /workshop/christmas-tree/qr-lite.js
   ! Cache-Control
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
@@ -107,5 +112,9 @@ https://:project.pages.dev/*
   Cache-Control: public, max-age=300, stale-while-revalidate=86400
 
 /kb/manifest.json
+  ! Cache-Control
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/kb/search-index.json
   ! Cache-Control
   Cache-Control: public, max-age=300, stale-while-revalidate=86400

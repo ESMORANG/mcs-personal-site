@@ -1155,8 +1155,8 @@ test("全站 UI 巡检与精修回归：一致性、防溢出、对齐与动效�
   for (const rel of versionedPages) {
     const html = readUtf8(rel);
     assert.ok(
-      html.includes('/styles.css?v=20261220c"'),
-      `${rel} 应统一引用最新 styles.css?v=20261220c`
+      html.includes('/styles.css?v=20261221a"'),
+      `${rel} 应统一引用最新 styles.css?v=20261221a`
     );
   }
   assert.ok(
@@ -1532,8 +1532,8 @@ test("Gemini 3 个月代开改走客服人工下单引导页：工坊页卡片�
   assert.ok(guideHtml.includes('href="/workshop/"'), "引导页必须提供返回个人工坊入口");
   assert.equal(guideHtml.includes("从原店铺下架"), false, "引导页标题下方导语不应再出现「从原店铺下架」字样");
   assert.ok(guideHtml.includes("添加下方客服 Telegram 或 QQ 付款后领取卡密，再到兑换站自助激活。"), "引导页应保留通顺的下单激活说明");
-  assert.ok(guideHtml.includes('/styles.css?v=20261220c"'), "引导页应引用带最新版本号的 styles.css");
-  assert.ok(guideHtml.includes('src="/app.js"'), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
+  assert.ok(guideHtml.includes('/styles.css?v=20261221a"'), "引导页应引用带最新版本号的 styles.css");
+  assert.ok(/src="\/app\.js(?:\?v=[^"]+)?"/.test(guideHtml), "引导页应引入 app.js 以启用一键复制与 Toast 提示");
 });
 
 test("知识宝库已下架两篇代理/住宅IP教程：页面、源码、图片资产与全部索引已彻底移除", () => {
@@ -1692,7 +1692,10 @@ test("知识宝库新增降 AIGC 开源流程教程：事实脱敏完整、下�
   }
   assert.equal(html.includes("<figcaption>"), false, "降 AIGC 教程不应自动生成冗余小字图注");
 
-  const mainHtml = (html.match(/<main[\s\S]*<\/main>/) || [html])[0];
+  const mainHtml = ((html.match(/<main[\s\S]*<\/main>/) || [html])[0]).replace(
+    /<section\s+id="kb-comments"[\s\S]*?<\/section>/,
+    ""
+  );
   for (const forbidden of [
     "机器人工程",
     "自动化学报",
@@ -1857,7 +1860,10 @@ test("知识宝库新增多机调度中枢教程：事实基线完整、架构�
   );
 
   // Strict desensitivity & non-open-source boundary
-  const mainHtml = (html.match(/<main[\s\S]*<\/main>/) || [html])[0];
+  const mainHtml = ((html.match(/<main[\s\S]*<\/main>/) || [html])[0]).replace(
+    /<section\s+id="kb-comments"[\s\S]*?<\/section>/,
+    ""
+  );
   const allTextsToAudit = [
     { name: mdRel, text: md },
     { name: htmlRel, text: mainHtml },
@@ -2266,7 +2272,10 @@ test("知识宝库新增校园网自动重连开源教程：五张原绘 SVG、�
   const tables = html.match(/<table\b[\s\S]*?<\/table>/g) || [];
   assert.equal(tables.length, 3, "校园网自动重连教程应包含 3 张移动端自适应卡片表格");
 
-  const mainHtml = (html.match(/<main[\s\S]*<\/main>/) || [html])[0];
+  const mainHtml = ((html.match(/<main[\s\S]*<\/main>/) || [html])[0]).replace(
+    /<section\s+id="kb-comments"[\s\S]*?<\/section>/,
+    ""
+  );
   for (const forbidden of [
     "/Users/esmorang",
     "C:\\Users\\28640",
@@ -2462,7 +2471,7 @@ test("全站多尺寸 UI 精修回归：首页3D卡防裁切、对比度达标�
   const buildKbPy = readUtf8("kb-studio/build_kb.py");
 
   // 1. 构建模板同步最新样式版本
-  assert.ok(buildKbPy.includes('/styles.css?v=20261220c"'), "build_kb.py 应同步最新 styles.css 版本号");
+  assert.ok(buildKbPy.includes('STYLE_VERSION = "20261221a"'), "build_kb.py 应同步最新 styles.css 版本号");
 
   // 2. 古铜金小字使用 --gilt-ink (#7A581F) 保障 WCAG AA 对比度
   assert.match(styles, /--gilt-ink:\s*#7A581F/i);
@@ -2541,8 +2550,8 @@ test("海外手机接码上架：工坊页 3 列次级商品卡、视觉舞台�
   const qqPos = smsGuideHtml.indexOf("QQ：68510766");
   assert.ok(tgPos >= 0 && qqPos > tgPos, "接码引导页应优先展示 Telegram 客服联系方式，其次再展示 QQ 68510766");
   assert.ok(smsGuideHtml.includes('href="/workshop/"'), "接码引导页必须提供返回个人工坊入口");
-  assert.ok(smsGuideHtml.includes('/styles.css?v=20261220c"'), "接码引导页应引用最新版本号的 styles.css");
-  assert.ok(smsGuideHtml.includes('src="/app.js"'), "接码引导页应引入 app.js 以启用一键复制与 Toast 提示");
+  assert.ok(smsGuideHtml.includes('/styles.css?v=20261221a"'), "接码引导页应引用最新版本号的 styles.css");
+  assert.ok(/src="\/app\.js(?:\?v=[^"]+)?"/.test(smsGuideHtml), "接码引导页应引入 app.js 以启用一键复制与 Toast 提示");
 
   const sitemap = readUtf8("site/sitemap.xml");
   assert.ok(sitemap.includes("https://esmorang.dev/workshop/sms-verify/"), "sitemap.xml 应收录 /workshop/sms-verify/");

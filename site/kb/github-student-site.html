@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://giscus.app; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com https://giscus.app; frame-src https://giscus.app; connect-src 'self' https://kb-api.esmorang.dev;" />
   <title>GitHub学生包0元搭个人网站 · 知识宝库 · ESMORANG</title>
   <meta name="description" content="用GitHub学生包0元领取Name.com的.dev域名，结合GitHub Pages和Cloudflare Pages完成HTTPS上线、国内访问优化、前端安全加固和CI防泄漏门禁的完整实操记录，附7张脱敏实拍图和可复用配置片段。" />
   <link rel="canonical" href="https://esmorang.dev/kb/github-student-site.html" />
@@ -13,7 +13,7 @@
   <meta property="og:title" content="GitHub学生包0元搭个人网站 · 知识宝库 · ESMORANG" />
   <meta property="og:description" content="用GitHub学生包0元领取Name.com的.dev域名，结合GitHub Pages和Cloudflare Pages完成HTTPS上线、国内访问优化、前端安全加固和CI防泄漏门禁的完整实操记录，附7张脱敏实拍图和可复用配置片段。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="stylesheet" href="/styles.css?v=20261220c" />
+  <link rel="stylesheet" href="/styles.css?v=20261221a" />
 </head>
 <body>
   <header class="site-header">
@@ -28,10 +28,18 @@
         <a href="/workshop/">个人工坊</a>
         <a href="/profile/">个人资料</a>
       </nav>
+      <button type="button" class="site-search-trigger" data-site-search-open aria-label="站内搜索教程">
+        <svg class="site-search-icon" viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" />
+          <path d="M13.6 13.6L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+        <span class="site-search-label">搜索</span>
+        <kbd class="site-search-kbd">/</kbd>
+      </button>
     </div>
   </header>
 
-  <main>
+  <main data-kb-article-slug="github-student-site">
     <section class="page-intro">
       <div class="container">
         <p class="kb-breadcrumb"><a href="/kb/">← 返回知识宝库</a> / <span>开源工具</span></p>
@@ -41,6 +49,7 @@
           <span>发布：2026-12-20</span>
           <span>更新：2026-12-20</span>
           <span>状态：已发布</span>
+          <span class="kb-meta-views" data-kb-article-views="github-student-site" hidden></span>
           <div class="kb-tag-list"><span class="kb-tag">#GitHub学生包</span><span class="kb-tag">#个人网站</span><span class="kb-tag">#Cloudflare</span><span class="kb-tag">#前端安全</span><span class="kb-tag">#实践教程</span></div>
         </div>
       </div>
@@ -48,8 +57,9 @@
 
     <section class="section kb-article-section">
       <div class="container kb-article-layout">
-        <article class="kb-prose">
-          <h2 id="一-整套方案的花费和适用范围">一、整套方案的花费和适用范围</h2>
+        <div class="kb-article-main">
+          <article class="kb-prose">
+            <h2 id="一-整套方案的花费和适用范围">一、整套方案的花费和适用范围</h2>
 <p><code>esmorang.dev</code>在2026年12月8日正式上线。域名走GitHub学生包在Name.com免费领的1年期<code>.dev</code>，站点托管在Cloudflare Pages和GitHub Pages，没买云服务器。头一年域名、HTTPS证书、静态托管加测试全是0元，具体明细和边界看下表。</p>
 <div class="kb-table-wrap"><table data-cols="4"><thead><tr><th>环节</th><th>采用方案</th><th>当前费用</th><th>限制条件</th></tr></thead><tbody><tr><td data-label="环节">独立域名</td><td data-label="采用方案">GitHub学生包（Name.com）</td><td data-label="当前费用">首年0元</td><td data-label="限制条件">第二年恢复注册商原价续费，需提前关闭自动续费</td></tr><tr><td data-label="环节">静态托管和热备</td><td data-label="采用方案">Cloudflare Pages加GitHub Pages</td><td data-label="当前费用">0元</td><td data-label="限制条件">只适合静态页面和轻量边缘函数，不适合常驻后端服务</td></tr><tr><td data-label="环节">DNS和HTTPS证书</td><td data-label="采用方案">Cloudflare Free加Let&#x27;s Encrypt</td><td data-label="当前费用">0元</td><td data-label="限制条件">Cloudflare免费版无中国大陆境内节点</td></tr><tr><td data-label="环节">前端资源加载</td><td data-label="采用方案">字体和Three.js全量本地化</td><td data-label="当前费用">0元</td><td data-label="限制条件">仓库体积增加约几百KB，需自行跟进开源库版本</td></tr><tr><td data-label="环节">安全和发版检查</td><td data-label="采用方案">CSP、<code>_headers</code>、Gitleaks和Actions</td><td data-label="当前费用">0元</td><td data-label="限制条件">公开仓库免费用Push protection，私有库部分功能收费</td></tr></tbody></table></div>
 <p>个人主页、作品集、课程笔记和技术文档都可以直接照这个结构搭。要是有后端数据库、WebSocket长连接或者大文件上传需求，静态托管跑不起来，买一台学生价云服务器会省事很多。</p>
@@ -202,12 +212,37 @@ Sitemap: https://your-domain.dev/sitemap.xml</code></pre></div>
 <p>全部配完以后，照着下面6条过一遍就行。</p>
 <ol><li><strong>HTTPS和跳转验收</strong>：用<code>curl -sI</code>检查主域返回<code>HTTP/2 200</code>，检查<code>www</code>返回<code>301</code>跳往主域，确认响应头里已经出现<code>strict-transport-security</code>、<code>x-content-type-options: nosniff</code>和<code>content-security-policy</code>。</li><li><strong>国内无代理首屏实测</strong>：切回手机蜂窝网络或未开代理的浏览器无痕窗口，打开开发者工具Network面板，核对没有任何被墙的外链字体或海外CDN脚本处于长时间Pending状态。</li><li><strong>浏览器控制台检查CSP</strong>：逐页点击按钮、图片灯箱和3D嵌入页，核对自有JS脚本全部正常加载，没有被CSP策略误拦。</li><li><strong>预览域防收录检查</strong>：打开<code>*.pages.dev</code>预览地址，确认响应头带有<code>x-robots-tag: noindex</code>，主域<code>robots.txt</code>和<code>sitemap.xml</code>返回200。</li><li><strong>自动化测试和密钥扫描绿灯</strong>：本地跑一遍<code>node --test tests/*.test.mjs</code>，推上<code>main</code>后确认GitHub Actions的测试、Gitleaks扫描和冒烟检查全部绿灯。</li><li><strong>域名续费日历提醒</strong>：在手机日历里给11个月后加一条提醒。学生包免费期结束前，根据网站是否还在维护决定续费还是提前迁移，避免域名过期掉线或意外扣费。</li></ol>
 <p>本文涉及的<code>_headers</code>、CSP规则、部署工作流和自动化测试脚本均已开源在<a href="https://github.com/ESMORANG/mcs-personal-site" target="_blank" rel="noopener noreferrer">ESMORANG/mcs-personal-site</a>，按自己站点的目录名和域名替换后即可直接使用。</p>
-          <nav class="kb-pager" aria-label="文章翻页">
-            <a class="btn btn-secondary btn-sm" href="/kb/chatgpt-plus-guide.html">← 上一篇：ChatGPT 注册、Plus 订阅和 Codex 桌面端教程</a>
-            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-            <a class="btn btn-secondary btn-sm" href="/kb/ai-coding-secret-ci-gate.html">下一篇：AI编程防泄漏和CI门禁 →</a>
-          </nav>
-        </article>
+            <nav class="kb-pager" aria-label="文章翻页">
+              <a class="btn btn-secondary btn-sm" href="/kb/chatgpt-plus-guide.html">← 上一篇：ChatGPT 注册、Plus 订阅和 Codex 桌面端教程</a>
+              <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+              <a class="btn btn-secondary btn-sm" href="/kb/ai-coding-secret-ci-gate.html">下一篇：AI编程防泄漏和CI门禁 →</a>
+            </nav>
+          </article>
+
+          <section
+            id="kb-comments"
+            class="kb-comments"
+            aria-labelledby="kb-comments-title"
+            data-giscus-repo="ESMORANG/mcs-personal-site"
+            data-giscus-repo-id="R_kgDOWH6f_A"
+            data-giscus-category="Announcements"
+            data-giscus-category-id="DIC_kwDOWH6f_M4DOBol"
+            data-giscus-mapping="specific"
+            data-giscus-term="kb/github-student-site"
+            data-giscus-theme="https://esmorang.dev/kb/giscus-theme.css"
+            data-giscus-lang="zh-CN"
+            data-discussions-url="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements"
+          >
+            <div class="kb-comments-head">
+              <h2 id="kb-comments-title">评论区</h2>
+              <a class="text-link kb-comments-ext" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">GitHub Discussions →</a>
+            </div>
+            <div id="kb-giscus-mount" class="giscus"></div>
+            <div id="kb-comments-fallback" class="kb-comments-fallback" hidden>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements" target="_blank" rel="noopener noreferrer">前往 GitHub Discussions 参与讨论</a>
+            </div>
+          </section>
+        </div>
         <aside class="kb-toc" aria-label="文章目录"><h3>本篇目录</h3><ul><li class="toc-l2"><a href="#一-整套方案的花费和适用范围">一、整套方案的花费和适用范围</a></li><li class="toc-l2"><a href="#二-学生包当前权益和-dev域名领取">二、学生包当前权益和.dev域名领取</a></li><li class="toc-l3"><a href="#在name-com领取免费域名的完整步骤">在Name.com领取免费域名的完整步骤</a></li><li class="toc-l3"><a href="#name-com领取域名后的两项必查设置">Name.com领取域名后的两项必查设置</a></li><li class="toc-l2"><a href="#三-绑定github-pages并启用https">三、绑定GitHub Pages并启用HTTPS</a></li><li class="toc-l3"><a href="#配置dns解析和自定义域名">配置DNS解析和自定义域名</a></li><li class="toc-l2"><a href="#四-迁入cloudflare-pages和国内访问优化">四、迁入Cloudflare Pages和国内访问优化</a></li><li class="toc-l3"><a href="#cloudflare-pages免费配额和国内表现">Cloudflare Pages免费配额和国内表现</a></li><li class="toc-l3"><a href="#绑定cloudflare-pages的四个步骤">绑定Cloudflare Pages的四个步骤</a></li><li class="toc-l3"><a href="#静态资源本地化消除首屏阻塞">静态资源本地化消除首屏阻塞</a></li><li class="toc-l3"><a href="#用-_headers-实现五档分层缓存">用`_headers`实现五档分层缓存</a></li><li class="toc-l2"><a href="#五-前端安全加固-响应头-csp和输入校验">五、前端安全加固：响应头、CSP和输入校验</a></li><li class="toc-l3"><a href="#边缘http安全响应头">边缘HTTP安全响应头</a></li><li class="toc-l3"><a href="#页面级严格csp策略">页面级严格CSP策略</a></li><li class="toc-l3"><a href="#iframe沙箱-外链属性和爬虫规则">iframe沙箱、外链属性和爬虫规则</a></li><li class="toc-l2"><a href="#六-ci门禁-自动化测试和密钥防泄漏">六、CI门禁、自动化测试和密钥防泄漏</a></li><li class="toc-l3"><a href="#零依赖自动化测试">零依赖自动化测试</a></li><li class="toc-l3"><a href="#部署前置门禁和线上冒烟">部署前置门禁和线上冒烟</a></li><li class="toc-l3"><a href="#本地加云端双层防泄漏">本地加云端双层防泄漏</a></li><li class="toc-l2"><a href="#七-上线后验收清单">七、上线后验收清单</a></li></ul></aside>
       </div>
     </section>
@@ -220,7 +255,7 @@ Sitemap: https://your-domain.dev/sitemap.xml</code></pre></div>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js"></script>
-  <script src="/kb/kb.js"></script>
+  <script src="/app.js?v=20261221a"></script>
+  <script src="/kb/kb.js?v=20261221a"></script>
 </body>
 </html>

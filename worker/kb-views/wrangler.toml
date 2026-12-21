@@ -1,0 +1,21 @@
+name = "esmorang-kb-views-api"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+routes = [
+  { pattern = "kb-api.esmorang.dev", custom_domain = true }
+]
+
+[vars]
+ALLOWED_ORIGINS = "https://esmorang.dev,https://www.esmorang.dev"
+DEDUPE_WINDOW_SECONDS = "21600"
+MAX_COUNTED_PER_IP_HOUR = "15"
+MAX_POSTS_PER_IP_TEN_MIN = "30"
+
+[[durable_objects.bindings]]
+name = "KB_VIEWS"
+class_name = "KbViewsDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["KbViewsDO"]

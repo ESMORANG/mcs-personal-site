@@ -20,6 +20,17 @@ POSTS_DIR = ROOT / "kb-studio" / "posts"
 ASSETS_SRC_DIR = ROOT / "kb-studio" / "assets"
 OUT_DIR = ROOT / "site" / "kb"
 ASSETS_OUT_DIR = OUT_DIR / "assets"
+WORKER_SLUGS_PATH = ROOT / "worker" / "kb-views" / "src" / "valid-slugs.js"
+
+STYLE_VERSION = "20261221a"
+SCRIPT_VERSION = "20261221a"
+KB_VIEWS_API = "https://kb-api.esmorang.dev"
+GISCUS_REPO = "ESMORANG/mcs-personal-site"
+GISCUS_REPO_ID = "R_kgDOWH6f_A"
+GISCUS_CATEGORY = "Announcements"
+GISCUS_CATEGORY_ID = "DIC_kwDOWH6f_M4DOBol"
+GISCUS_DISCUSSIONS_URL = "https://github.com/ESMORANG/mcs-personal-site/discussions/categories/announcements"
+GISCUS_THEME_URL = "https://esmorang.dev/kb/giscus-theme.css"
 
 
 def parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
@@ -263,14 +274,70 @@ def markdown_to_html(md: str) -> tuple[str, list[dict[str, object]]]:
     return "\n".join(out), toc
 
 
-def render_shell(title: str, description: str, canonical: str, body_html: str) -> str:
+def extract_plain_text(md: str) -> str:
+    """Extract clean searchable body text from Markdown (titles, prose, tables, key commands)."""
+    lines: list[str] = []
+    for raw_line in md.splitlines():
+        s = raw_line.strip()
+        if not s:
+            continue
+        if s.startswith("```"):
+            continue
+        if re.match(r"^[-*_]{3,}$", s):
+            continue
+        if re.match(r"^\|?[\s:-]+\|[\s|:-]*$", s):
+            continue
+        # Image: keep alt text and optional caption, drop URL
+        s = re.sub(r'!\[([^\]]*)\]\([^\s)]+(?:\s+"([^"]*)")?\)', r" \1 \2 ", s)
+        # Link: keep label, drop URL
+        s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r" \1 ", s)
+        # Strip heading / blockquote / list / table / emphasis markers
+        s = re.sub(r"^#{1,6}\s+", "", s)
+        s = re.sub(r"^>\s*", "", s)
+        s = re.sub(r"^(?:[-*]|\d+\.)\s+", "", s)
+        s = s.replace("|", " ")
+        s = re.sub(r"[`*_~]+", "", s)
+        s = re.sub(r"<[^>]+>", " ", s)
+        s = re.sub(r"\s+", " ", s).strip()
+        if s:
+            lines.append(s)
+    return " ".join(lines)
+
+
+def render_shell(
+    title: str,
+    description: str,
+    canonical: str,
+    body_html: str,
+    *,
+    page_kind: str = "index",
+) -> str:
+    if page_kind == "article":
+        csp = (
+            "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; "
+            "img-src 'self' data: blob:; "
+            "style-src 'self' 'unsafe-inline' https://giscus.app; "
+            "font-src 'self' data:; "
+            "script-src 'self' https://static.cloudflareinsights.com https://giscus.app; "
+            "frame-src https://giscus.app; "
+            f"connect-src 'self' {KB_VIEWS_API};"
+        )
+    else:
+        csp = (
+            "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; "
+            "img-src 'self' data: blob:; "
+            "style-src 'self' 'unsafe-inline'; "
+            "font-src 'self' data:; "
+            "script-src 'self' https://static.cloudflareinsights.com; "
+            f"connect-src 'self' {KB_VIEWS_API};"
+        )
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="{csp}" />
   <title>{html.escape(title)}</title>
   <meta name="description" content="{html.escape(description)}" />
   <link rel="canonical" href="{html.escape(canonical)}" />
@@ -279,7 +346,7 @@ def render_shell(title: str, description: str, canonical: str, body_html: str) -
   <meta property="og:title" content="{html.escape(title)}" />
   <meta property="og:description" content="{html.escape(description)}" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="stylesheet" href="/styles.css?v=20261220c" />
+  <link rel="stylesheet" href="/styles.css?v={STYLE_VERSION}" />
 </head>
 <body>
   <header class="site-header">
@@ -294,6 +361,14 @@ def render_shell(title: str, description: str, canonical: str, body_html: str) -
         <a href="/workshop/">个人工坊</a>
         <a href="/profile/">个人资料</a>
       </nav>
+      <button type="button" class="site-search-trigger" data-site-search-open aria-label="站内搜索教程">
+        <svg class="site-search-icon" viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" />
+          <path d="M13.6 13.6L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+        <span class="site-search-label">搜索</span>
+        <kbd class="site-search-kbd">/</kbd>
+      </button>
     </div>
   </header>
 
@@ -306,8 +381,8 @@ def render_shell(title: str, description: str, canonical: str, body_html: str) -
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js"></script>
-  <script src="/kb/kb.js"></script>
+  <script src="/app.js?v={SCRIPT_VERSION}"></script>
+  <script src="/kb/kb.js?v={SCRIPT_VERSION}"></script>
 </body>
 </html>
 """
@@ -340,6 +415,7 @@ def build() -> None:
         summary = meta.get("summary") or ""
         status = meta.get("status") or "已发布"
         body_html, toc = markdown_to_html(body)
+        plain_body = extract_plain_text(body)
 
         posts.append(
             {
@@ -353,6 +429,7 @@ def build() -> None:
                 "status": status,
                 "url": f"/kb/{slug}.html",
                 "bodyHtml": body_html,
+                "plainBody": plain_body,
                 "toc": toc,
             }
         )
@@ -383,7 +460,7 @@ def build() -> None:
             else ""
         )
 
-        article_body = f"""<main>
+        article_body = f"""<main data-kb-article-slug="{html.escape(str(post["slug"]))}">
     <section class="page-intro">
       <div class="container">
         <p class="kb-breadcrumb"><a href="/kb/">← 返回知识宝库</a> / <span>{html.escape(str(post["category"]))}</span></p>
@@ -393,6 +470,7 @@ def build() -> None:
           <span>发布：{html.escape(str(post["date"]))}</span>
           <span>更新：{html.escape(str(post["updated"]))}</span>
           <span>状态：{html.escape(str(post["status"]))}</span>
+          <span class="kb-meta-views" data-kb-article-views="{html.escape(str(post["slug"]))}" hidden></span>
           <div class="kb-tag-list">{tags_html}</div>
         </div>
       </div>
@@ -400,14 +478,40 @@ def build() -> None:
 
     <section class="section kb-article-section">
       <div class="container kb-article-layout">
-        <article class="kb-prose">
-          {post["bodyHtml"]}
-          <nav class="kb-pager" aria-label="文章翻页">
-            {prev_link}
-            <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
-            {next_link}
-          </nav>
-        </article>
+        <div class="kb-article-main">
+          <article class="kb-prose">
+            {post["bodyHtml"]}
+            <nav class="kb-pager" aria-label="文章翻页">
+              {prev_link}
+              <a class="btn btn-secondary btn-sm" href="/kb/">全部教程</a>
+              {next_link}
+            </nav>
+          </article>
+
+          <section
+            id="kb-comments"
+            class="kb-comments"
+            aria-labelledby="kb-comments-title"
+            data-giscus-repo="{GISCUS_REPO}"
+            data-giscus-repo-id="{GISCUS_REPO_ID}"
+            data-giscus-category="{GISCUS_CATEGORY}"
+            data-giscus-category-id="{GISCUS_CATEGORY_ID}"
+            data-giscus-mapping="specific"
+            data-giscus-term="kb/{html.escape(str(post["slug"]))}"
+            data-giscus-theme="{GISCUS_THEME_URL}"
+            data-giscus-lang="zh-CN"
+            data-discussions-url="{GISCUS_DISCUSSIONS_URL}"
+          >
+            <div class="kb-comments-head">
+              <h2 id="kb-comments-title">评论区</h2>
+              <a class="text-link kb-comments-ext" href="{GISCUS_DISCUSSIONS_URL}" target="_blank" rel="noopener noreferrer">GitHub Discussions →</a>
+            </div>
+            <div id="kb-giscus-mount" class="giscus"></div>
+            <div id="kb-comments-fallback" class="kb-comments-fallback" hidden>
+              <a class="btn btn-secondary btn-sm" href="{GISCUS_DISCUSSIONS_URL}" target="_blank" rel="noopener noreferrer">前往 GitHub Discussions 参与讨论</a>
+            </div>
+          </section>
+        </div>
         {toc_html}
       </div>
     </section>
@@ -418,15 +522,26 @@ def build() -> None:
             description=str(post["summary"] or post["title"]),
             canonical=f"https://esmorang.dev{post['url']}",
             body_html=article_body,
+            page_kind="article",
         )
         (OUT_DIR / f"{post['slug']}.html").write_text(page_html, encoding="utf-8")
 
-    # Build category filter buttons + cards for index page
+    # Build category filter buttons + popular list + cards for index page
     categories = sorted({str(p["category"]) for p in posts})
     cat_buttons = '<button type="button" class="tab-btn is-active" data-kb-cat="all">全部专题</button>' + "".join(
         f'<button type="button" class="tab-btn" data-kb-cat="{html.escape(c)}">{html.escape(c)}</button>'
         for c in categories
     )
+
+    popular_items_html = []
+    for rank_idx, p in enumerate(posts[:5], start=1):
+        popular_items_html.append(
+            f"""<li class="kb-popular-item" data-kb-pop-slug="{html.escape(str(p['slug']))}">
+              <span class="kb-popular-rank">{rank_idx:02d}</span>
+              <a class="kb-popular-link" href="{p['url']}">{html.escape(str(p['title']))}</a>
+              <span class="kb-popular-views" data-kb-pop-views="{html.escape(str(p['slug']))}"></span>
+            </li>"""
+        )
 
     cards_html = []
     for p in posts:
@@ -434,13 +549,17 @@ def build() -> None:
         tags_badges = "".join(f'<span class="kb-tag">#{html.escape(t)}</span>' for t in p["tags"])
         search_hay = f"{p['title']} {p['summary']} {p['category']} {tags_str}".lower()
         cards_html.append(
-            f"""<article class="kb-card" data-kb-category="{html.escape(str(p['category']))}" data-kb-search="{html.escape(search_hay)}">
+            f"""<article class="kb-card" data-kb-slug="{html.escape(str(p['slug']))}" data-kb-category="{html.escape(str(p['category']))}" data-kb-search="{html.escape(search_hay)}">
             <div class="kb-card-top">
               <span class="kb-cat-badge">{html.escape(str(p['category']))}</span>
-              <span class="kb-date">{html.escape(str(p['date']))}</span>
+              <div class="kb-card-meta">
+                <span class="kb-views-badge" data-kb-views="{html.escape(str(p['slug']))}" hidden></span>
+                <span class="kb-date">{html.escape(str(p['date']))}</span>
+              </div>
             </div>
             <h2><a href="{p['url']}">{html.escape(str(p['title']))}</a></h2>
             <p>{html.escape(str(p['summary']))}</p>
+            <p class="kb-match-snippet" hidden></p>
             <div class="kb-card-footer">
               <div class="kb-tag-list">{tags_badges}</div>
               <a class="text-link" href="{p['url']}">阅读全文 →</a>
@@ -460,13 +579,22 @@ def build() -> None:
 
     <section class="section kb-list-section">
       <div class="container">
+        <section id="kb-popular" class="kb-popular-panel" aria-labelledby="kb-popular-heading">
+          <div class="kb-popular-head">
+            <h2 id="kb-popular-heading">热门文章</h2>
+          </div>
+          <ol id="kb-popular-list" class="kb-popular-list">
+            {''.join(popular_items_html)}
+          </ol>
+        </section>
+
         <div class="kb-toolbar">
           <div class="kb-filter-bar" id="kb-filter-bar" role="group" aria-label="按分类筛选教程">
             {cat_buttons}
           </div>
           <label class="kb-search-box">
             <span class="sr-only-select">搜索教程</span>
-            <input id="kb-search-input" type="search" placeholder="搜索教程（如：ChatGPT、降AIGC）" aria-label="搜索知识宝库教程" />
+            <input id="kb-search-input" type="search" placeholder="搜索教程标题或正文（如：Gitleaks、Clash、降AIGC）" aria-label="搜索知识宝库教程标题和正文" />
           </label>
         </div>
 
@@ -483,6 +611,7 @@ def build() -> None:
         description="ESMORANG 知识宝库：分享亲手验证过的实践教程，涵盖 AI 工作流、开源工具与机器人工程笔记。",
         canonical="https://esmorang.dev/kb/",
         body_html=index_body,
+        page_kind="index",
     )
     (OUT_DIR / "index.html").write_text(index_html, encoding="utf-8")
 
@@ -506,6 +635,39 @@ def build() -> None:
         ],
     }
     (OUT_DIR / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    # Full-text Search Index JSON (titles, headings, tags, summary, and full body text)
+    search_index = {
+        "count": len(posts),
+        "posts": [
+            {
+                "slug": p["slug"],
+                "title": p["title"],
+                "category": p["category"],
+                "tags": p["tags"],
+                "date": p["date"],
+                "summary": p["summary"],
+                "url": p["url"],
+                "headings": [str(h["text"]) for h in p["toc"]],
+                "body": p["plainBody"],
+            }
+            for p in posts
+        ],
+    }
+    (OUT_DIR / "search-index.json").write_text(
+        json.dumps(search_index, ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+
+    # Keep Cloudflare Worker slug whitelist synchronized automatically
+    if WORKER_SLUGS_PATH.parent.exists():
+        slug_lines = ",\n".join(f'  "{p["slug"]}"' for p in posts)
+        WORKER_SLUGS_PATH.write_text(
+            "// Auto-synced by kb-studio/build_kb.py from kb-studio/posts/*.md\n"
+            f"export const VALID_SLUGS = [\n{slug_lines},\n];\n",
+            encoding="utf-8",
+        )
+
     print(f"Built {len(posts)} Knowledge Vault post(s) -> {OUT_DIR}")
 
 

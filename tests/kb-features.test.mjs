@@ -1,0 +1,342 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import worker, {
+  KbViewsDO,
+  detectBotOrPrefetch,
+  extractUaFamily,
+  normalizeRateLimitIp,
+} from "../worker/kb-views/src/index.js";
+import { VALID_SLUGS } from "../worker/kb-views/src/valid-slugs.js";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const readUtf8 = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+
+function createMockSqlStorage() {
+  const articleViews = new Map();
+  const viewDedupe = new Map();
+  const ipRateLimit = new Map();
+
+  return {
+    exec(query, ...params) {
+      const q = query.replace(/\s+/g, " ").trim();
+      if (q.startsWith("CREATE TABLE") || q.startsWith("CREATE INDEX")) {
+        return { toArray: () => [] };
+      }
+      if (q === "SELECT slug, views FROM article_views") {
+        return {
+          toArray: () =>
+            Array.from(articleViews.entries()).map(([slug, rec]) => ({
+              slug,
+              views: rec.views,
+            })),
+        };
+      }
+      if (q === "SELECT views FROM article_views WHERE slug = ?") {
+        const rec = articleViews.get(params[0]);
+        return { toArray: () => (rec ? [{ views: rec.views }] : []) };
+      }
+      if (q === "DELETE FROM view_dedupe WHERE expires_at <= ?") {
+        const now = params[0];
+        for (const [k, exp] of viewDedupe.entries()) {
+          if (exp <= now) viewDedupe.delete(k);
+        }
+        return { toArray: () => [] };
+      }
+      if (q.startsWith("DELETE FROM ip_rate_limit WHERE")) {
+        const [min10m, min1h] = params;
+        for (const [k] of ipRateLimit.entries()) {
+          const [, winType, bucketStr] = k.split("|");
+          const b = Number(bucketStr);
+          if ((winType === "10m" && b < min10m) || (winType === "1h" && b < min1h)) {
+            ipRateLimit.delete(k);
+          }
+        }
+        return { toArray: () => [] };
+      }
+      if (q.startsWith("SELECT count FROM ip_rate_limit WHERE ip_hash = ? AND window_type = '10m'")) {
+        const key = `${params[0]}|10m|${params[1]}`;
+        const val = ipRateLimit.get(key);
+        return { toArray: () => (val !== undefined ? [{ count: val }] : []) };
+      }
+      if (q.startsWith("SELECT count FROM ip_rate_limit WHERE ip_hash = ? AND window_type = '1h'")) {
+        const key = `${params[0]}|1h|${params[1]}`;
+        const val = ipRateLimit.get(key);
+        return { toArray: () => (val !== undefined ? [{ count: val }] : []) };
+      }
+      if (q.startsWith("INSERT INTO ip_rate_limit (ip_hash, window_type, bucket, count) VALUES (?, '10m'")) {
+        const key = `${params[0]}|10m|${params[1]}`;
+        ipRateLimit.set(key, (ipRateLimit.get(key) || 0) + 1);
+        return { toArray: () => [] };
+      }
+      if (q.startsWith("INSERT INTO ip_rate_limit (ip_hash, window_type, bucket, count) VALUES (?, '1h'")) {
+        const key = `${params[0]}|1h|${params[1]}`;
+        ipRateLimit.set(key, (ipRateLimit.get(key) || 0) + 1);
+        return { toArray: () => [] };
+      }
+      if (q.startsWith("SELECT expires_at FROM view_dedupe WHERE slug = ? AND visitor_hash = ? AND expires_at > ?")) {
+        const key = `${params[0]}|${params[1]}`;
+        const exp = viewDedupe.get(key);
+        return { toArray: () => (exp && exp > params[2] ? [{ expires_at: exp }] : []) };
+      }
+      if (q.startsWith("INSERT INTO view_dedupe")) {
+        const key = `${params[0]}|${params[1]}`;
+        viewDedupe.set(key, params[2]);
+        return { toArray: () => [] };
+      }
+      if (q.startsWith("INSERT INTO article_views")) {
+        const [slug, now] = params;
+        const prev = articleViews.get(slug);
+        articleViews.set(slug, { views: (prev ? prev.views : 0) + 1, updated_at: now });
+        return { toArray: () => [] };
+      }
+      throw new Error(`Unhandled mock SQL: ${q}`);
+    },
+  };
+}
+
+function createWorkerEnv(overrides = {}) {
+  const sql = createMockSqlStorage();
+  const env = {
+    ALLOWED_ORIGINS: "https://esmorang.dev,https://www.esmorang.dev",
+    HASH_SALT: "test-salt-only",
+    DEDUPE_WINDOW_SECONDS: "21600",
+    MAX_COUNTED_PER_IP_HOUR: "15",
+    MAX_POSTS_PER_IP_TEN_MIN: "30",
+    ...overrides,
+  };
+  const doInstance = new KbViewsDO({ storage: { sql } }, env);
+  env.KB_VIEWS = {
+    idFromName: (name) => name,
+    get: () => ({
+      fetch: (input, init) =>
+        doInstance.fetch(input instanceof Request ? input : new Request(input, init)),
+    }),
+  };
+  return env;
+}
+
+function makeViewPost(slug, { ip = "203.0.113.10", ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", origin = "https://esmorang.dev", referer = `https://esmorang.dev/kb/${slug}.html`, headerVal = "1", dwellMs = 3200, extraHeaders = {} } = {}) {
+  const headers = {
+    "Content-Type": "application/json",
+    "CF-Connecting-IP": ip,
+    "User-Agent": ua,
+    "Accept-Language": "zh-CN,zh;q=0.9",
+    "Sec-Fetch-Mode": "cors",
+    ...extraHeaders,
+  };
+  if (origin !== null) headers.Origin = origin;
+  if (referer !== null) headers.Referer = referer;
+  if (headerVal !== null) headers["X-KB-View"] = headerVal;
+  return new Request(`https://kb-api.esmorang.dev/api/views/${slug}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ dwellMs }),
+  });
+}
+
+test("知识宝库阅读量 Worker：真实计次、6小时去重、IPv6 /64 归一、防机器人与防刷限流回归", async () => {
+  const env = createWorkerEnv({ MAX_COUNTED_PER_IP_HOUR: "3", MAX_POSTS_PER_IP_TEN_MIN: "6" });
+
+  // 1. Health & initial zero views
+  const healthRes = await worker.fetch(new Request("https://kb-api.esmorang.dev/api/health"), env);
+  assert.equal(healthRes.status, 200);
+  assert.ok((healthRes.headers.get("Strict-Transport-Security") || "").includes("max-age=31536000"));
+  const health = await healthRes.json();
+  assert.equal(health.ok, true);
+  assert.equal(health.slugCount, VALID_SLUGS.length);
+
+  // 2. Real reader counts once
+  const firstRes = await worker.fetch(makeViewPost("ai-knowledge-base"), env);
+  assert.equal(firstRes.status, 200);
+  const first = await firstRes.json();
+  assert.equal(first.counted, true);
+  assert.equal(first.views, 1);
+
+  // 3. Same reader refresh within 6h is deduped (count stays 1)
+  const dupRes = await worker.fetch(makeViewPost("ai-knowledge-base"), env);
+  assert.equal(dupRes.status, 200);
+  const dup = await dupRes.json();
+  assert.equal(dup.counted, false);
+  assert.equal(dup.deduped, true);
+  assert.equal(dup.views, 1);
+
+  // 4. IPv6 /64 rotation on same prefix is deduped
+  assert.equal(
+    normalizeRateLimitIp("2001:db8:abcd:12::1"),
+    normalizeRateLimitIp("2001:db8:abcd:12:ffff:9999:8888:7777")
+  );
+  const v6a = await (await worker.fetch(makeViewPost("campus-autologin", { ip: "2001:db8:abcd:12::1" }), env)).json();
+  const v6b = await (await worker.fetch(makeViewPost("campus-autologin", { ip: "2001:db8:abcd:12::99" }), env)).json();
+  assert.equal(v6a.counted, true);
+  assert.equal(v6b.counted, false);
+  assert.equal(v6b.deduped, true);
+
+  // 5. Bots, curl, headless, prefetch, short dwell, bad origin, missing header, unknown slug all rejected
+  for (const botUa of [
+    "curl/8.7.1",
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 HeadlessChrome/131.0.0.0 Safari/537.36",
+    "python-requests/2.32.3",
+  ]) {
+    const res = await worker.fetch(makeViewPost("github-student-site", { ip: "198.51.100.2", ua: botUa }), env);
+    assert.equal(res.status, 403, `Bot UA should be rejected: ${botUa}`);
+  }
+
+  const prefetchRes = await worker.fetch(
+    makeViewPost("github-student-site", {
+      ip: "198.51.100.3",
+      extraHeaders: { "Sec-Purpose": "prefetch" },
+    }),
+    env
+  );
+  assert.equal(prefetchRes.status, 403);
+
+  const foreignOriginRes = await worker.fetch(
+    makeViewPost("github-student-site", { ip: "198.51.100.4", origin: "https://evil.example" }),
+    env
+  );
+  assert.equal(foreignOriginRes.status, 403);
+
+  const noHeaderRes = await worker.fetch(
+    makeViewPost("github-student-site", { ip: "198.51.100.5", headerVal: null }),
+    env
+  );
+  assert.equal(noHeaderRes.status, 403);
+
+  const shortDwellRes = await worker.fetch(
+    makeViewPost("github-student-site", { ip: "198.51.100.6", dwellMs: 800 }),
+    env
+  );
+  assert.equal(shortDwellRes.status, 400);
+
+  const badSlugRes = await worker.fetch(makeViewPost("fake-nonexistent-post", { ip: "198.51.100.7" }), env);
+  assert.equal(badSlugRes.status, 404);
+
+  // 6. Hourly IP cap blocks UA-rotation spam across multiple articles
+  const spamIp = "198.51.100.88";
+  const uas = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+    "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Edg/131.0.0.0",
+  ];
+  const slugs = ["github-student-site", "chatgpt-plus-guide", "agent-hub-architecture", "academic-report-deai-guide"];
+  for (let i = 0; i < 3; i++) {
+    const r = await worker.fetch(makeViewPost(slugs[i], { ip: spamIp, ua: uas[i] }), env);
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).counted, true);
+  }
+  const cappedRes = await worker.fetch(makeViewPost(slugs[3], { ip: spamIp, ua: uas[3] }), env);
+  assert.equal(cappedRes.status, 429);
+  const capped = await cappedRes.json();
+  assert.equal(capped.rateLimited, true);
+  assert.equal(capped.counted, false);
+
+  // 7. Popular ranking sorts highest viewed slug first
+  const secondReader = await worker.fetch(
+    makeViewPost("ai-knowledge-base", {
+      ip: "203.0.113.55",
+      ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+    }),
+    env
+  );
+  assert.equal((await secondReader.json()).views, 2);
+
+  const listRes = await worker.fetch(
+    new Request("https://kb-api.esmorang.dev/api/views", {
+      headers: { Origin: "https://esmorang.dev" },
+    }),
+    env
+  );
+  assert.equal(listRes.status, 200);
+  assert.equal(listRes.headers.get("Access-Control-Allow-Origin"), "https://esmorang.dev");
+  const listData = await listRes.json();
+  assert.equal(listData.popular[0].slug, "ai-knowledge-base");
+  assert.equal(listData.popular[0].views, 2);
+  assert.equal(listData.views["academic-report-deai-guide"], 0);
+  assert.equal(extractUaFamily("Mozilla/5.0 (Macintosh; Intel Mac OS X) Chrome/131.0"), "mac:chrome");
+  assert.equal(detectBotOrPrefetch(new Request("https://kb-api.esmorang.dev/", { headers: { "User-Agent": "curl/8.7" } })).blocked, true);
+});
+
+test("知识宝库三项新功能集成回归：全文搜索索引、热门榜阅读量 UI、Giscus 评论区与最小 CSP 放行", () => {
+  const manifest = JSON.parse(readUtf8("site/kb/manifest.json"));
+  const searchIndex = JSON.parse(readUtf8("site/kb/search-index.json"));
+
+  // 1. Worker slug whitelist matches manifest 100%
+  assert.deepEqual(
+    VALID_SLUGS,
+    manifest.posts.map((p) => p.slug),
+    "worker/kb-views/src/valid-slugs.js 必须与 kb/manifest.json 完全同步"
+  );
+
+  // 2. Full-text search index covers every post with non-empty body and searchable body-only keywords
+  assert.equal(searchIndex.count, manifest.posts.length);
+  assert.equal(searchIndex.posts.length, manifest.posts.length);
+  for (const post of searchIndex.posts) {
+    assert.ok(typeof post.body === "string" && post.body.length > 200, `${post.slug} 应包含完整正文检索文本`);
+    assert.ok(Array.isArray(post.headings), `${post.slug} 应包含标题目录数组`);
+  }
+  const bySlug = new Map(searchIndex.posts.map((p) => [p.slug, p]));
+  assert.ok(bySlug.get("campus-autologin").body.includes("CMCC-JSLAN"), "正文索引应能搜到校园网正文关键词 CMCC-JSLAN");
+  assert.ok(bySlug.get("ai-coding-secret-ci-gate").body.includes("pre-commit"), "正文索引应能搜到正文关键词 pre-commit");
+  assert.ok(bySlug.get("academic-report-deai-guide").body.includes("学术猹"), "正文索引应能搜到降AIGC正文关键词 学术猹");
+
+  // 3. Site-wide search trigger button present across all top-level pages with strict minimal CSP
+  const nonKbPages = [
+    "site/index.html",
+    "site/workshop/index.html",
+    "site/workshop/gemini-3m/index.html",
+    "site/workshop/sms-verify/index.html",
+    "site/workshop/christmas-tree/index.html",
+    "site/profile/index.html",
+    "site/404.html",
+  ];
+  for (const rel of nonKbPages) {
+    const html = readUtf8(rel);
+    assert.ok(html.includes("data-site-search-open"), `${rel} 顶栏应包含站内搜索按钮`);
+    assert.ok(html.includes('/app.js?v=20261221a"'), `${rel} 应引入最新版 app.js`);
+    const csp = (html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/) || [])[1] || "";
+    assert.equal(csp.includes("giscus.app"), false, `${rel} 不应放行 giscus.app`);
+    assert.equal(csp.includes("kb-api.esmorang.dev"), false, `${rel} 不应放行 kb-api.esmorang.dev`);
+  }
+
+  // 4. KB index page: popular panel + view badges + connect-src kb-api ONLY (no giscus)
+  const kbIndexHtml = readUtf8("site/kb/index.html");
+  assert.ok(kbIndexHtml.includes('id="kb-popular"'), "/kb/index.html 应包含热门文章榜");
+  assert.ok(kbIndexHtml.includes('id="kb-popular-list"'), "/kb/index.html 应包含热门文章列表");
+  assert.ok(kbIndexHtml.includes("data-kb-views="), "/kb/index.html 卡片应包含阅读量展示槽");
+  assert.ok(kbIndexHtml.includes('class="kb-match-snippet"'), "/kb/index.html 卡片应包含正文命中摘要槽");
+  const kbIndexCsp = (kbIndexHtml.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/) || [])[1] || "";
+  assert.ok(kbIndexCsp.includes("connect-src 'self' https://kb-api.esmorang.dev;"), "/kb/index.html 仅放行 kb-api connect-src");
+  assert.equal(kbIndexCsp.includes("giscus.app"), false, "/kb/index.html 不应放行 giscus.app");
+
+  // 5. KB article pages: article views + Giscus comments + minimal CSP
+  for (const post of manifest.posts) {
+    const html = readUtf8(`site/kb/${post.slug}.html`);
+    assert.ok(html.includes(`data-kb-article-slug="${post.slug}"`), `${post.slug} 应标记文章 slug`);
+    assert.ok(html.includes(`data-kb-article-views="${post.slug}"`), `${post.slug} 元信息栏应包含阅读量槽`);
+    assert.ok(html.includes('id="kb-comments"'), `${post.slug} 应包含评论区容器`);
+    assert.ok(html.includes('data-giscus-repo="ESMORANG/mcs-personal-site"'), `${post.slug} 应绑定本仓库 Giscus`);
+    assert.ok(html.includes('data-giscus-repo-id="R_kgDOWH6f_A"'), `${post.slug} 应绑定真实 repo-id`);
+    assert.ok(html.includes('data-giscus-category-id="DIC_kwDOWH6f_M4DOBol"'), `${post.slug} 应绑定真实 category-id`);
+    assert.ok(html.includes(`data-giscus-term="kb/${post.slug}"`), `${post.slug} 应按稳定 slug 映射讨论帖`);
+    assert.ok(html.includes('data-giscus-theme="https://esmorang.dev/kb/giscus-theme.css"'), `${post.slug} 应使用定制纸感主题`);
+    const csp = (html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/) || [])[1] || "";
+    assert.ok(
+      csp.includes("script-src 'self' https://static.cloudflareinsights.com https://giscus.app;"),
+      `${post.slug} script-src 仅放行 self、cloudflareinsights 与 giscus.app`
+    );
+    assert.ok(csp.includes("frame-src https://giscus.app;"), `${post.slug} frame-src 仅放行 giscus.app`);
+    assert.ok(csp.includes("connect-src 'self' https://kb-api.esmorang.dev;"), `${post.slug} connect-src 仅放行 self 与 kb-api`);
+    assert.equal(csp.includes("*"), false, `${post.slug} CSP 不应出现通配符`);
+  }
+
+  // 6. Custom Giscus theme + Cloudflare Pages _headers CORS & caching
+  const giscusCss = readUtf8("site/kb/giscus-theme.css");
+  assert.ok(giscusCss.includes("#F6F5F0") && giscusCss.includes("#1E4D8C") && giscusCss.includes("#9A7230"));
+  const headersRaw = readUtf8("site/_headers");
+  assert.ok(headersRaw.includes("/kb/giscus-theme.css") && headersRaw.includes("Access-Control-Allow-Origin: *"));
+  assert.ok(headersRaw.includes("/kb/search-index.json"));
+});
