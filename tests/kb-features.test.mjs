@@ -301,11 +301,78 @@ test("知识宝库阅读量 Worker：真实计次、6小时去重、IPv6 /64 归
     pumpEnv
   );
   assert.equal(crossSiteRes.status, 403);
-  const wrongRefRes = await worker.fetch(
-    makeViewPost("welcome-and-roadmap", { ip: "198.51.100.202", referer: "https://esmorang.dev/kb/other-article" }),
-    pumpEnv
+  for (const badRef of [
+    "https://esmorang.dev/kb/other-article",
+    "https://esmorang.dev/kb/",
+    "https://esmorang.dev/shop/",
+    "https://esmorang.dev/?spam=1",
+    "https://evil.example/",
+    "https://evil.example/kb/welcome-and-roadmap",
+    "not-a-valid-url",
+  ]) {
+    const wrongRefRes = await worker.fetch(
+      makeViewPost("welcome-and-roadmap", { ip: "198.51.100.202", referer: badRef }),
+      pumpEnv
+    );
+    assert.equal(wrongRefRes.status, 403, `Invalid Referer must be rejected: ${badRef}`);
+    assert.equal((await wrongRefRes.json()).message, "invalid_referer");
+  }
+
+  // 9. Regression: real browsers under site-wide `strict-origin-when-cross-origin` send origin-only Referer
+  // (https://esmorang.dev/ or https://www.esmorang.dev/) on cross-origin CORS POST to kb-api.esmorang.dev
+  const refEnv = createWorkerEnv();
+  const originOnlyRes = await worker.fetch(
+    makeViewPost("chatgpt-plus-guide", {
+      ip: "203.0.113.71",
+      origin: "https://esmorang.dev",
+      referer: "https://esmorang.dev/",
+      extraHeaders: { "Sec-Fetch-Site": "same-site" },
+    }),
+    refEnv
   );
-  assert.equal(wrongRefRes.status, 403);
+  assert.equal(originOnlyRes.status, 200, "Origin-only Referer from strict-origin-when-cross-origin must be counted");
+  const originOnlyData = await originOnlyRes.json();
+  assert.equal(originOnlyData.ok, true);
+  assert.equal(originOnlyData.counted, true);
+  assert.equal(originOnlyData.views, 1);
+
+  const wwwOriginOnlyRes = await worker.fetch(
+    makeViewPost("chatgpt-plus-guide", {
+      ip: "203.0.113.72",
+      origin: "https://www.esmorang.dev",
+      referer: "https://www.esmorang.dev/",
+      extraHeaders: { "Sec-Fetch-Site": "same-site" },
+    }),
+    refEnv
+  );
+  assert.equal(wwwOriginOnlyRes.status, 200);
+  const wwwData = await wwwOriginOnlyRes.json();
+  assert.equal(wwwData.counted, true);
+  assert.equal(wwwData.views, 2);
+
+  const emptyRefRes = await worker.fetch(
+    makeViewPost("chatgpt-plus-guide", {
+      ip: "203.0.113.73",
+      origin: "https://esmorang.dev",
+      referer: null,
+      extraHeaders: { "Sec-Fetch-Site": "same-site" },
+    }),
+    refEnv
+  );
+  assert.equal(emptyRefRes.status, 200);
+  assert.equal((await emptyRefRes.json()).views, 3);
+
+  const prettyPathRefRes = await worker.fetch(
+    makeViewPost("chatgpt-plus-guide", {
+      ip: "203.0.113.74",
+      origin: "https://esmorang.dev",
+      referer: "https://esmorang.dev/kb/chatgpt-plus-guide",
+      extraHeaders: { "Sec-Fetch-Site": "same-site" },
+    }),
+    refEnv
+  );
+  assert.equal(prettyPathRefRes.status, 200);
+  assert.equal((await prettyPathRefRes.json()).views, 4);
 
   // Security headers & workers_dev disabled
   assert.equal(firstRes.headers.get("X-Frame-Options"), "DENY");

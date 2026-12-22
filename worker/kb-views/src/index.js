@@ -599,17 +599,21 @@ export default {
           );
         }
 
-        // Validate Referer if sent (must come from allowed origin matching the exact article path)
+        // Validate Referer if sent:
+        // Site pages enforce `Referrer-Policy: strict-origin-when-cross-origin`, so real browsers
+        // making a cross-origin CORS fetch to kb-api.esmorang.dev send an origin-only Referer
+        // (e.g. "https://esmorang.dev/"). Accept origin-only Referer from allowed origins or a
+        // full-path Referer matching the exact article path; reject foreign origins and wrong paths.
         const referer = request.headers.get("Referer") || "";
         if (referer) {
           let validRef = false;
           try {
             const refUrl = new URL(referer);
             const refPath = refUrl.pathname.replace(/\/+$/, "");
-            if (
-              allowedOrigins.has(refUrl.origin) &&
-              (refPath === `/kb/${slug}` || refPath === `/kb/${slug}.html`)
-            ) {
+            const isOriginOnly = refPath === "" && !refUrl.search;
+            const isMatchingArticlePath =
+              refPath === `/kb/${slug}` || refPath === `/kb/${slug}.html`;
+            if (allowedOrigins.has(refUrl.origin) && (isOriginOnly || isMatchingArticlePath)) {
               validRef = true;
             }
           } catch {}
