@@ -1001,12 +1001,12 @@ test("教程页与核销页双端 UI 精修回归：顶栏按钮顺序、移动�
   assert.equal(redeemRes.status, 200);
   const redeemHtml = await redeemRes.text();
 
-  // 1. 核销页移动端 2x2 核对按钮、隐藏窄屏喇叭占位、简洁占位文案与中性引导文案
+  // 1. 核销页移动端 2x2 核对按钮、窄栏无装饰喇叭图标、简洁占位文案与中性引导文案
   assert.ok(
     redeemHtml.includes(".checklist-actions {\n    display: grid;\n    grid-template-columns: repeat(2, minmax(0, 1fr));"),
     "移动端核对清单快捷按钮应使用 2x2 等宽网格"
   );
-  assert.ok(redeemHtml.includes(".announce-icon { display: none; }"), "移动端公告卡片应隐藏左侧图标占位避免正文挤压");
+  assert.equal(redeemHtml.includes("announce-icon"), false, "极简重构后不应保留装饰性喇叭图标占位");
   assert.ok(
     redeemHtml.includes('placeholder="Google 邮箱（必填，如 you@gmail.com）"'),
     "邮箱输入框占位文案应避免在 390px 窄屏截断"
@@ -1016,6 +1016,13 @@ test("教程页与核销页双端 UI 精修回归：顶栏按钮顺序、移动�
     false,
     "空状态引导文案不应硬编码“左侧”，以适配移动端上下排版"
   );
+  // 首屏极简：单一窄栏、表单在核对清单之前、零表情符号
+  assert.match(redeemHtml, /\.container\s*\{[\s\S]*?max-width:\s*780px;/);
+  const formIdx = redeemHtml.indexOf('id="singleForm"');
+  const checklistIdx = redeemHtml.indexOf('aria-label="兑换前核对清单"');
+  assert.ok(formIdx > 0 && checklistIdx > formIdx, "核对清单应下移至提交表单下方，避免首屏堆满");
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\uFE0F]/u;
+  assert.equal(emojiRe.test(redeemHtml), false, "兑换页静态 HTML/脚本中不得残留任何表情符号");
 
   // 2. 教程页顶栏主题切换按钮置于最右侧，且移动端 H1 (24px) 明显大于 H2 (18px)
   const guideRes = await worker.fetch(new Request("https://redeem.esmorang.dev/sub3-guide", { method: "GET" }));
@@ -1028,6 +1035,7 @@ test("教程页与核销页双端 UI 精修回归：顶栏按钮顺序、移动�
   assert.ok(guideHtml.includes(".guide-hero-title { font-size: 24px;"), "教程页移动端 H1 应为 24px");
   assert.ok(guideHtml.includes(".guide-section h2 { font-size: 18px;"), "教程页移动端 H2 应为 18px 保持清晰层级");
   assert.ok(guideHtml.includes("position: relative;\n    overflow: hidden;"), "教程页移动端表格容器应裁切 sr-only 表头防横向溢出");
+  assert.equal(emojiRe.test(guideHtml), false, "教程页 HTML 中不得残留任何表情符号");
 });
 
 test("redeem upstream status sync: ordersPaused/maintenance banner, announcement tag alignment, auto-recovery, submit allowed while paused, and LIVE ticker parity", async () => {
@@ -1088,7 +1096,7 @@ test("redeem upstream status sync: ordersPaused/maintenance banner, announcement
     "batchCards", "batchAccounts", "batchCardCount", "batchAccountCount",
     "batchBackupToggle", "batchFormatHint", "batchLog", "batchStopBtn",
     "batchForm", "batchAlert", "batchSubmitBtn", "batchPauseNote",
-    "statusMatrix", "queueStateTag", "queueStateSep", "waitingCount", "processingCount",
+    "statusMatrix", "channelStatusPill", "queueStateTag", "waitingCount", "processingCount",
     "upstreamStatusBanner", "upstreamBannerIcon", "upstreamBannerTitle", "upstreamBannerBody",
     "announceBadge", "announceTitle", "announceBody", "passRateValue",
     "ordersEmpty", "ordersList", "ordersToolbar", "ordersSummary",
@@ -1169,13 +1177,14 @@ test("redeem upstream status sync: ordersPaused/maintenance banner, announcement
   await new Promise((resolve) => setTimeout(resolve, 20));
 
   // Scenario 1: Upstream ordersPaused=true + autoMaintenance=true + maintenanceMode=false
-  assert.equal(elements.get("queueStateTag").hidden, false, "暂停新单时状态条应显示暂停标识");
-  assert.equal(elements.get("queueStateTag").textContent, "⏸ 暂停新单");
-  assert.equal(elements.get("queueStateSep").hidden, false);
+  assert.equal(elements.get("queueStateTag").textContent, "暂停新单", "暂停新单时状态胶囊应显示无表情纯文字「暂停新单」");
+  assert.equal(elements.get("channelStatusPill").className, "status-pill is-gilt");
   assert.equal(elements.get("upstreamStatusBanner").hidden, false, "暂停新单时应显示上游状态提示块");
   assert.equal(elements.get("upstreamBannerTitle").textContent, "新订单提交暂时暂停");
   assert.match(elements.get("upstreamBannerBody").textContent, /激活队列目前过长.*你的账号会被保存.*恢复后自动提交.*退回额度/);
   assert.equal(elements.get("announceBadge").textContent, "高峰期排队中", "公告标签应与上游口径一致，不得误显示为通道维护中");
+  assert.equal(elements.get("announceTitle").textContent.includes("🎉"), false, "上游公告标题中的表情符号应被自动清除");
+  assert.equal(elements.get("announceBody").textContent.startsWith("高峰期排队中"), false, "公告正文首行不应重复堆叠标签文案");
   assert.equal(elements.get("singlePauseNote").hidden, false, "暂停期间单条表单提交前应提示可保存提交");
   assert.equal(elements.get("batchPauseNote").hidden, false, "暂停期间批量表单提交前应提示可保存提交");
   assert.equal(elements.get("singleSubmitBtn").disabled, false, "上游仅暂停新单（maintenanceMode=false）时不得阻断客户提交保存");
@@ -1212,7 +1221,8 @@ test("redeem upstream status sync: ordersPaused/maintenance banner, announcement
   };
   telemetryInterval.fn();
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(elements.get("queueStateTag").textContent, "⚙️ 维护中");
+  assert.equal(elements.get("queueStateTag").textContent, "上游维护中");
+  assert.equal(elements.get("channelStatusPill").className, "status-pill is-gilt");
   assert.equal(elements.get("upstreamBannerTitle").textContent, "上游临时维护中");
   assert.match(elements.get("upstreamBannerBody").textContent, /先在本站安全排队.*预计于北京时间 .* 左右恢复开放/);
   assert.equal(elements.get("singleSubmitBtn").disabled, false);
@@ -1233,8 +1243,8 @@ test("redeem upstream status sync: ordersPaused/maintenance banner, announcement
   };
   telemetryInterval.fn();
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(elements.get("queueStateTag").hidden, true, "上游恢复后状态条应隐藏暂停/维护标签");
-  assert.equal(elements.get("queueStateSep").hidden, true);
+  assert.equal(elements.get("queueStateTag").textContent, "运行正常", "上游恢复后状态胶囊应自动恢复「运行正常」");
+  assert.equal(elements.get("channelStatusPill").className, "status-pill is-ok");
   assert.equal(elements.get("upstreamStatusBanner").hidden, true, "上游恢复后应自动隐藏暂停提示块");
   assert.equal(elements.get("singlePauseNote").hidden, true, "上游恢复后应隐藏提交前暂停提示");
   assert.equal(elements.get("batchPauseNote").hidden, true);

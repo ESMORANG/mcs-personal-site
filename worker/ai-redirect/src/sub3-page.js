@@ -9,6 +9,10 @@ const BRAND_MARK_SVG = `<svg width="26" height="26" viewBox="0 0 100 100" fill="
   <use href="#esmoMarkSub3" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
 </svg>`;
 
+const THEME_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4"/><path d="M8 2a6 6 0 0 1 0 12V2z" fill="currentColor"/></svg>`;
+
+const PAUSE_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="4" y="3" width="2.8" height="10" rx="0.8" fill="currentColor"/><rect x="9.2" y="3" width="2.8" height="10" rx="0.8" fill="currentColor"/></svg>`;
+
 const FAVICON_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F6F5F0' stroke='%23DEDCD3' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-family='Georgia,serif' font-size='34' font-weight='700' fill='%231E4D8C'%3EE%3C/text%3E%3C/svg%3E";
 
 const CLIENT_SCRIPT = `
@@ -48,11 +52,13 @@ const CLIENT_SCRIPT = `
     pollInFlight: false
   };
 
-  var DEFAULT_SINGLE_SUBMIT_TEXT = "⚡ 立即核销卡密 · 提交 3 个月代开 →";
-  var DEFAULT_BATCH_SUBMIT_TEXT = "⚡ 批量核销卡密 · 提交 3 个月代开";
-  var MAINTENANCE_SUBMIT_TEXT = "🚧 通道维护中，请半小时或一个小时后再提交（卡密永久有效）";
-  var DEFAULT_ANNOUNCE_TITLE = "【Gemini 3个月会员代开通道】24H 全自动排队代开";
+  var DEFAULT_SINGLE_SUBMIT_TEXT = "核销卡密 · 提交 3 个月代开";
+  var DEFAULT_BATCH_SUBMIT_TEXT = "批量核销 · 提交 3 个月代开";
+  var MAINTENANCE_SUBMIT_TEXT = "通道维护中，请稍后再试";
+  var DEFAULT_ANNOUNCE_TITLE = "24 小时自动排队代开，未开通成功自动退回额度";
   var DEFAULT_ANNOUNCE_BODY = "提交前请确认：关闭 Google 付款资料、退出所有家庭群组、账号位于支持地区且已完成年龄验证，并填写 32 位 2FA 密钥（非 6 位验证码），优先使用可信老号。\\n排队期间请勿修改密码或手动登录；未成功开通或排队中主动取消均自动全额退回卡密额度。";
+  var SVG_PAUSE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="4" y="3" width="2.8" height="10" rx="0.8" fill="currentColor"/><rect x="9.2" y="3" width="2.8" height="10" rx="0.8" fill="currentColor"/></svg>';
+  var SVG_MAINT = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8v3.6M8 10.6v.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 
   var TICKER_MESSAGES = [
     "[Live] Sub3 -> Processing",
@@ -230,7 +236,7 @@ const CLIENT_SCRIPT = `
     var expanded = !body.hidden;
     body.hidden = expanded;
     this.setAttribute("aria-expanded", String(!expanded));
-    this.textContent = expanded ? "展开教程 ⌄" : "收起教程 ^";
+    this.textContent = expanded ? "展开清单" : "收起清单";
   });
 
   /* Single / Batch tabs */
@@ -240,9 +246,12 @@ const CLIENT_SCRIPT = `
     $("tabBatch").classList.toggle("active", mode === "batch");
     $("singleFormWrap").hidden = mode !== "single";
     $("batchFormWrap").hidden = mode !== "batch";
-    $("modeHelper").textContent = mode === "single"
-      ? "单账号快速提交"
-      : "支持 1 张多次卡或 1 对 1 多卡";
+    var helperEl = $("modeHelper");
+    if (helperEl) {
+      helperEl.textContent = mode === "single"
+        ? "单账号快速提交"
+        : "支持 1 张多次卡或 1 对 1 多卡";
+    }
   }
   $("tabSingle").addEventListener("click", function () { setMode("single"); });
   $("tabBatch").addEventListener("click", function () { setMode("batch"); });
@@ -650,6 +659,13 @@ const CLIENT_SCRIPT = `
     container.innerHTML = html;
   }
 
+  function stripEmojis(text) {
+    return String(text == null ? "" : text)
+      .replace(/(?:[\\uD83C-\\uDBFF][\\uDC00-\\uDFFF]|[\\u2600-\\u27BF\\u2300-\\u23FF\\uFE0E\\uFE0F\\u200D])/g, "")
+      .replace(/[ \\t]{2,}/g, " ")
+      .trim();
+  }
+
   function formatBeijingEta(rawEta) {
     var num = Number(rawEta);
     if (!Number.isFinite(num) || num <= 0) return "";
@@ -678,57 +694,72 @@ const CLIENT_SCRIPT = `
     if (!trimmed) {
       if (isHardBlocked) {
         return {
-          title: "【通道维护中】请半小时或一个小时后再提交",
+          title: "通道维护中，请稍后再试",
           badge: "通道维护中",
-          body: "维护期间已暂停接收新提交，您的 SUB3 卡密额度 100% 安全未消耗，维护完毕后将第一时间恢复正常！"
+          tone: "is-err",
+          body: "维护期间已暂停接收新提交，您的 SUB3 卡密额度安全未消耗，维护完毕后将自动恢复正常。"
         };
       }
+      var isPeak = Number(waiting) >= 500;
       return {
         title: DEFAULT_ANNOUNCE_TITLE,
-        badge: Number(waiting) >= 500 ? "高峰期排队中" : "通道运行正常",
+        badge: isPeak ? "高峰期排队中" : "通道运行正常",
+        tone: isPeak ? "is-gilt" : "is-ok",
         body: DEFAULT_ANNOUNCE_BODY
       };
     }
 
     var lines = trimmed
       .split(/\\r?\\n/)
-      .map(function (line) { return line.trim(); })
+      .map(function (line) { return stripEmojis(line); })
       .filter(Boolean);
     if (lines.length === 0) {
       return {
         title: DEFAULT_ANNOUNCE_TITLE,
         badge: isHardBlocked ? "通道维护中" : (Number(waiting) >= 500 ? "高峰期排队中" : "通道运行正常"),
+        tone: isHardBlocked ? "is-err" : (Number(waiting) >= 500 ? "is-gilt" : "is-ok"),
         body: DEFAULT_ANNOUNCE_BODY
       };
     }
 
     var title = DEFAULT_ANNOUNCE_TITLE;
     var badge = "高峰期排队中";
+    var tone = "is-gilt";
     var bodyLines = [];
     if (lines[0].indexOf("【") === 0 || lines[0].indexOf("[") === 0 || lines.length > 1) {
       title = lines[0];
       if (/错峰|排队|高峰/.test(title)) {
         badge = "高峰期排队中";
+        tone = "is-gilt";
       } else if (/升级|维护|停机/.test(title)) {
         badge = "系统维护中";
+        tone = "is-err";
       } else if (/正常|完成|大捷|恢复|全速/.test(title)) {
         badge = "通道通畅";
+        tone = "is-ok";
       } else {
         badge = "重要通告";
+        tone = "";
       }
       bodyLines = lines.slice(1);
+      if (bodyLines.length > 0 && bodyLines[0] === badge) {
+        bodyLines = bodyLines.slice(1);
+      }
     } else {
-      title = "【官方通告】平台重要提醒与公告";
+      title = "平台重要提醒";
       badge = "官方广播";
+      tone = "";
       bodyLines = [lines[0]];
     }
 
     if (isHardBlocked) {
       badge = "通道维护中";
+      tone = "is-err";
     }
     return {
       title: title,
       badge: badge,
+      tone: tone,
       body: bodyLines.join("\\n")
     };
   }
@@ -742,7 +773,7 @@ const CLIENT_SCRIPT = `
     if (singleBtn && !state.singleSubmitting) {
       singleBtn.disabled = isHardBlocked;
       singleBtn.textContent = isHardBlocked
-        ? (state.maintenanceMode ? MAINTENANCE_SUBMIT_TEXT : "当前代开通道暂未开放，请稍后再试")
+        ? (state.maintenanceMode ? MAINTENANCE_SUBMIT_TEXT : "通道暂未开放，请稍后再试")
         : DEFAULT_SINGLE_SUBMIT_TEXT;
     }
 
@@ -750,13 +781,13 @@ const CLIENT_SCRIPT = `
     if (batchBtn && !state.batchRunning) {
       batchBtn.disabled = isHardBlocked;
       batchBtn.textContent = isHardBlocked
-        ? (state.maintenanceMode ? MAINTENANCE_SUBMIT_TEXT : "当前代开通道暂未开放，请稍后再试")
+        ? (state.maintenanceMode ? MAINTENANCE_SUBMIT_TEXT : "通道暂未开放，请稍后再试")
         : DEFAULT_BATCH_SUBMIT_TEXT;
     }
 
     var noteHtml = isPaused
-      ? "<strong>⏸ 当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。"
-      : "<strong>⚠️ 上游临时维护中：</strong>现在提交的订单会先安全排队，上游恢复后自动提交（未成功仍自动退回额度）。";
+      ? "<strong>当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。"
+      : "<strong>上游临时维护中：</strong>现在提交的订单会先安全排队，上游恢复后自动提交（未成功仍自动退回额度）。";
     var singleNote = $("singlePauseNote");
     if (singleNote) {
       singleNote.hidden = !isUpstreamAlert || isHardBlocked;
@@ -770,19 +801,23 @@ const CLIENT_SCRIPT = `
   }
 
   function renderUpstreamNotice() {
+    var isHardBlocked = Boolean(state.maintenanceMode || !state.channelEnabled);
     var isUpstreamAlert = Boolean(state.upstreamQueue.maintenance || state.upstreamQueue.ordersPaused);
     var isPaused = Boolean(state.upstreamQueue.ordersPaused);
 
+    var statusPill = $("channelStatusPill");
     var stateTag = $("queueStateTag");
-    var stateSep = $("queueStateSep");
     if (stateTag) {
-      stateTag.hidden = !isUpstreamAlert;
-      if (isUpstreamAlert) {
-        stateTag.textContent = isPaused ? "⏸ 暂停新单" : "⚙️ 维护中";
+      if (isHardBlocked) {
+        stateTag.textContent = "通道维护中";
+        if (statusPill) statusPill.className = "status-pill is-err";
+      } else if (isUpstreamAlert) {
+        stateTag.textContent = isPaused ? "暂停新单" : "上游维护中";
+        if (statusPill) statusPill.className = "status-pill is-gilt";
+      } else {
+        stateTag.textContent = "运行正常";
+        if (statusPill) statusPill.className = "status-pill is-ok";
       }
-    }
-    if (stateSep) {
-      stateSep.hidden = !isUpstreamAlert;
     }
 
     var banner = $("upstreamStatusBanner");
@@ -800,7 +835,7 @@ const CLIENT_SCRIPT = `
     if (etaText) {
       bodyText += " 预计于北京时间 " + etaText + " 左右恢复开放。";
     }
-    if (iconEl) iconEl.textContent = isPaused ? "⏸" : "⚠️";
+    if (iconEl) iconEl.innerHTML = isPaused ? SVG_PAUSE : SVG_MAINT;
     if (titleEl) titleEl.textContent = isPaused ? "新订单提交暂时暂停" : "上游临时维护中";
     if (bodyEl) bodyEl.textContent = bodyText;
   }
@@ -856,9 +891,11 @@ const CLIENT_SCRIPT = `
         isHardBlocked,
         state.upstreamQueue.waiting
       );
+      var annBadgeEl = $("announceBadge");
       $("announceTitle").textContent = parsedAnn.title;
       $("announceBody").textContent = parsedAnn.body;
-      $("announceBadge").textContent = parsedAnn.badge;
+      annBadgeEl.textContent = parsedAnn.badge;
+      annBadgeEl.className = "status-pill" + (parsedAnn.tone ? " " + parsedAnn.tone : "");
     }
   }
 
@@ -1119,7 +1156,7 @@ const CLIENT_SCRIPT = `
       }
       detailHint = "排队期间请勿修改密码或手动登录账号；如需撤销，可点击下方按钮随时自助取消并全额退回卡密额度。";
       timeline = [
-        { state: "waiting", icon: "●", title: "提交排队", desc: (queueText ? "已入队 · " + queueText : "已入队，等待上游节点调度") + (o.upstreamTaskId ? " · 任务 #" + o.upstreamTaskId : ""), time: createdStr },
+        { state: "waiting", icon: "1", title: "提交排队", desc: (queueText ? "已入队 · " + queueText : "已入队，等待上游节点调度") + (o.upstreamTaskId ? " · 任务 #" + o.upstreamTaskId : ""), time: createdStr },
         { state: "idle", icon: "2", title: "校验凭证", desc: "轮到本单后将自动登录 Google 账号并校验 2FA 密钥", time: "" },
         { state: "idle", icon: "3", title: "开通订阅", desc: "校验通过后自动绑定并激活 3 个月 Gemini Advanced", time: "" },
         { state: "idle", icon: "4", title: "开通完成", desc: "系统每 8 秒自动同步，开通成功或失败均实时回传", time: "" }
@@ -1141,9 +1178,9 @@ const CLIENT_SCRIPT = `
         : "上游节点正在执行 3 个月 Gemini Advanced 会员订阅激活，请耐心等待。");
       detailHint = "处理期间请勿改密、勿重复提交；如手机弹出登录确认提示无需点击任何按钮。";
       timeline = [
-        { state: "done", icon: "✓", title: "提交排队", desc: "已出队并分配至上游自动执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
-        { state: runStage === 2 ? "active" : "done", icon: runStage === 2 ? "●" : "✓", title: "校验凭证", desc: runStage === 2 ? "正在登录账号并验证密码与 2FA 凭据" : "已开始账号登录与凭证环境校验", time: runStage === 2 ? updatedStr : "" },
-        { state: runStage === 3 ? "active" : "idle", icon: runStage === 3 ? "●" : "3", title: "开通订阅", desc: runStage === 3 ? (rawMsg || "正在自动激活 3 个月 Pro 会员权益") : "待凭证校验通过后自动发起订阅开通", time: runStage === 3 ? updatedStr : "" },
+        { state: "done", icon: "1", title: "提交排队", desc: "已出队并分配至上游自动执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+        { state: runStage === 2 ? "active" : "done", icon: "2", title: "校验凭证", desc: runStage === 2 ? "正在登录账号并验证密码与 2FA 凭据" : "已开始账号登录与凭证环境校验", time: runStage === 2 ? updatedStr : "" },
+        { state: runStage === 3 ? "active" : "idle", icon: "3", title: "开通订阅", desc: runStage === 3 ? (rawMsg || "正在自动激活 3 个月 Pro 会员权益") : "待凭证校验通过后自动发起订阅开通", time: runStage === 3 ? updatedStr : "" },
         { state: "idle", icon: "4", title: "开通完成", desc: "等待上游节点回传最终开通结果与到期时间", time: "" }
       ];
     } else if (normStatus === "Uncertain") {
@@ -1160,9 +1197,9 @@ const CLIENT_SCRIPT = `
       detailMain = rawMsg || "上游已执行开通流程，正在二次核验订阅到账结果。";
       detailHint = "系统正在自动复核状态，若确认未开通将自动退回卡密额度，请稍后刷新查看。";
       timeline = [
-        { state: "done", icon: "✓", title: "提交排队", desc: "任务已成功提交并完成调度", time: createdStr },
-        { state: "done", icon: "✓", title: "校验凭证", desc: "已完成账号登录与凭证校验", time: "" },
-        { state: "done", icon: "✓", title: "开通订阅", desc: "已向订阅通道发起激活请求", time: "" },
+        { state: "done", icon: "1", title: "提交排队", desc: "任务已成功提交并完成调度", time: createdStr },
+        { state: "done", icon: "2", title: "校验凭证", desc: "已完成账号登录与凭证校验", time: "" },
+        { state: "done", icon: "3", title: "开通订阅", desc: "已向订阅通道发起激活请求", time: "" },
         { state: "warn", icon: "?", title: "核验确认", desc: rawMsg || "正在复核最终到账结果，未到账自动退次", time: updatedStr }
       ];
     } else if (normStatus === "Success") {
@@ -1181,10 +1218,10 @@ const CLIENT_SCRIPT = `
       }
       detailHint = "请前往 Google Play 订阅页核实到期时间，并及时修改密码与 2FA 密钥以保障账号安全。";
       timeline = [
-        { state: "success", icon: "✓", title: "提交排队", desc: "已核销卡密并生成任务" + (o.upstreamTaskId ? " #" + o.upstreamTaskId : ""), time: createdStr },
-        { state: "success", icon: "✓", title: "校验凭证", desc: "Google 账号登录、2FA 与账号资格校验通过", time: "" },
-        { state: "success", icon: "✓", title: "开通订阅", desc: "3 个月 Gemini Pro 会员权益已成功激活", time: "" },
-        { state: "success", icon: "✓", title: "开通成功", desc: (o.subExpiry ? "已交付到账 · 到期时间 " + o.subExpiry : "已交付到账，可前往 Google Play 核实"), time: completedStr }
+        { state: "success", icon: "1", title: "提交排队", desc: "已核销卡密并生成任务" + (o.upstreamTaskId ? " #" + o.upstreamTaskId : ""), time: createdStr },
+        { state: "success", icon: "2", title: "校验凭证", desc: "Google 账号登录、2FA 与账号资格校验通过", time: "" },
+        { state: "success", icon: "3", title: "开通订阅", desc: "3 个月 Gemini Pro 会员权益已成功激活", time: "" },
+        { state: "success", icon: "4", title: "开通成功", desc: (o.subExpiry ? "已交付到账 · 到期时间 " + o.subExpiry : "已交付到账，可前往 Google Play 核实"), time: completedStr }
       ];
     } else {
       diagnosis = diagnoseOrderMessage(rawMsg, normStatus);
@@ -1208,10 +1245,10 @@ const CLIENT_SCRIPT = `
           { num: 4, label: step4Label, sub: step4Sub, state: "error" }
         ];
         timeline = [
-          { state: "done", icon: "✓", title: "提交排队", desc: "已提交排队并主动撤销任务" + (o.upstreamTaskId ? " #" + o.upstreamTaskId : ""), time: createdStr },
-          { state: "skipped", icon: "—", title: "校验凭证", desc: "排队已取消，未进入登录校验阶段", time: "" },
-          { state: "skipped", icon: "—", title: "开通订阅", desc: "未执行订阅开通", time: "" },
-          { state: "error", icon: "↩", title: isRefunded ? "取消退次" : "任务结束", desc: isRefunded ? "卡密额度已全额退回，可随时重新提交" : "排队任务已结束", time: completedStr }
+          { state: "done", icon: "1", title: "提交排队", desc: "已提交排队并主动撤销任务" + (o.upstreamTaskId ? " #" + o.upstreamTaskId : ""), time: createdStr },
+          { state: "skipped", icon: "-", title: "校验凭证", desc: "排队已取消，未进入登录校验阶段", time: "" },
+          { state: "skipped", icon: "-", title: "开通订阅", desc: "未执行订阅开通", time: "" },
+          { state: "error", icon: "4", title: isRefunded ? "取消退次" : "任务结束", desc: isRefunded ? "卡密额度已全额退回，可随时重新提交" : "排队任务已结束", time: completedStr }
         ];
       } else if (diagnosis.stage === 2) {
         steps = [
@@ -1221,10 +1258,10 @@ const CLIENT_SCRIPT = `
           { num: 4, label: step4Label, sub: step4Sub, state: "error" }
         ];
         timeline = [
-          { state: "done", icon: "✓", title: "提交排队", desc: "已入队并分配至上游执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+          { state: "done", icon: "1", title: "提交排队", desc: "已入队并分配至上游执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
           { state: "error", icon: "!", title: "校验凭证", desc: diagnosis.title + (diagnosis.showRawCode ? "（" + rawMsg + "）" : ""), time: completedStr },
-          { state: "skipped", icon: "—", title: "开通订阅", desc: "因前置登录/凭证校验失败，未发起订阅开通", time: "" },
-          { state: "error", icon: isRefunded ? "↩" : "!", title: isRefunded ? "自动退次" : "任务失败", desc: isRefunded ? "本次未开通成功，卡密额度已自动全额退回" : "未开通成功，请排查后重试", time: completedStr }
+          { state: "skipped", icon: "-", title: "开通订阅", desc: "因前置登录/凭证校验失败，未发起订阅开通", time: "" },
+          { state: "error", icon: "4", title: isRefunded ? "自动退次" : "任务失败", desc: isRefunded ? "本次未开通成功，卡密额度已自动全额退回" : "未开通成功，请排查后重试", time: completedStr }
         ];
       } else {
         steps = [
@@ -1234,10 +1271,10 @@ const CLIENT_SCRIPT = `
           { num: 4, label: step4Label, sub: step4Sub, state: "error" }
         ];
         timeline = [
-          { state: "done", icon: "✓", title: "提交排队", desc: "已入队并分配至上游执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
-          { state: "done", icon: "✓", title: "校验凭证", desc: "已完成账号登录并进入订阅激活阶段", time: "" },
+          { state: "done", icon: "1", title: "提交排队", desc: "已入队并分配至上游执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+          { state: "done", icon: "2", title: "校验凭证", desc: "已完成账号登录并进入订阅激活阶段", time: "" },
           { state: "error", icon: "!", title: "开通订阅", desc: diagnosis.title + (diagnosis.showRawCode ? "（" + rawMsg + "）" : ""), time: completedStr },
-          { state: "error", icon: isRefunded ? "↩" : "!", title: isRefunded ? "自动退次" : "任务失败", desc: isRefunded ? "本次未开通成功，卡密额度已自动全额退回" : "未开通成功，请排查后重试", time: completedStr }
+          { state: "error", icon: "4", title: isRefunded ? "自动退次" : "任务失败", desc: isRefunded ? "本次未开通成功，卡密额度已自动全额退回" : "未开通成功，请排查后重试", time: completedStr }
         ];
       }
       detailMain = diagnosis.title;
@@ -1621,7 +1658,7 @@ const CLIENT_SCRIPT = `
     } finally {
       if (!silent && myQuerySeq === state.querySeq) {
         btn.disabled = false;
-        btn.textContent = "↻ 刷新";
+        btn.textContent = "查询";
       }
     }
   }
@@ -1785,175 +1822,88 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
 </head>
 <body>
   <header class="topbar">
-    <div class="topbar-accent"></div>
     <div class="topbar-inner">
       <a class="brand" href="/">
         <span class="brand-icon">${BRAND_MARK_SVG}</span>
         <span class="brand-title">ESMORANG AI 自助核销中心</span>
-        <span class="brand-badge"><span class="brand-dot"></span>Gemini 3个月全自动</span>
       </a>
       <div class="topbar-actions">
         <a class="nav-btn nav-btn-primary" href="${safeShopUrl}" target="_blank" rel="noopener noreferrer">购买卡密</a>
         <a class="nav-btn" href="/sub3-guide">图文教程</a>
-        <button id="themeToggle" class="nav-btn icon-btn" type="button" aria-label="切换深色/浅色模式" title="切换深色/浅色模式">◐</button>
+        <button id="themeToggle" class="nav-btn icon-btn" type="button" aria-label="切换深色/浅色模式" title="切换深色/浅色模式">${THEME_ICON_SVG}</button>
       </div>
     </div>
   </header>
 
   <main class="container">
     <section class="hero">
-      <div class="hero-pill">Gemini Pro 会员直充 · 自动开通 3 个月高级会员订阅（个人号可用）</div>
-      <h1><span class="gemini-gradient">Gemini Advanced</span> 三个月高级会员代开</h1>
-      <p class="hero-sub">开通即享 3 个月 Gemini Advanced 高级会员订阅 · 畅享满血推理模型 + 5TB 云端空间 + Pro 全部权益</p>
-      <div class="trust-pills">
-        <span class="trust-pill">⚡ 24H 自动排队开通</span>
-        <span class="trust-pill">🛡️ 失败自动退次（不开通不扣次）</span>
-        <span class="trust-pill">🔒 直传加密处理 · 密码与 2FA 不落库</span>
-      </div>
+      <h1><span class="gemini-gradient">Gemini Advanced</span> 三个月会员代开</h1>
+      <p class="hero-sub">3 个月专用卡密自助核销。密码与 2FA 仅加密透传不落库，未成功开通自动退回额度。</p>
     </section>
 
     <section class="card telemetry" aria-label="通道实时状态">
       <div class="card-pad">
         <div class="telemetry-top">
-          <div class="telemetry-rate">
-            <span class="pulse-dot" aria-hidden="true"></span>
-            <span>通道实时通过率</span>
-            <span id="passRateValue" class="rate-value tabular">--.-%</span>
+          <div class="telemetry-status-group">
+            <span id="channelStatusPill" class="status-pill is-ok">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="queueStateTag">检测中</span>
+            </span>
+            <span class="sync-source-note">自动同步上游状态</span>
           </div>
-          <div class="telemetry-right">
-            <span class="queue-pill tabular">
-              <span id="queueStateTag" class="queue-state-tag" hidden>⏸ 暂停新单</span>
-              <span id="queueStateSep" class="queue-sep" hidden>|</span>
-              <span>排队 <strong id="waitingCount">--</strong></span>
-              <span class="queue-sep">|</span>
-              <span class="processing-text">处理中 <strong id="processingCount">--</strong></span>
-            </span>
-            <span class="ticker-pill mono">
-              <span class="live-tag">LIVE</span>
-              <span id="liveTickerText">[Live] Sub3 -&gt; Processing</span>
-            </span>
+          <div class="telemetry-metrics tabular">
+            <span class="telemetry-metric"><span>通过率</span><span id="passRateValue" class="rate-value">--.-%</span></span>
+            <span class="telemetry-metric"><span>排队</span><strong id="waitingCount">--</strong></span>
+            <span class="telemetry-metric"><span>处理中</span><strong id="processingCount">--</strong></span>
           </div>
         </div>
+
+        <div id="upstreamStatusBanner" class="upstream-banner" aria-label="上游通道状态提示" hidden>
+          <div class="upstream-banner-main">
+            <div id="upstreamBannerIcon" class="upstream-banner-icon" aria-hidden="true">${PAUSE_ICON_SVG}</div>
+            <div class="upstream-banner-copy">
+              <div class="upstream-banner-head">
+                <h2 id="upstreamBannerTitle" class="upstream-banner-title">新订单提交暂时暂停</h2>
+                <span class="upstream-banner-tag">自动同步上游状态</span>
+              </div>
+              <p id="upstreamBannerBody" class="upstream-banner-body">激活队列目前过长，新订单暂停接收一段时间。你仍然可以提交卡密——你的账号会被保存，订单恢复后自动提交（未成功仍自动退回额度）。</p>
+            </div>
+          </div>
+        </div>
+
         <div class="matrix-wrap">
           <div id="statusMatrix" class="matrix" role="img" aria-label="近期通道任务通过率状态矩阵"></div>
         </div>
-      </div>
-    </section>
 
-    <section id="upstreamStatusBanner" class="upstream-banner" aria-label="上游通道状态提示" hidden>
-      <div class="upstream-banner-main">
-        <div id="upstreamBannerIcon" class="upstream-banner-icon" aria-hidden="true">⏸</div>
-        <div class="upstream-banner-copy">
-          <div class="upstream-banner-head">
-            <h2 id="upstreamBannerTitle" class="upstream-banner-title">新订单提交暂时暂停</h2>
-            <span class="upstream-banner-tag">自动同步上游状态</span>
-          </div>
-          <p id="upstreamBannerBody" class="upstream-banner-body">激活队列目前过长，新订单暂停接收一段时间。你仍然可以提交卡密——你的账号会被保存，订单恢复后自动提交（未成功仍自动退回额度）。</p>
+        <div class="telemetry-foot">
+          <span class="ticker-line mono">
+            <span class="live-tag">LIVE</span>
+            <span id="liveTickerText">[Live] Sub3 -&gt; Processing</span>
+          </span>
         </div>
-      </div>
-    </section>
 
-    <section id="announceBanner" class="announce" aria-label="通道公告">
-      <div class="announce-main">
-        <div class="announce-icon" aria-hidden="true">📢</div>
-        <div style="min-width:0;flex:1;">
-          <div class="announce-head">
-            <h2 id="announceTitle" class="announce-title">【Gemini 3个月会员代开通道】24H 全自动排队代开</h2>
-            <span id="announceBadge" class="announce-badge">通道运行中</span>
-          </div>
+        <details id="announceBanner" class="announce-details" aria-label="通道公告">
+          <summary class="announce-summary">
+            <span id="announceBadge" class="status-pill">通道运行中</span>
+            <span id="announceTitle" class="announce-summary-title">24 小时自动排队代开，未开通成功自动退回额度</span>
+            <span class="announce-toggle-label" aria-hidden="true"></span>
+          </summary>
           <p id="announceBody" class="announce-body">提交前请确认：关闭 Google 付款资料、退出所有家庭群组、账号位于支持地区且已完成年龄验证，并填写 32 位 2FA 密钥（非 6 位验证码），优先使用可信老号。
 排队期间请勿修改密码或手动登录；未成功开通或排队中主动取消均自动全额退回卡密额度。</p>
-        </div>
-      </div>
-      <div class="announce-guard">🛡️ 额度永久有效 · 零扣次保障</div>
-    </section>
-
-    <section class="card checklist-card" aria-label="兑换前核对清单">
-      <div class="card-bar card-bar-pink"></div>
-      <div class="checklist-header">
-        <div class="checklist-title-wrap">
-          <span>📖 兑换前请确认 · 3个月会员代开核对清单</span>
-          <span class="chip chip-indigo">6 项必查</span>
-        </div>
-        <div class="checklist-actions">
-          <a class="pill-link chip-emerald" href="https://payments.google.com/gp/w/home/settings" target="_blank" rel="noopener noreferrer">关闭付款资料 ↗</a>
-          <a class="pill-link chip-amber" href="https://myaccount.google.com/family/details" target="_blank" rel="noopener noreferrer">退出家庭组 ↗</a>
-          <a class="pill-link chip-indigo" href="/sub3-guide">完整图文教程 ↗</a>
-          <button id="checklistToggle" class="pill-link" type="button" aria-expanded="false">展开教程 ⌄</button>
-        </div>
-      </div>
-      <div id="checklistBody" class="checklist-body" hidden>
-        <div class="checklist-tip">
-          <span>兑换前请确认：大多数激活失败都源于以下某一项，请提交前逐条核对。</span>
-          <a href="/sub3-guide" style="font-weight:800;text-decoration:underline;">查看详细图文与报错排查 ↗</a>
-        </div>
-        <div class="checklist-grid">
-          <div class="check-item">
-            <span class="check-num">1</span>
-            <div>
-              <h4>关闭付款资料 &amp; 退出家庭组</h4>
-              <p>关闭付款资料，并退出所有 Google 家庭群组。</p>
-              <div class="inline-links">
-                <a href="https://payments.google.com/gp/w/home/settings" target="_blank" rel="noopener noreferrer">▶ 前往：付款资料</a>
-                <a href="https://myaccount.google.com/family/details" target="_blank" rel="noopener noreferrer">▶ 前往：家庭组</a>
-              </div>
-            </div>
-          </div>
-          <div class="check-item">
-            <span class="check-num">2</span>
-            <div>
-              <h4>无正在生效的订阅</h4>
-              <p>账号当前没有正在生效的 Google One 或 Gemini 订阅（Jio 订阅过的账号不可用）。</p>
-            </div>
-          </div>
-          <div class="check-item">
-            <span class="check-num">3</span>
-            <div>
-              <h4>地区支持 &amp; 年龄验证</h4>
-              <p>账号位于支持的地区，并已完成年龄验证（仅支持个人普通 Gmail，组织 / 企业号不可用）。</p>
-            </div>
-          </div>
-          <div class="check-item">
-            <span class="check-num">4</span>
-            <div>
-              <h4>优先使用可信老号</h4>
-              <p>老的、可信的 Gmail 账号效果最好，新注册的 Gmail 账号可能会触发风控或被封号。</p>
-            </div>
-          </div>
-          <div class="check-item">
-            <span class="check-num">5</span>
-            <div>
-              <h4>填写 32 位 2FA 密钥</h4>
-              <p>用身份验证器开启两步验证，并填写 32 位密钥，而不是 6 位动态验证码（也支持 2～3 个 8 位备用码）。</p>
-            </div>
-          </div>
-          <div class="check-item">
-            <span class="check-num">6</span>
-            <div>
-              <h4>提交前不要改密码</h4>
-              <p>提交前与排队期间不要修改密码；待开通成功后再修改密码和 2FA 密钥。</p>
-            </div>
-          </div>
-        </div>
+        </details>
       </div>
     </section>
 
     <section class="workspace">
-      <!-- Left: Redemption Form -->
+      <!-- Primary: Redemption Form -->
       <div class="card">
-        <div class="card-bar"></div>
         <div class="card-pad">
           <div class="panel-head">
-            <div class="panel-title">✨ 3个月代开</div>
-            <span class="chip chip-indigo">Gemini Pro · SUB3</span>
-          </div>
-
-          <div class="segment-row">
+            <div class="panel-title">提交核销</div>
             <div class="segment" role="tablist" aria-label="提交方式">
               <button id="tabSingle" class="active" type="button" role="tab">单个提交</button>
               <button id="tabBatch" type="button" role="tab">批量提交</button>
             </div>
-            <span id="modeHelper" class="helper-muted">单账号快速提交</span>
           </div>
 
           <!-- Single Mode -->
@@ -1961,28 +1911,25 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
             <form id="singleForm" novalidate>
               <div class="step-box">
                 <div class="step-head">
-                  <span class="step-label"><span class="step-num">1</span>🔑 填写代开卡密</span>
+                  <span class="step-label"><span class="step-num">1</span>填写代开卡密</span>
                   <div class="step-actions">
                     <button id="pasteCardBtn" class="text-btn" type="button">粘贴卡密</button>
+                    <a class="text-btn" href="${safeShopUrl}" target="_blank" rel="noopener noreferrer">购买卡密 ↗</a>
                   </div>
                 </div>
                 <div class="input-row">
-                  <input id="singleCardCode" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="请输入或粘贴 3 个月代开卡密" required />
+                  <input id="singleCardCode" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="输入或粘贴 3 个月代开卡密" required />
                   <button id="checkCardBtn" class="check-card-btn" type="button">预检卡密</button>
                 </div>
                 <div id="cardCheckStatus" class="card-status" hidden></div>
-                <div class="step-foot">
-                  <span>验证失败自动返还额度</span>
-                  <span>还没有卡密？<a href="${safeShopUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--indigo-text);font-weight:700;">前往购买 ↗</a></span>
-                </div>
               </div>
 
               <div class="step-box">
                 <div class="step-head">
-                  <span class="step-label"><span class="step-num">2</span>填写账号、密码与 2FA</span>
+                  <span class="step-label"><span class="step-num">2</span>Google 账号与 2FA</span>
                   <div class="step-actions">
-                    <a class="text-btn" href="/sub3-guide">代开教程</a>
-                    <span class="helper-muted">不落库</span>
+                    <a class="text-btn" href="/sub3-guide">图文教程</a>
+                    <span class="helper-muted">仅加密透传不落库</span>
                   </div>
                 </div>
                 <div class="field-stack">
@@ -2013,23 +1960,17 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
                   </div>
 
                   <details class="optional-details">
-                    <summary>＋ 填写辅助邮箱（可选）</summary>
+                    <summary>填写辅助邮箱（可选）</summary>
                     <input id="singleRecoveryEmail" class="input" type="email" autocomplete="off" placeholder="Google 辅助邮箱（选填）" />
                   </details>
                 </div>
               </div>
 
               <div id="singlePauseNote" class="pause-submit-note" hidden>
-                <strong>⏸ 当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。
+                <strong>当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。
               </div>
-              <button id="singleSubmitBtn" class="submit-btn" type="submit">⚡ 立即核销卡密 · 提交 3 个月代开 →</button>
+              <button id="singleSubmitBtn" class="submit-btn" type="submit">核销卡密 · 提交 3 个月代开</button>
               <div id="singleAlert" class="alert-box" hidden role="alert"></div>
-
-              <div class="micro-features">
-                <span>⚡ 24H 极速代开</span>
-                <span>🛡️ 失败退还额度</span>
-                <span>🔒 不存密码 2FA</span>
-              </div>
             </form>
           </div>
 
@@ -2062,10 +2003,10 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
               </div>
 
               <div id="batchPauseNote" class="pause-submit-note" hidden>
-                <strong>⏸ 当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。
+                <strong>当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。
               </div>
               <div style="display:flex;gap:10px;">
-                <button id="batchSubmitBtn" class="submit-btn" type="submit">⚡ 批量核销卡密 · 提交 3 个月代开</button>
+                <button id="batchSubmitBtn" class="submit-btn" type="submit">批量核销 · 提交 3 个月代开</button>
                 <button id="batchStopBtn" class="cancel-btn" type="button" hidden style="white-space:nowrap;">停止剩余提交</button>
               </div>
               <div id="batchAlert" class="alert-box" hidden role="alert"></div>
@@ -2073,21 +2014,33 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
             </form>
           </div>
         </div>
-        <div class="panel-footer-bar">🛡️ 开通即享 3 个月 Gemini 高级会员 · 密码与 2FA 不落库</div>
       </div>
 
-      <!-- Right: Live Progress & Query -->
+      <!-- Compact Support Strip (Telegram Priority) -->
+      <section id="support" class="card support-bar" aria-label="人工客服">
+        <div class="support-bar-links">
+          <span>需要协助？</span>
+          <a class="support-inline-link" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">Telegram @ESMORANG ↗</a>
+          <span class="support-inline-sep">（优先）·</span>
+          <span>备用 QQ <span class="mono">68510766</span></span>
+        </div>
+        <div class="support-bar-links">
+          <button type="button" class="support-inline-copy" data-copy-text="68510766" data-copy-msg="已复制客服 QQ：68510766">复制 QQ</button>
+          <span id="supportCopyStatus" class="support-copy-status" aria-live="polite" hidden></span>
+        </div>
+      </section>
+
+      <!-- Live Progress & Query -->
       <div class="card">
-        <div class="card-bar card-bar-emerald"></div>
         <div class="card-pad">
           <div class="panel-head">
             <div class="panel-title">
-              <span>📊 3个月代开进度</span>
-              <span id="syncBadge" class="chip chip-emerald tabular">读秒同步</span>
+              <span>代开进度</span>
+              <span id="syncBadge" class="chip tabular">读秒同步</span>
             </div>
             <form id="queryForm" class="search-bar">
-              <input id="queryInput" class="search-input mono" type="text" placeholder="按邮箱/卡密/单号" aria-label="按邮箱、卡密或单号查询进度" />
-              <button id="refreshOrdersBtn" class="refresh-btn" type="submit">↻ 刷新</button>
+              <input id="queryInput" class="search-input mono" type="text" placeholder="按邮箱 / 卡密 / 单号查询" aria-label="按邮箱、卡密或单号查询进度" />
+              <button id="refreshOrdersBtn" class="refresh-btn" type="submit">查询</button>
             </form>
           </div>
 
@@ -2100,47 +2053,80 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
           </div>
 
           <div id="ordersEmpty" class="empty-state">
-            <div class="empty-icon" aria-hidden="true">〰️</div>
             <h3 id="emptyTitle">等待提交 3 个月代开任务</h3>
-            <p id="emptyDesc">填入卡密、Google 账号邮箱、密码和 2FA 密钥后提交，此处将自动同步排队与开通结果。</p>
+            <p id="emptyDesc">提交后此处将自动同步排队与开通状态；排队中支持自助取消并退回卡密额度。</p>
           </div>
 
           <div id="ordersList" class="orders-list" hidden></div>
-
-          <div class="guarantee-box">
-            <span>🛡️</span>
-            <span>仅支持 3 个月套餐（sub3）· 排队中支持自助取消并退回卡密</span>
-          </div>
-
-          <div class="support-inline">
-            <span>遇到问题？联系客服：</span>
-            <a class="support-inline-link" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">Telegram @ESMORANG ↗</a>
-            <span class="support-inline-sep">（优先） / </span>
-            <span>备用 QQ：<span class="mono">68510766</span></span>
-            <button type="button" class="support-inline-copy" data-copy-text="68510766" data-copy-msg="已复制客服 QQ：68510766">复制 QQ</button>
-          </div>
         </div>
       </div>
     </section>
 
-    <section id="support" class="card support-card-wrap" aria-label="人工客服">
-      <div class="card-bar card-bar-pink"></div>
-      <div class="support-card-inner">
-        <div class="support-card-copy">
-          <div class="support-card-head">
-            <h2 class="support-card-title">需要协助？联系人工客服</h2>
-            <span class="chip chip-indigo">Telegram 优先</span>
-          </div>
-          <p class="support-card-desc">
-            卡密预检异常、长时间排队未处理或报错无法排查时，附上单号、邮箱和提示文字联系我们（切勿发送明文密码）。
-          </p>
+    <!-- Collapsible Pre-Submission Checklist (below main workflow) -->
+    <section class="card checklist-card" aria-label="兑换前核对清单">
+      <div class="checklist-header">
+        <div class="checklist-title-wrap">
+          <span>兑换前核对清单（6 项）</span>
         </div>
-        <div class="support-card-right">
-          <div class="support-actions">
-            <a class="support-btn support-btn-tg" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">Telegram @ESMORANG ↗</a>
-            <button type="button" class="support-btn support-btn-qq" data-copy-text="68510766" data-copy-msg="已复制客服 QQ：68510766">复制 QQ：68510766（备用）</button>
+        <div class="checklist-actions">
+          <a class="pill-link" href="https://payments.google.com/gp/w/home/settings" target="_blank" rel="noopener noreferrer">关闭付款资料 ↗</a>
+          <a class="pill-link" href="https://myaccount.google.com/family/details" target="_blank" rel="noopener noreferrer">退出家庭组 ↗</a>
+          <a class="pill-link" href="/sub3-guide">完整图文教程 ↗</a>
+          <button id="checklistToggle" class="pill-link" type="button" aria-expanded="false">展开清单</button>
+        </div>
+      </div>
+      <div id="checklistBody" class="checklist-body" hidden>
+        <div class="checklist-tip">
+          <span>大多数开通失败源于以下某一项，提交前请逐条核对。</span>
+          <a href="/sub3-guide" style="font-weight:600;text-decoration:underline;">查看报错排查 ↗</a>
+        </div>
+        <div class="checklist-grid">
+          <div class="check-item">
+            <span class="check-num">1</span>
+            <div>
+              <h4>关闭付款资料与退出家庭组</h4>
+              <p>关闭全部 Google 付款资料，并退出所有家庭群组。</p>
+              <div class="inline-links">
+                <a href="https://payments.google.com/gp/w/home/settings" target="_blank" rel="noopener noreferrer">付款资料 ↗</a>
+                <a href="https://myaccount.google.com/family/details" target="_blank" rel="noopener noreferrer">家庭组 ↗</a>
+              </div>
+            </div>
           </div>
-          <span id="supportCopyStatus" class="support-copy-status" aria-live="polite" hidden></span>
+          <div class="check-item">
+            <span class="check-num">2</span>
+            <div>
+              <h4>无正在生效的订阅</h4>
+              <p>账号当前无生效的 Google One / Gemini 订阅（Jio 渠道订阅过的账号不可用）。</p>
+            </div>
+          </div>
+          <div class="check-item">
+            <span class="check-num">3</span>
+            <div>
+              <h4>地区支持与年龄验证</h4>
+              <p>账号位于支持地区且已完成年龄验证，仅支持普通个人 Gmail（组织或企业号不可用）。</p>
+            </div>
+          </div>
+          <div class="check-item">
+            <span class="check-num">4</span>
+            <div>
+              <h4>优先使用可信老号</h4>
+              <p>常用个人老号通过率更高，新注册账号容易触发风控校验。</p>
+            </div>
+          </div>
+          <div class="check-item">
+            <span class="check-num">5</span>
+            <div>
+              <h4>填写 32 位 2FA 密钥</h4>
+              <p>填写身份验证器 16～32 位密钥而非 6 位动态码，或改用 2～3 个 8 位备用码。</p>
+            </div>
+          </div>
+          <div class="check-item">
+            <span class="check-num">6</span>
+            <div>
+              <h4>排队期间勿改密码</h4>
+              <p>提交后请勿修改密码或手动登录；开通成功后再及时更新密码与 2FA 密钥。</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -2149,14 +2135,11 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
   <footer class="footer">
     <div class="footer-inner">
       <div class="footer-row">
-        <span>✦ © 2026 ESMORANG AI 自助核销中心 · Gemini 3个月会员代开服务</span>
+        <span>© 2026 ESMORANG AI 自助核销中心</span>
         <span>客服：<a class="footer-support-link" href="https://t.me/ESMORANG" target="_blank" rel="noopener noreferrer">Telegram @ESMORANG ↗</a>（优先） / QQ <span class="mono">68510766</span></span>
       </div>
-      <div class="footer-row">
-        <span>密码与 2FA 仅加密直传通道 · 本站不落库 · 失败自动退还卡密额度</span>
-      </div>
       <div class="footer-disclaimer">
-        免责声明：本站为独立第三方卡密自助核销前端，与 Google 或任何官方机构无隶属、授权或合作关系。提交的账号密码与 2FA 仅在本次开通时加密透传至上游通道，不在本站落库；开通完成后请及时修改账号密码与两步验证密钥。
+        本站为独立第三方卡密自助核销前端，与 Google 无隶属或合作关系。账号密码与 2FA 仅在本次开通时加密透传，不在本站落库；开通完成后请及时修改密码与两步验证密钥。
       </div>
     </div>
   </footer>

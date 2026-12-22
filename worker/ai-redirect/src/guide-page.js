@@ -9,6 +9,8 @@ const BRAND_MARK_SVG = `<svg width="26" height="26" viewBox="0 0 100 100" fill="
   <use href="#esmoMarkGuide" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
 </svg>`;
 
+const THEME_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4"/><path d="M8 2a6 6 0 0 1 0 12V2z" fill="currentColor"/></svg>`;
+
 const FAVICON_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F6F5F0' stroke='%23DEDCD3' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-family='Georgia,serif' font-size='34' font-weight='700' fill='%231E4D8C'%3EE%3C/text%3E%3C/svg%3E";
 
 function escapeHtmlAttr(str) {
@@ -45,17 +47,15 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
 </head>
 <body>
   <header class="topbar">
-    <div class="topbar-accent"></div>
     <div class="topbar-inner">
       <a class="brand" href="/">
         <span class="brand-icon">${BRAND_MARK_SVG}</span>
         <span class="brand-title">Gemini 3个月会员代开教程</span>
-        <span class="brand-badge"><span class="brand-dot"></span>SUB3 使用说明</span>
       </a>
       <div class="topbar-actions">
         <a class="nav-btn" href="${safeShopUrl}" target="_blank" rel="noopener noreferrer">购买卡密</a>
         <a class="nav-btn nav-btn-cta" href="/">返回兑换页</a>
-        <button id="themeToggle" class="nav-btn icon-btn" type="button" aria-label="切换深色/浅色模式" title="切换深色/浅色模式">◐</button>
+        <button id="themeToggle" class="nav-btn icon-btn" type="button" aria-label="切换深色/浅色模式" title="切换深色/浅色模式">${THEME_ICON_SVG}</button>
       </div>
     </div>
   </header>
@@ -182,7 +182,7 @@ export function renderGuidePage({ shopUrl = "https://esmorang.dev/workshop/gemin
       </div>
       <ol class="guide-ol">
         <li>打开 <a href="/">redeem.esmorang.dev</a>（或 <a href="/sub3">/sub3</a>），输入购买的 <strong>3 个月代开专用卡密</strong>（可点击「预检卡密」查看剩余次数，不消耗额度）。</li>
-        <li>按提示填入 Google 账号邮箱、密码与 2FA 密钥（或 8 位备用码），点击「<strong>立即核销卡密 · 提交 3 个月代开</strong>」：</li>
+        <li>按提示填入 Google 账号邮箱、密码与 2FA 密钥（或 8 位备用码），点击「<strong>核销卡密 · 提交 3 个月代开</strong>」：</li>
       </ol>
       <div class="guide-table-wrap">
         <table class="guide-table">
