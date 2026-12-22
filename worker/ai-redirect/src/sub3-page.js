@@ -301,16 +301,15 @@ const CLIENT_SCRIPT = `
       if (d.valid && d.card) {
         var c = d.card;
         var rem = c.remainingUses != null ? c.remainingUses : Math.max(0, (c.maxUses || 0) - (c.usedCount || 0));
-        var msg = "卡密有效 · 剩余 " + rem + " / " + (c.maxUses || rem) + " 次";
-        if (c.status) msg += "（" + c.status + "）";
+        var msg = neutralizeUpstreamCopy("卡密有效 · 剩余 " + rem + " / " + (c.maxUses || rem) + " 次" + (c.status ? "（" + c.status + "）" : ""));
         setCardStatus(rem > 0 ? "ok" : "err", rem > 0 ? msg : "卡密剩余次数为 0，已用尽");
         return d;
       }
-      setCardStatus("err", d.message || d.error || "卡密无效或不属于 3 个月代开通道");
+      setCardStatus("err", neutralizeUpstreamCopy(d.message || d.error || "卡密无效或不属于 3 个月代开通道"));
       return d;
     } catch (err) {
       if (mySeq !== state.checkSeq) return null;
-      setCardStatus("err", err.message || "卡密预检失败，请稍后重试");
+      setCardStatus("err", neutralizeUpstreamCopy(err.message || "卡密预检失败，请稍后重试"));
       return null;
     } finally {
       if (mySeq === state.checkSeq) {
@@ -433,11 +432,11 @@ const CLIENT_SCRIPT = `
       });
       var d = res.data || {};
       if (!res.ok || !d.success) {
-        setAlert(alertEl, "err", d.message || d.error || "提交失败，请检查信息后重试（未开通不扣次）。");
+        setAlert(alertEl, "err", neutralizeUpstreamCopy(d.message || d.error || "提交失败，请检查信息后重试（未开通不扣次）。"));
         return;
       }
 
-      setAlert(alertEl, "ok", d.message || "提交成功！已进入 3 个月代开队列，右侧将自动同步进度。");
+      setAlert(alertEl, "ok", neutralizeUpstreamCopy(d.message || "提交成功！已进入 3 个月代开队列，右侧将自动同步进度。"));
       if (d.order) {
         rememberOrder(d.order, cardCode);
         state.searchMode = false;
@@ -598,11 +597,11 @@ const CLIENT_SCRIPT = `
           }
         } else {
           failCount++;
-          appendBatchRow(item.email, "err", d.message || d.error || "提交失败");
+          appendBatchRow(item.email, "err", neutralizeUpstreamCopy(d.message || d.error || "提交失败"));
         }
       } catch (err) {
         failCount++;
-        appendBatchRow(item.email, "err", err.message || "网络异常");
+        appendBatchRow(item.email, "err", neutralizeUpstreamCopy(err.message || "网络异常"));
       }
 
       if (j < parsedRows.length - 1 && !state.batchStopRequested) {
@@ -666,6 +665,17 @@ const CLIENT_SCRIPT = `
       .trim();
   }
 
+  function neutralizeUpstreamCopy(text) {
+    return String(text == null ? "" : text)
+      .replace(/\\u4e0a\\u6e38\\u670d\\u52a1/g, "通道服务")
+      .replace(/\\u4e0a\\u6e38\\u901a\\u9053/g, "代开通道")
+      .replace(/\\u4e0a\\u6e38\\u63a5\\u53e3/g, "服务接口")
+      .replace(/\\u4e0a\\u6e38\\u8282\\u70b9/g, "执行节点")
+      .replace(/\\u4e0a\\u6e38\\u7cfb\\u7edf/g, "通道系统")
+      .replace(/\\u4e0a\\u6e38\\u5e73\\u53f0/g, "通道平台")
+      .replace(/\\u4e0a\\u6e38/g, "通道");
+  }
+
   function formatBeijingEta(rawEta) {
     var num = Number(rawEta);
     if (!Number.isFinite(num) || num <= 0) return "";
@@ -711,7 +721,7 @@ const CLIENT_SCRIPT = `
 
     var lines = trimmed
       .split(/\\r?\\n/)
-      .map(function (line) { return stripEmojis(line); })
+      .map(function (line) { return neutralizeUpstreamCopy(stripEmojis(line)); })
       .filter(Boolean);
     if (lines.length === 0) {
       return {
@@ -786,8 +796,8 @@ const CLIENT_SCRIPT = `
     }
 
     var noteHtml = isPaused
-      ? "<strong>当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。"
-      : "<strong>上游临时维护中：</strong>现在提交的订单会先安全排队，上游恢复后自动提交（未成功仍自动退回额度）。";
+      ? "<strong>当前暂停接收新单：</strong>你仍可直接提交卡密，账号会先安全保存，通道恢复后自动提交（未成功仍自动退回额度）。"
+      : "<strong>通道临时维护中：</strong>现在提交的订单会先安全排队，通道恢复后自动提交（未成功仍自动退回额度）。";
     var singleNote = $("singlePauseNote");
     if (singleNote) {
       singleNote.hidden = !isUpstreamAlert || isHardBlocked;
@@ -812,7 +822,7 @@ const CLIENT_SCRIPT = `
         stateTag.textContent = "通道维护中";
         if (statusPill) statusPill.className = "status-pill is-err";
       } else if (isUpstreamAlert) {
-        stateTag.textContent = isPaused ? "暂停新单" : "上游维护中";
+        stateTag.textContent = isPaused ? "暂停新单" : "临时维护中";
         if (statusPill) statusPill.className = "status-pill is-gilt";
       } else {
         stateTag.textContent = "运行正常";
@@ -831,12 +841,12 @@ const CLIENT_SCRIPT = `
     var etaText = formatBeijingEta(state.upstreamQueue.maintEta);
     var bodyText = isPaused
       ? "激活队列目前过长，新订单暂停接收一段时间。你仍然可以提交卡密——你的账号会被保存，订单恢复后自动提交（未成功仍自动退回额度）。"
-      : "现在提交的订单会先在本站安全排队，上游恢复后自动提交（未成功仍自动退回额度）。";
+      : "现在提交的订单会先在本站安全排队，通道恢复后自动提交（未成功仍自动退回额度）。";
     if (etaText) {
       bodyText += " 预计于北京时间 " + etaText + " 左右恢复开放。";
     }
     if (iconEl) iconEl.innerHTML = isPaused ? SVG_PAUSE : SVG_MAINT;
-    if (titleEl) titleEl.textContent = isPaused ? "新订单提交暂时暂停" : "上游临时维护中";
+    if (titleEl) titleEl.textContent = isPaused ? "新订单提交暂时暂停" : "通道临时维护中";
     if (bodyEl) bodyEl.textContent = bodyText;
   }
 
@@ -1043,12 +1053,12 @@ const CLIENT_SCRIPT = `
         re: /region|country|age|ineligible|not_eligible|reject|denied|拒收|地区|年龄|不符合/i,
         stage: 3,
         title: "账号地区、年龄或资格不满足开通条件",
-        advice: "请确认账号位于支持地区且通过年龄验证；若被上游拒收，请直接更换正常个人老号。"
+        advice: "请确认账号位于支持地区且通过年龄验证；若被通道拒收，请直接更换正常个人老号。"
       },
       {
         re: /timeout|timed_out|passkey|超时/i,
         stage: 3,
-        title: "上游执行或支付授权超时",
+        title: "执行或支付授权超时",
         advice: "请前往 myaccount.google.com/security 删除全部「通行密钥（Passkey）」后重新提交。"
       }
     ];
@@ -1056,8 +1066,8 @@ const CLIENT_SCRIPT = `
       if (rules[i].re.test(msg) || rules[i].re.test(lower)) {
         return {
           stage: rules[i].stage,
-          title: rules[i].title,
-          advice: rules[i].advice,
+          title: neutralizeUpstreamCopy(rules[i].title),
+          advice: neutralizeUpstreamCopy(rules[i].advice),
           showRawCode: Boolean(msg && msg !== rules[i].title)
         };
       }
@@ -1065,7 +1075,7 @@ const CLIENT_SCRIPT = `
     var inferredStage = /login|auth|credential|sign.?in|登录|凭证/i.test(msg) ? 2 : 3;
     return {
       stage: inferredStage,
-      title: msg || "上游节点未能完成本次开通",
+      title: neutralizeUpstreamCopy(msg) || "执行节点未能完成本次开通",
       advice: "请对照 6 项核对清单与常见报错排查修复后重新提交。",
       showRawCode: false
     };
@@ -1084,6 +1094,7 @@ const CLIENT_SCRIPT = `
 
   function buildOrderProgress(o) {
     var rawMsg = String(o.message || o.error || o.failReason || "").trim();
+    var displayMsg = neutralizeUpstreamCopy(rawMsg);
     var isRefunded = Number(o.refunded) === 1 || o.refunded === true;
     var normStatus = normalizeOrderStatus(o.status, rawMsg, o.uncertain);
     var isUncertain = Number(o.uncertain) === 1 && normStatus !== "Success" && normStatus !== "Failed" && normStatus !== "Cancelled";
@@ -1097,7 +1108,7 @@ const CLIENT_SCRIPT = `
       : formatDurationText(o.createdAt, "");
 
     var queueAhead = o.queueCount != null ? o.queueCount : (o.queuePosition != null ? o.queuePosition : null);
-    var queueWait = o.queueWaitText || o.estimatedWait || "";
+    var queueWait = neutralizeUpstreamCopy(o.queueWaitText || o.estimatedWait || "");
     var globalWaiting = state.upstreamQueue && state.upstreamQueue.waiting;
     var globalProcessing = state.upstreamQueue && state.upstreamQueue.processing;
 
@@ -1131,8 +1142,8 @@ const CLIENT_SCRIPT = `
         { num: 3, label: "3. 开通订阅", sub: "等待中", state: "idle" },
         { num: 4, label: "4. 开通完成", sub: "待完成", state: "idle" }
       ];
-      detailMain = rawMsg || "正在向上游代开通道提交任务并等待接单确认，通常数秒内完成。";
-      detailHint = "如上游未能接单，系统会自动全额退回卡密额度，请勿重复提交。";
+      detailMain = displayMsg || "正在向代开通道提交任务并等待接单确认，通常数秒内完成。";
+      detailHint = "如通道未能接单，系统会自动全额退回卡密额度，请勿重复提交。";
       timeline = [
         { state: "active", icon: "…", title: "提交排队", desc: "正在向代开通道发起接单确认" + (o.upstreamTaskId ? "（任务 #" + o.upstreamTaskId + "）" : ""), time: createdStr },
         { state: "idle", icon: "2", title: "校验凭证", desc: "待接单后自动验证 Google 账号密码与 2FA", time: "" },
@@ -1152,11 +1163,11 @@ const CLIENT_SCRIPT = `
       ];
       detailMain = queueText || globalQueueText || "任务已成功入队，正在按提交顺序等待空闲执行节点。";
       if (rawMsg && rawMsg !== "正在同步最新状态...") {
-        detailMain += "（" + rawMsg + "）";
+        detailMain += "（" + displayMsg + "）";
       }
       detailHint = "排队期间请勿修改密码或手动登录账号；如需撤销，可点击下方按钮随时自助取消并全额退回卡密额度。";
       timeline = [
-        { state: "waiting", icon: "1", title: "提交排队", desc: (queueText ? "已入队 · " + queueText : "已入队，等待上游节点调度") + (o.upstreamTaskId ? " · 任务 #" + o.upstreamTaskId : ""), time: createdStr },
+        { state: "waiting", icon: "1", title: "提交排队", desc: (queueText ? "已入队 · " + queueText : "已入队，等待执行节点调度") + (o.upstreamTaskId ? " · 任务 #" + o.upstreamTaskId : ""), time: createdStr },
         { state: "idle", icon: "2", title: "校验凭证", desc: "轮到本单后将自动登录 Google 账号并校验 2FA 密钥", time: "" },
         { state: "idle", icon: "3", title: "开通订阅", desc: "校验通过后自动绑定并激活 3 个月 Gemini Advanced", time: "" },
         { state: "idle", icon: "4", title: "开通完成", desc: "系统每 8 秒自动同步，开通成功或失败均实时回传", time: "" }
@@ -1173,15 +1184,15 @@ const CLIENT_SCRIPT = `
         { num: 3, label: "3. 开通订阅", sub: runStage === 3 ? "开通中" : "待执行", state: runStage === 3 ? "active" : "idle" },
         { num: 4, label: "4. 开通完成", sub: "待回传", state: "idle" }
       ];
-      detailMain = rawMsg || (runStage === 2
-        ? "上游节点已接单，正在登录 Google 账号并校验 2FA 与账号环境。"
-        : "上游节点正在执行 3 个月 Gemini Advanced 会员订阅激活，请耐心等待。");
+      detailMain = displayMsg || (runStage === 2
+        ? "执行节点已接单，正在登录 Google 账号并校验 2FA 与账号环境。"
+        : "执行节点正在执行 3 个月 Gemini Advanced 会员订阅激活，请耐心等待。");
       detailHint = "处理期间请勿改密、勿重复提交；如手机弹出登录确认提示无需点击任何按钮。";
       timeline = [
-        { state: "done", icon: "1", title: "提交排队", desc: "已出队并分配至上游自动执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+        { state: "done", icon: "1", title: "提交排队", desc: "已出队并分配至自动执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
         { state: runStage === 2 ? "active" : "done", icon: "2", title: "校验凭证", desc: runStage === 2 ? "正在登录账号并验证密码与 2FA 凭据" : "已开始账号登录与凭证环境校验", time: runStage === 2 ? updatedStr : "" },
-        { state: runStage === 3 ? "active" : "idle", icon: "3", title: "开通订阅", desc: runStage === 3 ? (rawMsg || "正在自动激活 3 个月 Pro 会员权益") : "待凭证校验通过后自动发起订阅开通", time: runStage === 3 ? updatedStr : "" },
-        { state: "idle", icon: "4", title: "开通完成", desc: "等待上游节点回传最终开通结果与到期时间", time: "" }
+        { state: runStage === 3 ? "active" : "idle", icon: "3", title: "开通订阅", desc: runStage === 3 ? (displayMsg || "正在自动激活 3 个月 Pro 会员权益") : "待凭证校验通过后自动发起订阅开通", time: runStage === 3 ? updatedStr : "" },
+        { state: "idle", icon: "4", title: "开通完成", desc: "等待执行节点回传最终开通结果与到期时间", time: "" }
       ];
     } else if (normStatus === "Uncertain") {
       tone = "uncertain";
@@ -1194,13 +1205,13 @@ const CLIENT_SCRIPT = `
         { num: 3, label: "3. 开通订阅", sub: "已执行", state: "done" },
         { num: 4, label: "4. 核验确认中", sub: "结果核实", state: "warn" }
       ];
-      detailMain = rawMsg || "上游已执行开通流程，正在二次核验订阅到账结果。";
+      detailMain = displayMsg || "已执行开通流程，正在二次核验订阅到账结果。";
       detailHint = "系统正在自动复核状态，若确认未开通将自动退回卡密额度，请稍后刷新查看。";
       timeline = [
         { state: "done", icon: "1", title: "提交排队", desc: "任务已成功提交并完成调度", time: createdStr },
         { state: "done", icon: "2", title: "校验凭证", desc: "已完成账号登录与凭证校验", time: "" },
         { state: "done", icon: "3", title: "开通订阅", desc: "已向订阅通道发起激活请求", time: "" },
-        { state: "warn", icon: "?", title: "核验确认", desc: rawMsg || "正在复核最终到账结果，未到账自动退次", time: updatedStr }
+        { state: "warn", icon: "?", title: "核验确认", desc: displayMsg || "正在复核最终到账结果，未到账自动退次", time: updatedStr }
       ];
     } else if (normStatus === "Success") {
       tone = "success";
@@ -1214,7 +1225,7 @@ const CLIENT_SCRIPT = `
       ];
       detailMain = "已成功开通 3 个月 Gemini Advanced 高级会员！" + (o.subExpiry ? "（订阅到期：" + o.subExpiry + "）" : "");
       if (rawMsg && rawMsg !== "success" && rawMsg !== "ok") {
-        detailMain += " · " + rawMsg;
+        detailMain += " · " + displayMsg;
       }
       detailHint = "请前往 Google Play 订阅页核实到期时间，并及时修改密码与 2FA 密钥以保障账号安全。";
       timeline = [
@@ -1258,8 +1269,8 @@ const CLIENT_SCRIPT = `
           { num: 4, label: step4Label, sub: step4Sub, state: "error" }
         ];
         timeline = [
-          { state: "done", icon: "1", title: "提交排队", desc: "已入队并分配至上游执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
-          { state: "error", icon: "!", title: "校验凭证", desc: diagnosis.title + (diagnosis.showRawCode ? "（" + rawMsg + "）" : ""), time: completedStr },
+          { state: "done", icon: "1", title: "提交排队", desc: "已入队并分配至自动执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+          { state: "error", icon: "!", title: "校验凭证", desc: diagnosis.title + (diagnosis.showRawCode ? "（" + displayMsg + "）" : ""), time: completedStr },
           { state: "skipped", icon: "-", title: "开通订阅", desc: "因前置登录/凭证校验失败，未发起订阅开通", time: "" },
           { state: "error", icon: "4", title: isRefunded ? "自动退次" : "任务失败", desc: isRefunded ? "本次未开通成功，卡密额度已自动全额退回" : "未开通成功，请排查后重试", time: completedStr }
         ];
@@ -1271,14 +1282,14 @@ const CLIENT_SCRIPT = `
           { num: 4, label: step4Label, sub: step4Sub, state: "error" }
         ];
         timeline = [
-          { state: "done", icon: "1", title: "提交排队", desc: "已入队并分配至上游执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+          { state: "done", icon: "1", title: "提交排队", desc: "已入队并分配至自动执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
           { state: "done", icon: "2", title: "校验凭证", desc: "已完成账号登录并进入订阅激活阶段", time: "" },
-          { state: "error", icon: "!", title: "开通订阅", desc: diagnosis.title + (diagnosis.showRawCode ? "（" + rawMsg + "）" : ""), time: completedStr },
+          { state: "error", icon: "!", title: "开通订阅", desc: diagnosis.title + (diagnosis.showRawCode ? "（" + displayMsg + "）" : ""), time: completedStr },
           { state: "error", icon: "4", title: isRefunded ? "自动退次" : "任务失败", desc: isRefunded ? "本次未开通成功，卡密额度已自动全额退回" : "未开通成功，请排查后重试", time: completedStr }
         ];
       }
       detailMain = diagnosis.title;
-      detailCode = diagnosis.showRawCode ? rawMsg : "";
+      detailCode = diagnosis.showRawCode ? displayMsg : "";
       detailHint = diagnosis.advice;
     }
 
@@ -1555,7 +1566,7 @@ const CLIENT_SCRIPT = `
         });
         var d = res.data || {};
         if (!res.ok || !d.success) {
-          window.alert(d.message || d.error || "取消失败，任务可能已进入开通中状态。");
+          window.alert(neutralizeUpstreamCopy(d.message || d.error || "取消失败，任务可能已进入开通中状态。"));
           cancelBtn.disabled = false;
           cancelBtn.textContent = "取消排队并退回额度";
           return;
@@ -1564,7 +1575,7 @@ const CLIENT_SCRIPT = `
         if (d.order) {
           state.ordersMap[orderId] = Object.assign({}, order, d.order, { id: orderId });
         } else {
-          state.ordersMap[orderId] = Object.assign({}, order, { id: orderId, status: "Failed", refunded: 1, message: d.message || "任务已取消，卡密额度已退回" });
+          state.ordersMap[orderId] = Object.assign({}, order, { id: orderId, status: "Failed", refunded: 1, message: neutralizeUpstreamCopy(d.message || "任务已取消，卡密额度已退回") });
         }
         if (state.searchMode) {
           state.searchResults = state.searchResults.map(function (item) {
@@ -1573,7 +1584,7 @@ const CLIENT_SCRIPT = `
         }
         renderOrders();
       } catch (err) {
-        window.alert(err.message || "取消请求失败，请稍后刷新查看。");
+        window.alert(neutralizeUpstreamCopy(err.message || "取消请求失败，请稍后刷新查看。"));
         cancelBtn.disabled = false;
         cancelBtn.textContent = "取消排队并退回额度";
       }
@@ -1635,7 +1646,7 @@ const CLIENT_SCRIPT = `
       if (myQuerySeq !== state.querySeq) return;
       var d = res.data || {};
       if (!res.ok) {
-        if (!silent) window.alert(d.error || d.message || "查询失败，请稍后重试");
+        if (!silent) window.alert(neutralizeUpstreamCopy(d.error || d.message || "查询失败，请稍后重试"));
         return;
       }
       applyConfig(d);
@@ -1654,7 +1665,7 @@ const CLIENT_SCRIPT = `
       });
       renderOrders();
     } catch (err) {
-      if (!silent && myQuerySeq === state.querySeq) window.alert(err.message || "查询失败，请稍后重试");
+      if (!silent && myQuerySeq === state.querySeq) window.alert(neutralizeUpstreamCopy(err.message || "查询失败，请稍后重试"));
     } finally {
       if (!silent && myQuerySeq === state.querySeq) {
         btn.disabled = false;
@@ -1849,7 +1860,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
               <span class="status-dot" aria-hidden="true"></span>
               <span id="queueStateTag">检测中</span>
             </span>
-            <span class="sync-source-note">自动同步上游状态</span>
+            <span class="sync-source-note">实时状态</span>
           </div>
           <div class="telemetry-metrics tabular">
             <span class="telemetry-metric"><span>通过率</span><span id="passRateValue" class="rate-value">--.-%</span></span>
@@ -1858,13 +1869,13 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
           </div>
         </div>
 
-        <div id="upstreamStatusBanner" class="upstream-banner" aria-label="上游通道状态提示" hidden>
+        <div id="upstreamStatusBanner" class="upstream-banner" aria-label="通道状态提示" hidden>
           <div class="upstream-banner-main">
             <div id="upstreamBannerIcon" class="upstream-banner-icon" aria-hidden="true">${PAUSE_ICON_SVG}</div>
             <div class="upstream-banner-copy">
               <div class="upstream-banner-head">
                 <h2 id="upstreamBannerTitle" class="upstream-banner-title">新订单提交暂时暂停</h2>
-                <span class="upstream-banner-tag">自动同步上游状态</span>
+                <span class="upstream-banner-tag">实时状态</span>
               </div>
               <p id="upstreamBannerBody" class="upstream-banner-body">激活队列目前过长，新订单暂停接收一段时间。你仍然可以提交卡密——你的账号会被保存，订单恢复后自动提交（未成功仍自动退回额度）。</p>
             </div>
@@ -1967,7 +1978,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
               </div>
 
               <div id="singlePauseNote" class="pause-submit-note" hidden>
-                <strong>当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。
+                <strong>当前暂停接收新单：</strong>你仍可直接提交卡密，账号会先安全保存，通道恢复后自动提交（未成功仍自动退回额度）。
               </div>
               <button id="singleSubmitBtn" class="submit-btn" type="submit">核销卡密 · 提交 3 个月代开</button>
               <div id="singleAlert" class="alert-box" hidden role="alert"></div>
@@ -2003,7 +2014,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
               </div>
 
               <div id="batchPauseNote" class="pause-submit-note" hidden>
-                <strong>当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。
+                <strong>当前暂停接收新单：</strong>你仍可直接提交卡密，账号会先安全保存，通道恢复后自动提交（未成功仍自动退回额度）。
               </div>
               <div style="display:flex;gap:10px;">
                 <button id="batchSubmitBtn" class="submit-btn" type="submit">批量核销 · 提交 3 个月代开</button>

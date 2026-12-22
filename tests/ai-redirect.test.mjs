@@ -1045,12 +1045,13 @@ test("redeem upstream status sync: ordersPaused/maintenance banner, announcement
 
   // Static markup & ticker parity assertions
   assert.ok(html.includes('id="queueStateTag"'), "状态条应包含暂停新单/维护中标签容器");
-  assert.ok(html.includes('id="upstreamStatusBanner"'), "页面应包含上游状态提示横幅");
-  assert.ok(html.includes("自动同步上游状态"), "上游状态提示应标注自动同步上游状态");
+  assert.ok(html.includes('id="upstreamStatusBanner"'), "页面应包含通道状态提示横幅");
+  assert.ok(html.includes("实时状态"), "状态提示应标注客户视角的「实时状态」");
+  assert.equal(html.includes("上游"), false, "兑换页全文（含脚本与 aria-label）不应出现「上游」字样");
   assert.ok(html.includes('id="singlePauseNote"'), "单条表单提交前应有暂停可保存说明");
   assert.ok(html.includes('id="batchPauseNote"'), "批量表单提交前应有暂停可保存说明");
-  assert.ok(html.includes("[Live] Channel -> High-Speed Ready"), "LIVE 滚动文案应与上游一致");
-  assert.equal(html.includes("Auto-Refund -> Protected"), false, "不应保留与上游不一致的额外 LIVE 文案");
+  assert.ok(html.includes("[Live] Channel -> High-Speed Ready"), "LIVE 滚动文案应与服务端一致");
+  assert.equal(html.includes("Auto-Refund -> Protected"), false, "不应保留多余的 LIVE 文案");
 
   const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   const clientScript = scripts[scripts.length - 1];
@@ -1109,7 +1110,7 @@ test("redeem upstream status sync: ordersPaused/maintenance banner, announcement
     enabled: true,
     maintenanceMode: false,
     autoMaintenance: true,
-    announcement: "🎉 🎉当前全网排队较多（约 2～3 小时），请按下方核对清单检查后再提交\n高峰期排队中\n提交前务必确认：关闭 Google 付款资料。",
+    announcement: "🎉 🎉当前全网排队较多（约 2～3 小时），请按下方核对清单检查后再提交\n高峰期排队中\n提交前务必确认：关闭 Google 付款资料。\n⚠️ 若提示「Google 或上游服务拒收该账号」，请更换正常老号提交。",
     upstreamQueue: {
       waiting: 0,
       processing: 0,
@@ -1182,9 +1183,15 @@ test("redeem upstream status sync: ordersPaused/maintenance banner, announcement
   assert.equal(elements.get("upstreamStatusBanner").hidden, false, "暂停新单时应显示上游状态提示块");
   assert.equal(elements.get("upstreamBannerTitle").textContent, "新订单提交暂时暂停");
   assert.match(elements.get("upstreamBannerBody").textContent, /激活队列目前过长.*你的账号会被保存.*恢复后自动提交.*退回额度/);
-  assert.equal(elements.get("announceBadge").textContent, "高峰期排队中", "公告标签应与上游口径一致，不得误显示为通道维护中");
-  assert.equal(elements.get("announceTitle").textContent.includes("🎉"), false, "上游公告标题中的表情符号应被自动清除");
+  assert.equal(elements.get("announceBadge").textContent, "高峰期排队中", "公告标签应与状态口径一致，不得误显示为通道维护中");
+  assert.equal(elements.get("announceTitle").textContent.includes("🎉"), false, "公告标题中的表情符号应被自动清除");
   assert.equal(elements.get("announceBody").textContent.startsWith("高峰期排队中"), false, "公告正文首行不应重复堆叠标签文案");
+  assert.equal(elements.get("announceBody").textContent.includes("上游"), false, "公告中透传的「上游」字样应在展示层被替换");
+  assert.ok(elements.get("announceBody").textContent.includes("Google 或通道服务拒收该账号"), "「Google 或上游服务拒收该账号」应展示为中性说法");
+  assert.equal(elements.get("upstreamBannerTitle").textContent.includes("上游"), false);
+  assert.equal(elements.get("upstreamBannerBody").textContent.includes("上游"), false);
+  assert.equal(elements.get("singlePauseNote").innerHTML.includes("上游"), false);
+  assert.equal(elements.get("batchPauseNote").innerHTML.includes("上游"), false);
   assert.equal(elements.get("singlePauseNote").hidden, false, "暂停期间单条表单提交前应提示可保存提交");
   assert.equal(elements.get("batchPauseNote").hidden, false, "暂停期间批量表单提交前应提示可保存提交");
   assert.equal(elements.get("singleSubmitBtn").disabled, false, "上游仅暂停新单（maintenanceMode=false）时不得阻断客户提交保存");
@@ -1221,10 +1228,12 @@ test("redeem upstream status sync: ordersPaused/maintenance banner, announcement
   };
   telemetryInterval.fn();
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(elements.get("queueStateTag").textContent, "上游维护中");
+  assert.equal(elements.get("queueStateTag").textContent, "临时维护中");
   assert.equal(elements.get("channelStatusPill").className, "status-pill is-gilt");
-  assert.equal(elements.get("upstreamBannerTitle").textContent, "上游临时维护中");
-  assert.match(elements.get("upstreamBannerBody").textContent, /先在本站安全排队.*预计于北京时间 .* 左右恢复开放/);
+  assert.equal(elements.get("upstreamBannerTitle").textContent, "通道临时维护中");
+  assert.match(elements.get("upstreamBannerBody").textContent, /先在本站安全排队.*通道恢复后自动提交.*预计于北京时间 .* 左右恢复开放/);
+  assert.equal(elements.get("upstreamBannerBody").textContent.includes("上游"), false);
+  assert.equal(elements.get("singlePauseNote").innerHTML.includes("上游"), false);
   assert.equal(elements.get("singleSubmitBtn").disabled, false);
 
   // Scenario 3: Upstream recovers to normal (maintenance=false, ordersPaused=false)
@@ -1279,4 +1288,205 @@ test("redeem upstream status sync: ordersPaused/maintenance banner, announcement
   assert.equal(elements.get("announceBadge").textContent, "通道运行正常");
   assert.equal(elements.get("singleSubmitBtn").disabled, false);
   assert.equal(elements.get("batchSubmitBtn").disabled, false);
+});
+
+test("redeem customer-facing copy excludes 上游 across pages, dynamic order states, card check, and proxy errors", async () => {
+  for (const url of [
+    "https://redeem.esmorang.dev/",
+    "https://redeem.esmorang.dev/sub3",
+    "https://redeem.esmorang.dev/sub3-guide",
+  ]) {
+    const res = await worker.fetch(new Request(url, { method: "GET" }));
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.equal(html.includes("上游"), false, `${url} 全文不得出现「上游」`);
+  }
+
+  // Proxy error responses must not expose 上游
+  resetProxyRateLimits();
+  const redirectRes = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/orders?realtimeStats=1", {
+      headers: { "CF-Connecting-IP": "198.51.100.81" },
+    }),
+    {},
+    async () => new Response(null, { status: 302, headers: { Location: "https://evil.example" } }),
+  );
+  assert.equal(redirectRes.status, 502);
+  assert.equal((await redirectRes.json()).error.includes("上游"), false);
+
+  const nonJsonRes = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/orders?realtimeStats=1", {
+      headers: { "CF-Connecting-IP": "198.51.100.82" },
+    }),
+    {},
+    async () => new Response("<html>err</html>", { status: 502 }),
+  );
+  assert.equal((await nonJsonRes.json()).error.includes("上游"), false);
+
+  const timeoutRes = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/orders?realtimeStats=1", {
+      headers: { "CF-Connecting-IP": "198.51.100.83" },
+    }),
+    {},
+    async () => {
+      const err = new Error("aborted");
+      err.name = "AbortError";
+      throw err;
+    },
+  );
+  assert.equal(timeoutRes.status, 504);
+  assert.equal((await timeoutRes.json()).error.includes("上游"), false);
+
+  const networkRes = await handleFetch(
+    new Request("https://redeem.esmorang.dev/api/orders?realtimeStats=1", {
+      headers: { "CF-Connecting-IP": "198.51.100.84" },
+    }),
+    {},
+    async () => {
+      throw new Error("socket hang up");
+    },
+  );
+  assert.equal(networkRes.status, 502);
+  assert.equal((await networkRes.json()).error.includes("上游"), false);
+
+  // Dynamic order states, card check, and query/submit errors containing 上游 must be neutralized at display time
+  const pageHtml = await (await worker.fetch(new Request("https://redeem.esmorang.dev/", { method: "GET" }))).text();
+  const scripts = [...pageHtml.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const clientScript = scripts[scripts.length - 1];
+
+  const elements = new Map();
+  function makeEl(id) {
+    const el = {
+      id,
+      hidden: false,
+      disabled: false,
+      value: "",
+      textContent: "",
+      innerHTML: "",
+      className: "",
+      type: "text",
+      placeholder: "",
+      style: {},
+      attributes: new Map(),
+      listeners: new Map(),
+      children: [],
+      classList: { toggle() {}, add() {}, remove() {} },
+      addEventListener(type, fn) {
+        if (!this.listeners.has(type)) this.listeners.set(type, []);
+        this.listeners.get(type).push(fn);
+      },
+      setAttribute(k, v) { this.attributes.set(k, String(v)); },
+      getAttribute(k) { return this.attributes.get(k) ?? null; },
+      appendChild(child) { this.children.push(child); },
+      focus() {},
+      scrollIntoView() {},
+    };
+    elements.set(id, el);
+    return el;
+  }
+
+  [
+    "themeToggle", "checklistToggle", "checklistBody", "tabSingle", "tabBatch",
+    "singleFormWrap", "batchFormWrap", "modeHelper", "togglePwdBtn", "singlePassword",
+    "pasteCardBtn", "singleCardCode", "cardCheckStatus", "checkCardBtn",
+    "singleBackupToggle", "singleTotpWrap", "singleBackupWrap", "singleTwofaLabel",
+    "singleTwofa", "backupCode1", "backupCode2", "backupCode3", "singleRecoveryEmail",
+    "singleEmail", "singleForm", "singleAlert", "singleSubmitBtn", "singlePauseNote",
+    "batchCards", "batchAccounts", "batchCardCount", "batchAccountCount",
+    "batchBackupToggle", "batchFormatHint", "batchLog", "batchStopBtn",
+    "batchForm", "batchAlert", "batchSubmitBtn", "batchPauseNote",
+    "statusMatrix", "channelStatusPill", "queueStateTag", "waitingCount", "processingCount",
+    "upstreamStatusBanner", "upstreamBannerIcon", "upstreamBannerTitle", "upstreamBannerBody",
+    "announceBadge", "announceTitle", "announceBody", "passRateValue",
+    "ordersEmpty", "ordersList", "ordersToolbar", "ordersSummary",
+    "exitSearchBtn", "clearTrackedBtn", "emptyTitle", "emptyDesc",
+    "refreshOrdersBtn", "queryForm", "queryInput", "syncBadge", "liveTickerText",
+  ].forEach(makeEl);
+
+  const alerts = [];
+  const sandbox = {
+    console, Date, Math, Number, String, Array, Object, Boolean, RegExp, JSON, Promise, Intl,
+    encodeURIComponent,
+    setInterval() { return 1; },
+    setTimeout() { return 1; },
+    clearInterval() {},
+    clearTimeout() {},
+    localStorage: { getItem() { return null; }, setItem() {} },
+    navigator: { clipboard: { writeText: async () => {}, readText: async () => "" } },
+    document: {
+      hidden: false,
+      documentElement: { getAttribute() { return null; }, setAttribute() {}, removeAttribute() {} },
+      getElementById(id) { return elements.get(id) || null; },
+      createElement() { return makeEl("dyn_" + Math.random()); },
+    },
+    window: { alert(msg) { alerts.push(String(msg)); }, confirm() { return true; }, prompt() { return ""; } },
+    fetch: async (url) => {
+      const s = String(url);
+      if (s.includes("checkCard=")) {
+        return { ok: true, status: 200, json: async () => ({ valid: false, message: "上游接口繁忙，请稍后再试" }) };
+      }
+      if (s.includes("q=SUB3-NEUTRAL")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            enabled: true,
+            orders: [
+              { id: "s1", orderNo: "ORD-1", email: "a@gmail.com", status: "Submitting", message: "" },
+              { id: "s2", orderNo: "ORD-2", email: "b@gmail.com", status: "Pending", message: "" },
+              { id: "s3", orderNo: "ORD-3", email: "c@gmail.com", status: "Running", message: "" },
+              { id: "s4", orderNo: "ORD-4", email: "d@gmail.com", status: "Uncertain", message: "" },
+              { id: "s5", orderNo: "ORD-5", email: "e@gmail.com", status: "Failed", refunded: 1, message: "Google 或上游服务拒收该账号" },
+              { id: "s6", orderNo: "ORD-6", email: "f@gmail.com", status: "Failed", refunded: 1, message: "上游节点超时" },
+              { id: "s7", orderNo: "ORD-7", email: "g@gmail.com", status: "Failed", refunded: 1, message: "" },
+              { id: "s8", orderNo: "ORD-8", email: "h@gmail.com", status: "Pending", message: "上游平台排队中", queueWaitText: "上游系统约 10 分钟" },
+            ],
+          }),
+        };
+      }
+      if (s.includes("q=SUB3-FAIL")) {
+        return { ok: false, status: 502, json: async () => ({ error: "上游通道暂时无法连接" }) };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          enabled: true,
+          maintenanceMode: false,
+          announcement: "【上游维护】通道维护通知\n上游平台正在调整上游接口，请勿重复提交上游通道",
+          upstreamQueue: { waiting: 1, processing: 1, maintenance: false, ordersPaused: false, maintEta: null },
+        }),
+      };
+    },
+  };
+
+  vm.runInNewContext(clientScript, sandbox);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.equal(elements.get("announceTitle").textContent.includes("上游"), false);
+  assert.ok(elements.get("announceTitle").textContent.includes("【通道维护】"));
+  assert.equal(elements.get("announceBody").textContent.includes("上游"), false);
+  assert.ok(elements.get("announceBody").textContent.includes("通道平台正在调整服务接口"));
+  assert.ok(elements.get("announceBody").textContent.includes("代开通道"));
+
+  elements.get("singleCardCode").value = "TEST-CARD-9999";
+  (elements.get("checkCardBtn").listeners.get("click") || [])[0]();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(elements.get("cardCheckStatus").textContent.includes("上游"), false);
+  assert.ok(elements.get("cardCheckStatus").textContent.includes("服务接口繁忙"));
+
+  elements.get("queryInput").value = "SUB3-NEUTRAL";
+  (elements.get("queryForm").listeners.get("submit") || [])[0]({ preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const ordersHtml = elements.get("ordersList").innerHTML;
+  assert.equal(ordersHtml.includes("上游"), false, "所有动态订单状态与透传报错渲染后不得包含「上游」");
+  assert.ok(ordersHtml.includes("Google 或通道服务拒收该账号"), "拒收提示应替换为中性表述");
+  assert.ok(ordersHtml.includes("执行或支付授权超时"), "超时诊断标题应保持清晰准确");
+  assert.ok(ordersHtml.includes("通道平台排队中"), "Pending 自定义消息应替换为中性表述");
+  assert.ok(ordersHtml.includes("通道系统约 10 分钟"), "等待时长文案应替换为中性表述");
+
+  elements.get("queryInput").value = "SUB3-FAIL";
+  (elements.get("queryForm").listeners.get("submit") || [])[0]({ preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(alerts.length > 0 && alerts.every((m) => !m.includes("上游")), "查询失败弹窗不得包含「上游」");
 });

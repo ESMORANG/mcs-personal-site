@@ -211,7 +211,7 @@ async function fetchUpstreamJson(targetUrl, init, fetchImpl = fetch) {
       return jsonResponse(
         {
           success: false,
-          error: "上游通道返回异常重定向，已拦截",
+          error: "代开通道返回异常重定向，已拦截",
           upstreamStatus: res.status,
         },
         502,
@@ -226,7 +226,7 @@ async function fetchUpstreamJson(targetUrl, init, fetchImpl = fetch) {
       return jsonResponse(
         {
           success: false,
-          error: "上游接口返回了非 JSON 数据，请稍后重试",
+          error: "服务接口返回了非 JSON 数据，请稍后重试",
           upstreamStatus: res.status,
         },
         res.ok ? 502 : res.status,
@@ -240,8 +240,8 @@ async function fetchUpstreamJson(targetUrl, init, fetchImpl = fetch) {
       {
         success: false,
         error: isTimeout
-          ? "上游通道响应超时，请稍后刷新进度确认（切勿重复扣次提交）"
-          : "上游通道暂时无法连接，请稍后重试",
+          ? "代开通道响应超时，请稍后刷新进度确认（切勿重复扣次提交）"
+          : "代开通道暂时无法连接，请稍后重试",
       },
       isTimeout ? 504 : 502,
     );
