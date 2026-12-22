@@ -23,14 +23,22 @@ const CLIENT_SCRIPT = `
     batchBackup: false,
     channelEnabled: true,
     maintenanceMode: false,
+    lastAnnouncement: "",
     tracked: loadTracked(),
     ordersMap: {},
-    upstreamQueue: { waiting: null, processing: null },
+    upstreamQueue: {
+      waiting: null,
+      processing: null,
+      maintenance: false,
+      ordersPaused: false,
+      maintEta: null
+    },
     lastSyncedAt: null,
     searchMode: false,
     searchQuery: "",
     searchResults: [],
     pollCountdown: POLL_INTERVAL_SEC,
+    singleSubmitting: false,
     batchRunning: false,
     batchStopRequested: false,
     tickerIdx: 0,
@@ -40,11 +48,16 @@ const CLIENT_SCRIPT = `
     pollInFlight: false
   };
 
+  var DEFAULT_SINGLE_SUBMIT_TEXT = "⚡ 立即核销卡密 · 提交 3 个月代开 →";
+  var DEFAULT_BATCH_SUBMIT_TEXT = "⚡ 批量核销卡密 · 提交 3 个月代开";
+  var MAINTENANCE_SUBMIT_TEXT = "🚧 通道维护中，请半小时或一个小时后再提交（卡密永久有效）";
+  var DEFAULT_ANNOUNCE_TITLE = "【Gemini 3个月会员代开通道】24H 全自动排队代开";
+  var DEFAULT_ANNOUNCE_BODY = "提交前请确认：关闭 Google 付款资料、退出所有家庭群组、账号位于支持地区且已完成年龄验证，并填写 32 位 2FA 密钥（非 6 位验证码），优先使用可信老号。\\n排队期间请勿修改密码或手动登录；未成功开通或排队中主动取消均自动全额退回卡密额度。";
+
   var TICKER_MESSAGES = [
     "[Live] Sub3 -> Processing",
-    "[Live] Channel -> High-Speed Ready",
     "[Live] Gemini Pro -> Activated",
-    "[Live] Auto-Refund -> Protected"
+    "[Live] Channel -> High-Speed Ready"
   ];
 
   function $(id) { return document.getElementById(id); }
@@ -390,6 +403,7 @@ const CLIENT_SCRIPT = `
     }
 
     var btn = $("singleSubmitBtn");
+    state.singleSubmitting = true;
     btn.disabled = true;
     btn.textContent = "正在提交代开任务...";
 
@@ -430,8 +444,8 @@ const CLIENT_SCRIPT = `
     } catch (err) {
       setAlert(alertEl, "err", err.message || "网络异常，请先在右侧查询进度，切勿重复提交。");
     } finally {
-      btn.disabled = false;
-      btn.textContent = "⚡ 立即核销卡密 · 提交 3 个月代开 →";
+      state.singleSubmitting = false;
+      syncSubmitAvailability();
     }
   });
 
@@ -600,8 +614,7 @@ const CLIENT_SCRIPT = `
     }
 
     state.batchRunning = false;
-    $("batchSubmitBtn").disabled = false;
-    $("batchSubmitBtn").textContent = "⚡ 批量核销卡密 · 提交 3 个月代开";
+    syncSubmitAvailability();
     $("batchStopBtn").hidden = true;
 
     if (okCount > 0) {
@@ -637,41 +650,215 @@ const CLIENT_SCRIPT = `
     container.innerHTML = html;
   }
 
+  function formatBeijingEta(rawEta) {
+    var num = Number(rawEta);
+    if (!Number.isFinite(num) || num <= 0) return "";
+    var ms = num < 1e12 ? num * 1000 : num;
+    var dt = new Date(ms);
+    if (Number.isNaN(dt.getTime())) return "";
+    try {
+      if (typeof Intl !== "undefined" && typeof Intl.DateTimeFormat === "function") {
+        return new Intl.DateTimeFormat("zh-CN", {
+          timeZone: "Asia/Shanghai",
+          month: "numeric",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }).format(dt);
+      }
+    } catch (e) {}
+    var utc8 = new Date(ms + 8 * 3600 * 1000);
+    return (utc8.getUTCMonth() + 1) + "/" + utc8.getUTCDate() + " " +
+      pad2(utc8.getUTCHours()) + ":" + pad2(utc8.getUTCMinutes());
+  }
+
+  function parseAnnouncement(rawText, isHardBlocked, waiting) {
+    var trimmed = typeof rawText === "string" ? rawText.trim() : "";
+    if (!trimmed) {
+      if (isHardBlocked) {
+        return {
+          title: "【通道维护中】请半小时或一个小时后再提交",
+          badge: "通道维护中",
+          body: "维护期间已暂停接收新提交，您的 SUB3 卡密额度 100% 安全未消耗，维护完毕后将第一时间恢复正常！"
+        };
+      }
+      return {
+        title: DEFAULT_ANNOUNCE_TITLE,
+        badge: Number(waiting) >= 500 ? "高峰期排队中" : "通道运行正常",
+        body: DEFAULT_ANNOUNCE_BODY
+      };
+    }
+
+    var lines = trimmed
+      .split(/\\r?\\n/)
+      .map(function (line) { return line.trim(); })
+      .filter(Boolean);
+    if (lines.length === 0) {
+      return {
+        title: DEFAULT_ANNOUNCE_TITLE,
+        badge: isHardBlocked ? "通道维护中" : (Number(waiting) >= 500 ? "高峰期排队中" : "通道运行正常"),
+        body: DEFAULT_ANNOUNCE_BODY
+      };
+    }
+
+    var title = DEFAULT_ANNOUNCE_TITLE;
+    var badge = "高峰期排队中";
+    var bodyLines = [];
+    if (lines[0].indexOf("【") === 0 || lines[0].indexOf("[") === 0 || lines.length > 1) {
+      title = lines[0];
+      if (/错峰|排队|高峰/.test(title)) {
+        badge = "高峰期排队中";
+      } else if (/升级|维护|停机/.test(title)) {
+        badge = "系统维护中";
+      } else if (/正常|完成|大捷|恢复|全速/.test(title)) {
+        badge = "通道通畅";
+      } else {
+        badge = "重要通告";
+      }
+      bodyLines = lines.slice(1);
+    } else {
+      title = "【官方通告】平台重要提醒与公告";
+      badge = "官方广播";
+      bodyLines = [lines[0]];
+    }
+
+    if (isHardBlocked) {
+      badge = "通道维护中";
+    }
+    return {
+      title: title,
+      badge: badge,
+      body: bodyLines.join("\\n")
+    };
+  }
+
+  function syncSubmitAvailability() {
+    var isHardBlocked = Boolean(state.maintenanceMode || !state.channelEnabled);
+    var isUpstreamAlert = Boolean(state.upstreamQueue.maintenance || state.upstreamQueue.ordersPaused);
+    var isPaused = Boolean(state.upstreamQueue.ordersPaused);
+
+    var singleBtn = $("singleSubmitBtn");
+    if (singleBtn && !state.singleSubmitting) {
+      singleBtn.disabled = isHardBlocked;
+      singleBtn.textContent = isHardBlocked
+        ? (state.maintenanceMode ? MAINTENANCE_SUBMIT_TEXT : "当前代开通道暂未开放，请稍后再试")
+        : DEFAULT_SINGLE_SUBMIT_TEXT;
+    }
+
+    var batchBtn = $("batchSubmitBtn");
+    if (batchBtn && !state.batchRunning) {
+      batchBtn.disabled = isHardBlocked;
+      batchBtn.textContent = isHardBlocked
+        ? (state.maintenanceMode ? MAINTENANCE_SUBMIT_TEXT : "当前代开通道暂未开放，请稍后再试")
+        : DEFAULT_BATCH_SUBMIT_TEXT;
+    }
+
+    var noteHtml = isPaused
+      ? "<strong>⏸ 当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。"
+      : "<strong>⚠️ 上游临时维护中：</strong>现在提交的订单会先安全排队，上游恢复后自动提交（未成功仍自动退回额度）。";
+    var singleNote = $("singlePauseNote");
+    if (singleNote) {
+      singleNote.hidden = !isUpstreamAlert || isHardBlocked;
+      if (!singleNote.hidden) singleNote.innerHTML = noteHtml;
+    }
+    var batchNote = $("batchPauseNote");
+    if (batchNote) {
+      batchNote.hidden = !isUpstreamAlert || isHardBlocked;
+      if (!batchNote.hidden) batchNote.innerHTML = noteHtml;
+    }
+  }
+
+  function renderUpstreamNotice() {
+    var isUpstreamAlert = Boolean(state.upstreamQueue.maintenance || state.upstreamQueue.ordersPaused);
+    var isPaused = Boolean(state.upstreamQueue.ordersPaused);
+
+    var stateTag = $("queueStateTag");
+    var stateSep = $("queueStateSep");
+    if (stateTag) {
+      stateTag.hidden = !isUpstreamAlert;
+      if (isUpstreamAlert) {
+        stateTag.textContent = isPaused ? "⏸ 暂停新单" : "⚙️ 维护中";
+      }
+    }
+    if (stateSep) {
+      stateSep.hidden = !isUpstreamAlert;
+    }
+
+    var banner = $("upstreamStatusBanner");
+    if (!banner) return;
+    banner.hidden = !isUpstreamAlert;
+    if (!isUpstreamAlert) return;
+
+    var iconEl = $("upstreamBannerIcon");
+    var titleEl = $("upstreamBannerTitle");
+    var bodyEl = $("upstreamBannerBody");
+    var etaText = formatBeijingEta(state.upstreamQueue.maintEta);
+    var bodyText = isPaused
+      ? "激活队列目前过长，新订单暂停接收一段时间。你仍然可以提交卡密——你的账号会被保存，订单恢复后自动提交（未成功仍自动退回额度）。"
+      : "现在提交的订单会先在本站安全排队，上游恢复后自动提交（未成功仍自动退回额度）。";
+    if (etaText) {
+      bodyText += " 预计于北京时间 " + etaText + " 左右恢复开放。";
+    }
+    if (iconEl) iconEl.textContent = isPaused ? "⏸" : "⚠️";
+    if (titleEl) titleEl.textContent = isPaused ? "新订单提交暂时暂停" : "上游临时维护中";
+    if (bodyEl) bodyEl.textContent = bodyText;
+  }
+
   function applyConfig(cfg) {
     if (!cfg || typeof cfg !== "object") return;
-    state.channelEnabled = cfg.enabled !== false;
-    state.maintenanceMode = Boolean(cfg.maintenanceMode || cfg.autoMaintenance);
+    if ("enabled" in cfg) {
+      state.channelEnabled = cfg.enabled !== false;
+    }
+    if ("maintenanceMode" in cfg) {
+      state.maintenanceMode = Boolean(cfg.maintenanceMode);
+    }
 
-    var waiting = cfg.upstreamQueue && cfg.upstreamQueue.waiting;
-    var processing = cfg.upstreamQueue && cfg.upstreamQueue.processing;
     var queueChanged = false;
-    if (waiting != null) {
-      if (state.upstreamQueue.waiting !== Number(waiting)) queueChanged = true;
-      state.upstreamQueue.waiting = Number(waiting);
-      $("waitingCount").textContent = formatNumber(waiting);
+    if ("upstreamQueue" in cfg) {
+      var uq = cfg.upstreamQueue;
+      if (uq && typeof uq === "object") {
+        if (uq.waiting != null) {
+          if (state.upstreamQueue.waiting !== Number(uq.waiting)) queueChanged = true;
+          state.upstreamQueue.waiting = Number(uq.waiting);
+          $("waitingCount").textContent = formatNumber(uq.waiting);
+        }
+        if (uq.processing != null) {
+          if (state.upstreamQueue.processing !== Number(uq.processing)) queueChanged = true;
+          state.upstreamQueue.processing = Number(uq.processing);
+          $("processingCount").textContent = formatNumber(uq.processing);
+        }
+        state.upstreamQueue.maintenance = Boolean(uq.maintenance);
+        state.upstreamQueue.ordersPaused = Boolean(uq.ordersPaused);
+        var etaNum = Number(uq.maintEta);
+        state.upstreamQueue.maintEta = uq.maintEta != null && Number.isFinite(etaNum) && etaNum > 0 ? etaNum : null;
+      } else if (uq === null) {
+        state.upstreamQueue.maintenance = false;
+        state.upstreamQueue.ordersPaused = false;
+        state.upstreamQueue.maintEta = null;
+      }
     }
-    if (processing != null) {
-      if (state.upstreamQueue.processing !== Number(processing)) queueChanged = true;
-      state.upstreamQueue.processing = Number(processing);
-      $("processingCount").textContent = formatNumber(processing);
-    }
+
     if (queueChanged && getDisplayedOrders().some(function (o) { return normalizeOrderStatus(o.status, o.message, o.uncertain) === "Pending"; })) {
       renderOrders();
     }
 
-    var badge = $("announceBadge");
-    if (state.maintenanceMode || !state.channelEnabled) {
-      badge.textContent = "通道维护中";
-    } else if (Number(waiting) >= 500) {
-      badge.textContent = "高峰期排队中";
-    } else {
-      badge.textContent = "通道运行正常";
-    }
+    renderUpstreamNotice();
+    syncSubmitAvailability();
 
-    if (typeof cfg.announcement === "string" && cfg.announcement.trim()) {
-      var lines = cfg.announcement.trim().split(/\\r?\\n/);
-      $("announceTitle").textContent = lines[0];
-      $("announceBody").textContent = lines.slice(1).join("\\n");
+    if ("announcement" in cfg) {
+      state.lastAnnouncement = typeof cfg.announcement === "string" ? cfg.announcement : "";
+    }
+    var isHardBlocked = Boolean(state.maintenanceMode || !state.channelEnabled);
+    if ("announcement" in cfg || "maintenanceMode" in cfg || "enabled" in cfg || "upstreamQueue" in cfg) {
+      var parsedAnn = parseAnnouncement(
+        state.lastAnnouncement,
+        isHardBlocked,
+        state.upstreamQueue.waiting
+      );
+      $("announceTitle").textContent = parsedAnn.title;
+      $("announceBody").textContent = parsedAnn.body;
+      $("announceBadge").textContent = parsedAnn.badge;
     }
   }
 
@@ -1484,7 +1671,7 @@ const CLIENT_SCRIPT = `
     state.tickerIdx = (state.tickerIdx + 1) % TICKER_MESSAGES.length;
     var el = $("liveTickerText");
     if (el) el.textContent = TICKER_MESSAGES[state.tickerIdx];
-  }, 3600);
+  }, 4500);
 
   setInterval(function () {
     if (document.hidden) return;
@@ -1635,6 +1822,8 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
           </div>
           <div class="telemetry-right">
             <span class="queue-pill tabular">
+              <span id="queueStateTag" class="queue-state-tag" hidden>⏸ 暂停新单</span>
+              <span id="queueStateSep" class="queue-sep" hidden>|</span>
               <span>排队 <strong id="waitingCount">--</strong></span>
               <span class="queue-sep">|</span>
               <span class="processing-text">处理中 <strong id="processingCount">--</strong></span>
@@ -1647,6 +1836,19 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
         </div>
         <div class="matrix-wrap">
           <div id="statusMatrix" class="matrix" role="img" aria-label="近期通道任务通过率状态矩阵"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="upstreamStatusBanner" class="upstream-banner" aria-label="上游通道状态提示" hidden>
+      <div class="upstream-banner-main">
+        <div id="upstreamBannerIcon" class="upstream-banner-icon" aria-hidden="true">⏸</div>
+        <div class="upstream-banner-copy">
+          <div class="upstream-banner-head">
+            <h2 id="upstreamBannerTitle" class="upstream-banner-title">新订单提交暂时暂停</h2>
+            <span class="upstream-banner-tag">自动同步上游状态</span>
+          </div>
+          <p id="upstreamBannerBody" class="upstream-banner-body">激活队列目前过长，新订单暂停接收一段时间。你仍然可以提交卡密——你的账号会被保存，订单恢复后自动提交（未成功仍自动退回额度）。</p>
         </div>
       </div>
     </section>
@@ -1817,6 +2019,9 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
                 </div>
               </div>
 
+              <div id="singlePauseNote" class="pause-submit-note" hidden>
+                <strong>⏸ 当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。
+              </div>
               <button id="singleSubmitBtn" class="submit-btn" type="submit">⚡ 立即核销卡密 · 提交 3 个月代开 →</button>
               <div id="singleAlert" class="alert-box" hidden role="alert"></div>
 
@@ -1856,6 +2061,9 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
                 </div>
               </div>
 
+              <div id="batchPauseNote" class="pause-submit-note" hidden>
+                <strong>⏸ 当前上游暂停新单：</strong>你仍可直接提交卡密，账号会先安全保存，上游恢复后自动提交（未成功仍自动退回额度）。
+              </div>
               <div style="display:flex;gap:10px;">
                 <button id="batchSubmitBtn" class="submit-btn" type="submit">⚡ 批量核销卡密 · 提交 3 个月代开</button>
                 <button id="batchStopBtn" class="cancel-btn" type="button" hidden style="white-space:nowrap;">停止剩余提交</button>

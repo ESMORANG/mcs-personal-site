@@ -1029,3 +1029,244 @@ test("教程页与核销页双端 UI 精修回归：顶栏按钮顺序、移动�
   assert.ok(guideHtml.includes(".guide-section h2 { font-size: 18px;"), "教程页移动端 H2 应为 18px 保持清晰层级");
   assert.ok(guideHtml.includes("position: relative;\n    overflow: hidden;"), "教程页移动端表格容器应裁切 sr-only 表头防横向溢出");
 });
+
+test("redeem upstream status sync: ordersPaused/maintenance banner, announcement tag alignment, auto-recovery, submit allowed while paused, and LIVE ticker parity", async () => {
+  const res = await worker.fetch(new Request("https://redeem.esmorang.dev/", { method: "GET" }));
+  assert.equal(res.status, 200);
+  const html = await res.text();
+
+  // Static markup & ticker parity assertions
+  assert.ok(html.includes('id="queueStateTag"'), "状态条应包含暂停新单/维护中标签容器");
+  assert.ok(html.includes('id="upstreamStatusBanner"'), "页面应包含上游状态提示横幅");
+  assert.ok(html.includes("自动同步上游状态"), "上游状态提示应标注自动同步上游状态");
+  assert.ok(html.includes('id="singlePauseNote"'), "单条表单提交前应有暂停可保存说明");
+  assert.ok(html.includes('id="batchPauseNote"'), "批量表单提交前应有暂停可保存说明");
+  assert.ok(html.includes("[Live] Channel -> High-Speed Ready"), "LIVE 滚动文案应与上游一致");
+  assert.equal(html.includes("Auto-Refund -> Protected"), false, "不应保留与上游不一致的额外 LIVE 文案");
+
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const clientScript = scripts[scripts.length - 1];
+
+  const elements = new Map();
+  function makeEl(id) {
+    const el = {
+      id,
+      hidden: false,
+      disabled: false,
+      value: "",
+      textContent: "",
+      innerHTML: "",
+      className: "",
+      type: "text",
+      placeholder: "",
+      style: {},
+      attributes: new Map(),
+      listeners: new Map(),
+      children: [],
+      classList: { toggle() {}, add() {}, remove() {} },
+      addEventListener(type, fn) {
+        if (!this.listeners.has(type)) this.listeners.set(type, []);
+        this.listeners.get(type).push(fn);
+      },
+      setAttribute(k, v) { this.attributes.set(k, String(v)); },
+      getAttribute(k) { return this.attributes.get(k) ?? null; },
+      appendChild(child) { this.children.push(child); },
+      focus() {},
+      scrollIntoView() {},
+    };
+    elements.set(id, el);
+    return el;
+  }
+
+  const knownIds = [
+    "themeToggle", "checklistToggle", "checklistBody", "tabSingle", "tabBatch",
+    "singleFormWrap", "batchFormWrap", "modeHelper", "togglePwdBtn", "singlePassword",
+    "pasteCardBtn", "singleCardCode", "cardCheckStatus", "checkCardBtn",
+    "singleBackupToggle", "singleTotpWrap", "singleBackupWrap", "singleTwofaLabel",
+    "singleTwofa", "backupCode1", "backupCode2", "backupCode3", "singleRecoveryEmail",
+    "singleEmail", "singleForm", "singleAlert", "singleSubmitBtn", "singlePauseNote",
+    "batchCards", "batchAccounts", "batchCardCount", "batchAccountCount",
+    "batchBackupToggle", "batchFormatHint", "batchLog", "batchStopBtn",
+    "batchForm", "batchAlert", "batchSubmitBtn", "batchPauseNote",
+    "statusMatrix", "queueStateTag", "queueStateSep", "waitingCount", "processingCount",
+    "upstreamStatusBanner", "upstreamBannerIcon", "upstreamBannerTitle", "upstreamBannerBody",
+    "announceBadge", "announceTitle", "announceBody", "passRateValue",
+    "ordersEmpty", "ordersList", "ordersToolbar", "ordersSummary",
+    "exitSearchBtn", "clearTrackedBtn", "emptyTitle", "emptyDesc",
+    "refreshOrdersBtn", "queryForm", "queryInput", "syncBadge", "liveTickerText",
+  ];
+  knownIds.forEach(makeEl);
+
+  let currentConfig = {
+    enabled: true,
+    maintenanceMode: false,
+    autoMaintenance: true,
+    announcement: "🎉 🎉当前全网排队较多（约 2～3 小时），请按下方核对清单检查后再提交\n高峰期排队中\n提交前务必确认：关闭 Google 付款资料。",
+    upstreamQueue: {
+      waiting: 0,
+      processing: 0,
+      maintenance: true,
+      ordersPaused: true,
+      maintEta: null,
+    },
+  };
+  let postSubmitCount = 0;
+  const intervals = [];
+  const storage = new Map();
+
+  const sandbox = {
+    console, Date, Math, Number, String, Array, Object, Boolean, RegExp, JSON, Promise, Intl,
+    encodeURIComponent,
+    setInterval(fn, ms) { intervals.push({ fn, ms }); return intervals.length; },
+    setTimeout(fn) { return 1; },
+    clearInterval() {},
+    clearTimeout() {},
+    localStorage: {
+      getItem(k) { return storage.has(k) ? storage.get(k) : null; },
+      setItem(k, v) { storage.set(k, String(v)); },
+    },
+    navigator: { clipboard: { writeText: async () => {}, readText: async () => "" } },
+    document: {
+      hidden: false,
+      documentElement: {
+        attrs: new Map(),
+        getAttribute(k) { return this.attrs.get(k) ?? null; },
+        setAttribute(k, v) { this.attrs.set(k, String(v)); },
+        removeAttribute(k) { this.attrs.delete(k); },
+      },
+      getElementById(id) { return elements.get(id) || null; },
+      createElement() { return makeEl("dyn_" + Math.random()); },
+    },
+    fetch: async (url, init = {}) => {
+      if (init.method === "POST") {
+        postSubmitCount += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            order: { id: "sub3_saved_1", orderNo: "SUB3-SAVED-01", email: "user@gmail.com", status: "Pending" },
+          }),
+        };
+      }
+      if (String(url).includes("realtimeStats=1")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ passRate: 83.8, blocks: ["success", "failed", "processing"] }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => currentConfig,
+      };
+    },
+  };
+  sandbox.window = { alert() {}, confirm() { return true; }, prompt() { return ""; } };
+
+  vm.runInNewContext(clientScript, sandbox);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  // Scenario 1: Upstream ordersPaused=true + autoMaintenance=true + maintenanceMode=false
+  assert.equal(elements.get("queueStateTag").hidden, false, "暂停新单时状态条应显示暂停标识");
+  assert.equal(elements.get("queueStateTag").textContent, "⏸ 暂停新单");
+  assert.equal(elements.get("queueStateSep").hidden, false);
+  assert.equal(elements.get("upstreamStatusBanner").hidden, false, "暂停新单时应显示上游状态提示块");
+  assert.equal(elements.get("upstreamBannerTitle").textContent, "新订单提交暂时暂停");
+  assert.match(elements.get("upstreamBannerBody").textContent, /激活队列目前过长.*你的账号会被保存.*恢复后自动提交.*退回额度/);
+  assert.equal(elements.get("announceBadge").textContent, "高峰期排队中", "公告标签应与上游口径一致，不得误显示为通道维护中");
+  assert.equal(elements.get("singlePauseNote").hidden, false, "暂停期间单条表单提交前应提示可保存提交");
+  assert.equal(elements.get("batchPauseNote").hidden, false, "暂停期间批量表单提交前应提示可保存提交");
+  assert.equal(elements.get("singleSubmitBtn").disabled, false, "上游仅暂停新单（maintenanceMode=false）时不得阻断客户提交保存");
+  assert.equal(elements.get("batchSubmitBtn").disabled, false);
+
+  // Verify customer can still submit during ordersPaused=true (not blocked by autoMaintenance=true)
+  elements.get("singleCardCode").value = "SUB3-TEST-CARD";
+  elements.get("singleEmail").value = "user@gmail.com";
+  elements.get("singlePassword").value = "test-pass";
+  elements.get("singleTwofa").value = "JBSWY3DPEHPK3PXP";
+  const singleSubmit = (elements.get("singleForm").listeners.get("submit") || [])[0];
+  await singleSubmit({ preventDefault() {} });
+  assert.equal(postSubmitCount, 1, "暂停新单期间提交应透传到上游保存排队");
+
+  // Locate the 20s telemetry polling interval to simulate upstream state transitions
+  const telemetryInterval = intervals.find((x) => x.ms === 20000);
+  assert.ok(telemetryInterval, "应存在 20s 定时刷新上游状态的定时器");
+  const tickerInterval = intervals.find((x) => x.ms === 4500);
+  assert.ok(tickerInterval, "LIVE 滚动文案刷新周期应与上游一致（4500ms）");
+
+  // Scenario 2: Upstream temporary maintenance (maintenance=true, ordersPaused=false, with maintEta)
+  currentConfig = {
+    enabled: true,
+    maintenanceMode: false,
+    autoMaintenance: true,
+    announcement: "【通道通知】当前排队中\n正常提交即可",
+    upstreamQueue: {
+      waiting: 12,
+      processing: 3,
+      maintenance: true,
+      ordersPaused: false,
+      maintEta: 1798000000,
+    },
+  };
+  telemetryInterval.fn();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(elements.get("queueStateTag").textContent, "⚙️ 维护中");
+  assert.equal(elements.get("upstreamBannerTitle").textContent, "上游临时维护中");
+  assert.match(elements.get("upstreamBannerBody").textContent, /先在本站安全排队.*预计于北京时间 .* 左右恢复开放/);
+  assert.equal(elements.get("singleSubmitBtn").disabled, false);
+
+  // Scenario 3: Upstream recovers to normal (maintenance=false, ordersPaused=false)
+  currentConfig = {
+    enabled: true,
+    maintenanceMode: false,
+    autoMaintenance: false,
+    announcement: "【通道恢复】全速开通中\n欢迎提交",
+    upstreamQueue: {
+      waiting: 5,
+      processing: 2,
+      maintenance: false,
+      ordersPaused: false,
+      maintEta: null,
+    },
+  };
+  telemetryInterval.fn();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(elements.get("queueStateTag").hidden, true, "上游恢复后状态条应隐藏暂停/维护标签");
+  assert.equal(elements.get("queueStateSep").hidden, true);
+  assert.equal(elements.get("upstreamStatusBanner").hidden, true, "上游恢复后应自动隐藏暂停提示块");
+  assert.equal(elements.get("singlePauseNote").hidden, true, "上游恢复后应隐藏提交前暂停提示");
+  assert.equal(elements.get("batchPauseNote").hidden, true);
+  assert.equal(elements.get("announceBadge").textContent, "通道通畅");
+  assert.equal(elements.get("singleSubmitBtn").disabled, false);
+
+  // Scenario 4: Hard maintenanceMode=true blocks submission, then recovers cleanly
+  currentConfig = {
+    enabled: true,
+    maintenanceMode: true,
+    autoMaintenance: false,
+    announcement: "",
+    upstreamQueue: { waiting: 0, processing: 0, maintenance: false, ordersPaused: false, maintEta: null },
+  };
+  telemetryInterval.fn();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(elements.get("announceBadge").textContent, "通道维护中");
+  assert.equal(elements.get("singleSubmitBtn").disabled, true);
+  assert.equal(elements.get("batchSubmitBtn").disabled, true);
+  assert.match(elements.get("singleSubmitBtn").textContent, /通道维护中/);
+
+  // Recover from hard maintenanceMode
+  currentConfig = {
+    enabled: true,
+    maintenanceMode: false,
+    autoMaintenance: false,
+    announcement: "",
+    upstreamQueue: { waiting: 0, processing: 0, maintenance: false, ordersPaused: false, maintEta: null },
+  };
+  telemetryInterval.fn();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(elements.get("announceBadge").textContent, "通道运行正常");
+  assert.equal(elements.get("singleSubmitBtn").disabled, false);
+  assert.equal(elements.get("batchSubmitBtn").disabled, false);
+});
