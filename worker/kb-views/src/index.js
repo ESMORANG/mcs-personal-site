@@ -19,7 +19,11 @@ const DEFAULT_ALLOWED_ORIGINS = [
 ];
 
 const SLUG_RE = /^[a-z0-9-]{2,80}$/;
+const BATCH_ID_RE = /^[a-zA-Z0-9._:-]{3,80}$/;
 const MAX_POST_BODY_BYTES = 1024;
+const MAX_BACKFILL_BODY_BYTES = 4096;
+const MAX_SINGLE_BACKFILL_DELTA = 100000;
+const MIN_ADMIN_TOKEN_LEN = 16;
 const MIN_DWELL_MS = 2500;
 const MAX_DWELL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_DEDUPE_SECONDS = 6 * 60 * 60;
@@ -93,6 +97,18 @@ export async function sha256Hex(input) {
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+export async function constantTimeTokenMatch(provided, expected) {
+  if (typeof provided !== "string" || typeof expected !== "string" || !provided || !expected) {
+    return false;
+  }
+  const [a, b] = await Promise.all([sha256Hex(provided), sha256Hex(expected)]);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 export function getAllowedOrigins(env) {
@@ -266,6 +282,12 @@ export class KbViewsDO {
         PRIMARY KEY (slug, ip_hash)
       );
       CREATE INDEX IF NOT EXISTS idx_slug_ip_dedupe_expires ON slug_ip_dedupe(expires_at);
+      CREATE TABLE IF NOT EXISTS view_backfills (
+        batch_id TEXT PRIMARY KEY,
+        applied_at INTEGER NOT NULL,
+        total_added INTEGER NOT NULL,
+        payload_json TEXT NOT NULL
+      );
     `);
     this.schemaReady = true;
   }
@@ -454,6 +476,100 @@ export class KbViewsDO {
     return execAtomic();
   }
 
+  applyBackfill({ batchId, deltas, validSlugs, now }) {
+    this.ensureSchema();
+    const sql = this.state.storage.sql;
+    const validSet = new Set(validSlugs);
+
+    if (typeof batchId !== "string" || !BATCH_ID_RE.test(batchId)) {
+      return { status: 400, ok: false, message: "invalid_batch_id" };
+    }
+    if (!deltas || typeof deltas !== "object" || Array.isArray(deltas)) {
+      return { status: 400, ok: false, message: "invalid_deltas" };
+    }
+
+    const entries = Object.entries(deltas);
+    if (entries.length === 0) {
+      return { status: 400, ok: false, message: "empty_deltas" };
+    }
+
+    const normalized = Object.create(null);
+    let totalAdded = 0;
+    for (const [slug, rawDelta] of entries) {
+      if (!validSet.has(slug)) {
+        return { status: 400, ok: false, message: `unknown_slug:${slug}` };
+      }
+      if (
+        typeof rawDelta !== "number" ||
+        !Number.isInteger(rawDelta) ||
+        rawDelta < 0 ||
+        rawDelta > MAX_SINGLE_BACKFILL_DELTA
+      ) {
+        return { status: 400, ok: false, message: `invalid_delta:${slug}` };
+      }
+      normalized[slug] = rawDelta;
+      totalAdded += rawDelta;
+    }
+
+    const execAtomic = () => {
+      const existing = sql
+        .exec(
+          "SELECT batch_id, applied_at, total_added FROM view_backfills WHERE batch_id = ?",
+          batchId
+        )
+        .toArray();
+      if (existing.length > 0) {
+        return {
+          status: 200,
+          ok: true,
+          applied: false,
+          alreadyApplied: true,
+          batchId,
+          appliedAt: Number(existing[0].applied_at) || 0,
+          totalAdded: Number(existing[0].total_added) || 0,
+          ...this.getAllViews(validSlugs),
+        };
+      }
+
+      for (const [slug, delta] of Object.entries(normalized)) {
+        if (delta <= 0) continue;
+        sql.exec(
+          `INSERT INTO article_views (slug, views, updated_at)
+           VALUES (?, ?, ?)
+           ON CONFLICT(slug) DO UPDATE SET views = views + excluded.views, updated_at = excluded.updated_at`,
+          slug,
+          delta,
+          now
+        );
+      }
+
+      sql.exec(
+        `INSERT INTO view_backfills (batch_id, applied_at, total_added, payload_json)
+         VALUES (?, ?, ?, ?)`,
+        batchId,
+        now,
+        totalAdded,
+        JSON.stringify(normalized)
+      );
+
+      return {
+        status: 200,
+        ok: true,
+        applied: true,
+        alreadyApplied: false,
+        batchId,
+        appliedAt: now,
+        totalAdded,
+        ...this.getAllViews(validSlugs),
+      };
+    };
+
+    if (typeof this.state.storage.transactionSync === "function") {
+      return this.state.storage.transactionSync(execAtomic);
+    }
+    return execAtomic();
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const validSlugs = getValidSlugs(this.env);
@@ -466,6 +582,18 @@ export class KbViewsDO {
         ...data,
         updatedAt: new Date().toISOString(),
       });
+    }
+
+    if (request.method === "POST" && url.pathname === "/internal/backfill") {
+      const body = await request.json();
+      const result = this.applyBackfill({
+        batchId: body.batchId,
+        deltas: body.deltas,
+        validSlugs,
+        now: Number(body.now) || Date.now(),
+      });
+      const { status, ...payload } = result;
+      return Response.json(payload, { status });
     }
 
     const singleMatch = url.pathname.match(/^\/internal\/views\/([a-z0-9-]+)$/);
@@ -546,6 +674,56 @@ export default {
 
     const doId = env.KB_VIEWS.idFromName("kb-views-v1");
     const stub = env.KB_VIEWS.get(doId);
+
+    if (request.method === "POST" && url.pathname === "/api/admin/backfill") {
+      const configuredToken = String(env?.ADMIN_BACKFILL_TOKEN || "").trim();
+      if (configuredToken.length < MIN_ADMIN_TOKEN_LEN) {
+        return jsonResponse(
+          { ok: false, message: "backfill_disabled" },
+          403,
+          "",
+          allowedOrigins,
+          { "Cache-Control": "no-store" }
+        );
+      }
+      const authHeader = String(request.headers.get("Authorization") || "");
+      const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+      const providedToken = bearerMatch ? bearerMatch[1].trim() : "";
+      if (!(await constantTimeTokenMatch(providedToken, configuredToken))) {
+        return jsonResponse(
+          { ok: false, message: "unauthorized" },
+          401,
+          "",
+          allowedOrigins,
+          { "Cache-Control": "no-store", "WWW-Authenticate": 'Bearer realm="kb-views-admin"' }
+        );
+      }
+
+      const parsed = await readSmallJson(request, MAX_BACKFILL_BODY_BYTES);
+      if (!parsed.ok) {
+        return jsonResponse(
+          { ok: false, message: parsed.message },
+          parsed.status,
+          "",
+          allowedOrigins,
+          { "Cache-Control": "no-store" }
+        );
+      }
+
+      const innerRes = await stub.fetch("https://do.internal/internal/backfill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          batchId: parsed.data.batchId,
+          deltas: parsed.data.deltas,
+          now: Date.now(),
+        }),
+      });
+      const data = await innerRes.json();
+      return jsonResponse(data, innerRes.status, "", allowedOrigins, {
+        "Cache-Control": "no-store",
+      });
+    }
 
     if (request.method === "GET" && url.pathname === "/api/views") {
       const innerRes = await stub.fetch("https://do.internal/internal/views");

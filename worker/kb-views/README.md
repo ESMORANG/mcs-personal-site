@@ -10,6 +10,12 @@
 4. **持久化去重**：SQLite Durable Object 事务内对 `(slug, SHA-256(IP/64 + UA族群))` 执行 6 小时去重窗口，且同 IP/64 对单篇文章 6 小时最多计 2 次，防止刷新或换 UA 刷单篇。
 5. **IP 级限流**：单 IP（IPv6 归并 `/64`）10 分钟内最多 30 次 POST、1 小时内最多计入 15 次有效阅读，防止换 UA 刷全站。
 
+## 历史阅读量幂等补记（仅管理员）
+
+- 端点：`POST /api/admin/backfill`（默认 fail-closed，未配置 `ADMIN_BACKFILL_TOKEN` 时返回 `403`，不放行 CORS）。
+- 幂等性：DO SQLite 表 `view_backfills(batch_id PRIMARY KEY)` 记录已执行批次；同 `batchId` 重复调用直接返回 `alreadyApplied: true` 且绝不二次叠加，且首次执行仅在现有计数基础上累加（`views = views + delta`），不覆盖线上新计数。
+- 脚本：`node worker/kb-views/scripts/backfill-views.mjs --dry-run`（预演）或 `--apply`（需环境变量 `KB_ADMIN_BACKFILL_TOKEN`）；补记完毕后建议 `wrangler secret delete ADMIN_BACKFILL_TOKEN` 关闭写入口。
+
 ## 部署命令
 
 ```bash

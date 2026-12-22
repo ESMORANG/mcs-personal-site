@@ -9,6 +9,7 @@ import worker, {
   normalizeRateLimitIp,
 } from "../worker/kb-views/src/index.js";
 import { VALID_SLUGS } from "../worker/kb-views/src/valid-slugs.js";
+import { HISTORICAL_BACKFILL } from "../worker/kb-views/scripts/backfill-views.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const readUtf8 = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -18,6 +19,7 @@ function createMockSqlStorage() {
   const viewDedupe = new Map();
   const slugIpDedupe = new Map();
   const ipRateLimit = new Map();
+  const viewBackfills = new Map();
 
   return {
     exec(query, ...params) {
@@ -102,6 +104,26 @@ function createMockSqlStorage() {
       if (q.startsWith("INSERT INTO view_dedupe")) {
         const key = `${params[0]}|${params[1]}`;
         viewDedupe.set(key, params[2]);
+        return { toArray: () => [] };
+      }
+      if (q.startsWith("SELECT batch_id, applied_at, total_added FROM view_backfills WHERE batch_id = ?")) {
+        const rec = viewBackfills.get(params[0]);
+        return { toArray: () => (rec ? [rec] : []) };
+      }
+      if (q.startsWith("INSERT INTO view_backfills")) {
+        const [batchId, appliedAt, totalAdded, payloadJson] = params;
+        viewBackfills.set(batchId, {
+          batch_id: batchId,
+          applied_at: appliedAt,
+          total_added: totalAdded,
+          payload_json: payloadJson,
+        });
+        return { toArray: () => [] };
+      }
+      if (q.startsWith("INSERT INTO article_views (slug, views, updated_at) VALUES (?, ?, ?)")) {
+        const [slug, delta, now] = params;
+        const prev = articleViews.get(slug);
+        articleViews.set(slug, { views: (prev ? prev.views : 0) + delta, updated_at: now });
         return { toArray: () => [] };
       }
       if (q.startsWith("INSERT INTO article_views")) {
@@ -475,4 +497,141 @@ test("知识宝库功能集成与评论区下线回归：全文搜索索引、�
   const headersRaw = readUtf8("site/_headers");
   assert.equal(headersRaw.includes("giscus-theme.css"), false, "site/_headers 不应残留 giscus-theme.css 规则");
   assert.ok(headersRaw.includes("/kb/search-index.json"));
+});
+
+test("知识宝库历史阅读量补记：鉴权 fail-closed、累加不覆盖、幂等防重复叠加与数据集校验", async () => {
+  // 1. Dataset integrity: matches VALID_SLUGS 100% with non-negative integers
+  assert.deepEqual(
+    Object.keys(HISTORICAL_BACKFILL.deltas).sort(),
+    [...VALID_SLUGS].sort(),
+    "HISTORICAL_BACKFILL.deltas 必须完整覆盖 VALID_SLUGS"
+  );
+  for (const [slug, val] of Object.entries(HISTORICAL_BACKFILL.deltas)) {
+    assert.ok(Number.isInteger(val) && val >= 0, `${slug} 补记增量必须为非负整数`);
+  }
+
+  // 2. Fail-closed when ADMIN_BACKFILL_TOKEN is unset
+  const disabledEnv = createWorkerEnv();
+  const disabledRes = await worker.fetch(
+    new Request("https://kb-api.esmorang.dev/api/admin/backfill", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://esmorang.dev",
+        Authorization: "Bearer some-token-value-123456",
+      },
+      body: JSON.stringify({
+        batchId: HISTORICAL_BACKFILL.batchId,
+        deltas: HISTORICAL_BACKFILL.deltas,
+      }),
+    }),
+    disabledEnv
+  );
+  assert.equal(disabledRes.status, 403);
+  assert.equal((await disabledRes.json()).message, "backfill_disabled");
+  assert.equal(disabledRes.headers.get("Access-Control-Allow-Origin"), null, "管理补记接口绝不放行 CORS");
+
+  // 3. Enabled env: seed 1 live post-fix view on welcome-and-roadmap first
+  const testToken = "test-admin-backfill-token-only-123456";
+  const env = createWorkerEnv({ ADMIN_BACKFILL_TOKEN: testToken });
+
+  const liveHit = await worker.fetch(
+    makeViewPost("welcome-and-roadmap", {
+      ip: "203.0.113.90",
+      origin: "https://esmorang.dev",
+      referer: "https://esmorang.dev/",
+    }),
+    env
+  );
+  assert.equal(liveHit.status, 200);
+  assert.equal((await liveHit.json()).views, 1);
+
+  // 4. Reject missing / wrong Bearer token with 401
+  const wrongAuthRes = await worker.fetch(
+    new Request("https://kb-api.esmorang.dev/api/admin/backfill", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer wrong-token-value-123456",
+      },
+      body: JSON.stringify({
+        batchId: HISTORICAL_BACKFILL.batchId,
+        deltas: HISTORICAL_BACKFILL.deltas,
+      }),
+    }),
+    env
+  );
+  assert.equal(wrongAuthRes.status, 401);
+
+  // 5. Reject invalid batchId, unknown slug, or negative/float delta with 400
+  const badPayloads = [
+    { batchId: "x", deltas: { "welcome-and-roadmap": 1 } },
+    { batchId: "bad-slug-batch", deltas: { "nonexistent-slug": 5 } },
+    { batchId: "neg-delta-batch", deltas: { "welcome-and-roadmap": -1 } },
+    { batchId: "float-delta-batch", deltas: { "welcome-and-roadmap": 1.5 } },
+  ];
+  for (const payload of badPayloads) {
+    const res = await worker.fetch(
+      new Request("https://kb-api.esmorang.dev/api/admin/backfill", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${testToken}`,
+        },
+        body: JSON.stringify(payload),
+      }),
+      env
+    );
+    assert.equal(res.status, 400, `非法补记负载应被拒绝: ${JSON.stringify(payload)}`);
+  }
+
+  // 6. First valid backfill: ADDS to existing live count (1 + 8 = 9), does not overwrite
+  const makeBackfillReq = () =>
+    new Request("https://kb-api.esmorang.dev/api/admin/backfill", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://esmorang.dev",
+        Authorization: `Bearer ${testToken}`,
+      },
+      body: JSON.stringify({
+        batchId: HISTORICAL_BACKFILL.batchId,
+        deltas: HISTORICAL_BACKFILL.deltas,
+      }),
+    });
+
+  const firstApplyRes = await worker.fetch(makeBackfillReq(), env);
+  assert.equal(firstApplyRes.status, 200);
+  assert.equal(firstApplyRes.headers.get("Access-Control-Allow-Origin"), null);
+  assert.equal(firstApplyRes.headers.get("Cache-Control"), "no-store");
+  const firstApply = await firstApplyRes.json();
+  assert.equal(firstApply.ok, true);
+  assert.equal(firstApply.applied, true);
+  assert.equal(firstApply.alreadyApplied, false);
+  assert.equal(firstApply.views["welcome-and-roadmap"], HISTORICAL_BACKFILL.deltas["welcome-and-roadmap"] + 1);
+  assert.equal(firstApply.views["academic-report-deai-guide"], HISTORICAL_BACKFILL.deltas["academic-report-deai-guide"]);
+  const expectedTotal = Object.values(HISTORICAL_BACKFILL.deltas).reduce((a, b) => a + b, 0) + 1;
+  assert.equal(firstApply.totalViews, expectedTotal);
+
+  // 7. Idempotency: re-running same batchId MUST NOT double-count
+  const secondApplyRes = await worker.fetch(makeBackfillReq(), env);
+  assert.equal(secondApplyRes.status, 200);
+  const secondApply = await secondApplyRes.json();
+  assert.equal(secondApply.ok, true);
+  assert.equal(secondApply.applied, false);
+  assert.equal(secondApply.alreadyApplied, true);
+  assert.deepEqual(secondApply.views, firstApply.views);
+  assert.equal(secondApply.totalViews, expectedTotal);
+
+  // 8. Live reader view after backfill increments cleanly on top of backfilled count
+  const postHit = await worker.fetch(
+    makeViewPost("welcome-and-roadmap", {
+      ip: "203.0.113.91",
+      origin: "https://esmorang.dev",
+      referer: "https://esmorang.dev/",
+    }),
+    env
+  );
+  assert.equal(postHit.status, 200);
+  assert.equal((await postHit.json()).views, HISTORICAL_BACKFILL.deltas["welcome-and-roadmap"] + 2);
 });
