@@ -111,6 +111,255 @@ function sanitizeText(value, maxLen = 512) {
     .slice(0, maxLen);
 }
 
+function sanitizeMultilineText(value, maxLen = 4000) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069]/g, "")
+    .trim()
+    .slice(0, maxLen);
+}
+
+export function neutralizeChannelCopy(text, maxLen = 4000) {
+  if (typeof text !== "string") return "";
+  return sanitizeMultilineText(text, maxLen)
+    .replace(/上游服务/g, "通道服务")
+    .replace(/上游通道/g, "代开通道")
+    .replace(/上游接口/g, "服务接口")
+    .replace(/上游节点/g, "执行节点")
+    .replace(/上游系统/g, "通道系统")
+    .replace(/上游平台/g, "通道平台")
+    .replace(/上游/g, "通道")
+    .replace(/https?:\/\/(?:www\.)?passai\.vip[^\s"'<>]*/gi, "代开通道")
+    .replace(/\bpassai(?:\.vip)?\b/gi, "代开通道")
+    .replace(/\bkalik3y\b/gi, "代开通道")
+    .replace(/\bupstream\b/gi, "channel")
+    .replace(/\bprovider\b/gi, "channel");
+}
+
+function toFiniteNumber(val) {
+  if (val == null || val === "") return null;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : null;
+}
+
+function toTimestampOrIso(val) {
+  if (typeof val === "number" && Number.isFinite(val) && val > 0) {
+    return val;
+  }
+  if (typeof val === "string") {
+    const trimmed = sanitizeText(val, 64);
+    if (!trimmed) return null;
+    if (/^\d{10,16}$/.test(trimmed)) {
+      const n = Number(trimmed);
+      return Number.isFinite(n) ? n : null;
+    }
+    return trimmed;
+  }
+  return null;
+}
+
+function sanitizeChannelQueue(rawQueue) {
+  if (rawQueue === null) return null;
+  if (!rawQueue || typeof rawQueue !== "object" || Array.isArray(rawQueue)) {
+    return undefined;
+  }
+  const eta = toFiniteNumber(rawQueue.maintEta);
+  return {
+    waiting: toFiniteNumber(rawQueue.waiting),
+    processing: toFiniteNumber(rawQueue.processing),
+    maintenance: Boolean(rawQueue.maintenance),
+    ordersPaused: Boolean(rawQueue.ordersPaused),
+    maintEta: eta != null && eta > 0 ? eta : null,
+  };
+}
+
+function sanitizeCardObject(rawCard) {
+  if (!rawCard || typeof rawCard !== "object" || Array.isArray(rawCard)) {
+    return undefined;
+  }
+  const out = {};
+  if (typeof rawCard.code === "string" && rawCard.code.trim()) {
+    out.code = sanitizeText(rawCard.code, 128);
+  }
+  const maxUses = toFiniteNumber(rawCard.maxUses);
+  if (maxUses != null) out.maxUses = maxUses;
+  const usedCount = toFiniteNumber(rawCard.usedCount);
+  if (usedCount != null) out.usedCount = usedCount;
+  const remainingUses = toFiniteNumber(rawCard.remainingUses);
+  if (remainingUses != null) out.remainingUses = remainingUses;
+  if (typeof rawCard.status === "string") {
+    out.status = neutralizeChannelCopy(rawCard.status, 64);
+  }
+  const expiresAt = toTimestampOrIso(rawCard.expiresAt);
+  if (expiresAt != null) out.expiresAt = expiresAt;
+  return out;
+}
+
+function sanitizeOrderObject(rawOrder) {
+  if (!rawOrder || typeof rawOrder !== "object" || Array.isArray(rawOrder)) {
+    return undefined;
+  }
+  const out = {};
+  if (rawOrder.id != null && String(rawOrder.id).trim()) {
+    out.id = sanitizeText(String(rawOrder.id), 128);
+  }
+  if (typeof rawOrder.orderNo === "string" && rawOrder.orderNo.trim()) {
+    out.orderNo = sanitizeText(rawOrder.orderNo, 128);
+  }
+  if (typeof rawOrder.cardCode === "string" && rawOrder.cardCode.trim()) {
+    out.cardCode = sanitizeText(rawOrder.cardCode, 128);
+  }
+  if (typeof rawOrder.email === "string" && rawOrder.email.trim()) {
+    out.email = sanitizeText(rawOrder.email, 254);
+  }
+  const rawTaskId = rawOrder.taskId ?? rawOrder.upstreamTaskId;
+  if (rawTaskId != null && String(rawTaskId).trim()) {
+    out.taskId = sanitizeText(String(rawTaskId), 128);
+  }
+  if (typeof rawOrder.status === "string") {
+    out.status = neutralizeChannelCopy(rawOrder.status, 64);
+  }
+  if (typeof rawOrder.message === "string") {
+    out.message = neutralizeChannelCopy(rawOrder.message, 512);
+  }
+  if (typeof rawOrder.error === "string") {
+    out.error = neutralizeChannelCopy(rawOrder.error, 512);
+  }
+  if (typeof rawOrder.failReason === "string") {
+    out.failReason = neutralizeChannelCopy(rawOrder.failReason, 512);
+  }
+  if (rawOrder.subExpiry === null) {
+    out.subExpiry = null;
+  } else if (typeof rawOrder.subExpiry === "string" && rawOrder.subExpiry.trim()) {
+    out.subExpiry = sanitizeText(rawOrder.subExpiry, 64);
+  }
+  if (typeof rawOrder.refunded === "boolean") {
+    out.refunded = rawOrder.refunded ? 1 : 0;
+  } else {
+    const refundedNum = toFiniteNumber(rawOrder.refunded);
+    if (refundedNum != null) out.refunded = refundedNum ? 1 : 0;
+  }
+  if (typeof rawOrder.uncertain === "boolean") {
+    out.uncertain = rawOrder.uncertain ? 1 : 0;
+  } else {
+    const uncertainNum = toFiniteNumber(rawOrder.uncertain);
+    if (uncertainNum != null) out.uncertain = uncertainNum ? 1 : 0;
+  }
+  const queueCount = toFiniteNumber(rawOrder.queueCount);
+  if (queueCount != null) out.queueCount = queueCount;
+  const queuePosition = toFiniteNumber(rawOrder.queuePosition);
+  if (queuePosition != null) out.queuePosition = queuePosition;
+  if (typeof rawOrder.queueWaitText === "string" && rawOrder.queueWaitText.trim()) {
+    out.queueWaitText = neutralizeChannelCopy(rawOrder.queueWaitText, 128);
+  }
+  if (typeof rawOrder.estimatedWait === "string" && rawOrder.estimatedWait.trim()) {
+    out.estimatedWait = neutralizeChannelCopy(rawOrder.estimatedWait, 128);
+  }
+  for (const field of ["stage", "step", "subStatus", "phase"]) {
+    if (typeof rawOrder[field] === "string" && rawOrder[field].trim()) {
+      out[field] = neutralizeChannelCopy(rawOrder[field], 64);
+    }
+  }
+  for (const timeField of ["createdAt", "updatedAt", "completedAt"]) {
+    const ts = toTimestampOrIso(rawOrder[timeField]);
+    if (ts != null) out[timeField] = ts;
+  }
+  return out;
+}
+
+const VALID_MATRIX_STATUSES = new Set(["success", "failed", "processing", "pending", "ok"]);
+
+function sanitizeRealtimeStatsResponse(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { success: false, error: "服务接口返回格式异常" };
+  }
+  const out = {};
+  const passRate = toFiniteNumber(raw.passRate);
+  if (passRate != null) out.passRate = passRate;
+  if (Array.isArray(raw.blocks)) {
+    out.blocks = raw.blocks
+      .slice(-200)
+      .map((s) => String(s || "").trim().toLowerCase())
+      .filter((s) => VALID_MATRIX_STATUSES.has(s));
+  }
+  const updatedAt = toTimestampOrIso(raw.updatedAt);
+  if (updatedAt != null) out.updatedAt = updatedAt;
+  if (typeof raw.success === "boolean") out.success = raw.success;
+  if (typeof raw.message === "string") out.message = neutralizeChannelCopy(raw.message, 512);
+  if (typeof raw.error === "string") out.error = neutralizeChannelCopy(raw.error, 512);
+  return out;
+}
+
+function sanitizeCheckCardResponse(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { valid: false, message: "卡密校验响应异常" };
+  }
+  const out = {};
+  if (typeof raw.valid === "boolean") out.valid = raw.valid;
+  if (typeof raw.success === "boolean") out.success = raw.success;
+  const card = sanitizeCardObject(raw.card);
+  if (card) out.card = card;
+  if (typeof raw.message === "string") out.message = neutralizeChannelCopy(raw.message, 512);
+  if (typeof raw.error === "string") out.error = neutralizeChannelCopy(raw.error, 512);
+  return out;
+}
+
+function sanitizeGeminiProResponse(raw, { includeStats = false, includeOrders = false } = {}) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { success: false, error: "服务接口返回格式异常" };
+  }
+  const out = {};
+  if (typeof raw.success === "boolean") out.success = raw.success;
+  if (typeof raw.enabled === "boolean") out.enabled = raw.enabled;
+  if (typeof raw.configured === "boolean") out.configured = raw.configured;
+  if (typeof raw.maintenanceMode === "boolean") out.maintenanceMode = raw.maintenanceMode;
+  if (typeof raw.autoMaintenance === "boolean") out.autoMaintenance = raw.autoMaintenance;
+  if (typeof raw.announcement === "string") {
+    out.announcement = neutralizeChannelCopy(raw.announcement, 4000);
+  }
+  const rawQueue = raw.channelQueue !== undefined ? raw.channelQueue : raw.upstreamQueue;
+  if (rawQueue !== undefined) {
+    const queue = sanitizeChannelQueue(rawQueue);
+    if (queue !== undefined) out.channelQueue = queue;
+  }
+  if (includeStats) {
+    for (const statField of [
+      "activeCount",
+      "successCount",
+      "failedCount",
+      "totalCount",
+      "realPassRate",
+      "avgDurationSec",
+    ]) {
+      const num = toFiniteNumber(raw[statField]);
+      if (num != null) out[statField] = num;
+    }
+    const updatedAt = toTimestampOrIso(raw.updatedAt);
+    if (updatedAt != null) out.updatedAt = updatedAt;
+  }
+  if (includeOrders && Array.isArray(raw.orders)) {
+    out.orders = raw.orders.map(sanitizeOrderObject).filter(Boolean);
+  }
+  if (typeof raw.message === "string") out.message = neutralizeChannelCopy(raw.message, 512);
+  if (typeof raw.error === "string") out.error = neutralizeChannelCopy(raw.error, 512);
+  return out;
+}
+
+function sanitizeGeminiProWriteResponse(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { success: false, error: "服务接口返回格式异常" };
+  }
+  const out = {};
+  if (typeof raw.success === "boolean") out.success = raw.success;
+  if (typeof raw.message === "string") out.message = neutralizeChannelCopy(raw.message, 512);
+  if (typeof raw.error === "string") out.error = neutralizeChannelCopy(raw.error, 512);
+  const order = sanitizeOrderObject(raw.order);
+  if (order) out.order = order;
+  const card = sanitizeCardObject(raw.card);
+  if (card) out.card = card;
+  return out;
+}
+
 function sanitizeSecretInput(value, maxLen = 256) {
   if (typeof value !== "string") return "";
   return value
@@ -192,7 +441,12 @@ async function readJsonBodyWithLimit(request, maxBytes) {
   }
 }
 
-async function fetchUpstreamJson(targetUrl, init, fetchImpl = fetch) {
+async function fetchUpstreamJson(
+  targetUrl,
+  init,
+  fetchImpl = fetch,
+  sanitizeResponse = null,
+) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   try {
@@ -212,7 +466,7 @@ async function fetchUpstreamJson(targetUrl, init, fetchImpl = fetch) {
         {
           success: false,
           error: "代开通道返回异常重定向，已拦截",
-          upstreamStatus: res.status,
+          gatewayStatus: res.status,
         },
         502,
       );
@@ -227,13 +481,17 @@ async function fetchUpstreamJson(targetUrl, init, fetchImpl = fetch) {
         {
           success: false,
           error: "服务接口返回了非 JSON 数据，请稍后重试",
-          upstreamStatus: res.status,
+          gatewayStatus: res.status,
         },
         res.ok ? 502 : res.status,
       );
     }
 
-    return jsonResponse(parsed, res.status);
+    const safePayload =
+      typeof sanitizeResponse === "function"
+        ? sanitizeResponse(parsed, res.ok)
+        : parsed;
+    return jsonResponse(safePayload, res.status);
   } catch (err) {
     const isTimeout = err && err.name === "AbortError";
     return jsonResponse(
@@ -267,6 +525,7 @@ export async function handleApiOrders(request, env = {}, fetchImpl = fetch) {
   const upstreamBase = resolveUpstreamBase(env?.UPSTREAM_API_BASE);
   const upstreamUrl = new URL("/api/orders", upstreamBase);
 
+  let responseSanitizer;
   if (realtimeStats === "1") {
     if (!checkEdgeRateLimit(request, "orders-stats", RATE_LIMIT_TELEMETRY_MAX)) {
       return jsonResponse(
@@ -276,6 +535,7 @@ export async function handleApiOrders(request, env = {}, fetchImpl = fetch) {
     }
     upstreamUrl.searchParams.set("realtimeStats", "1");
     upstreamUrl.searchParams.set("channel", "sub3");
+    responseSanitizer = sanitizeRealtimeStatsResponse;
   } else if (checkCard) {
     if (checkCard.length < 4) {
       return jsonResponse(
@@ -291,6 +551,7 @@ export async function handleApiOrders(request, env = {}, fetchImpl = fetch) {
     }
     upstreamUrl.searchParams.set("checkCard", checkCard);
     upstreamUrl.searchParams.set("channel", "sub3");
+    responseSanitizer = sanitizeCheckCardResponse;
   } else {
     return jsonResponse(
       {
@@ -305,6 +566,7 @@ export async function handleApiOrders(request, env = {}, fetchImpl = fetch) {
     upstreamUrl.toString(),
     { method: "GET" },
     fetchImpl,
+    responseSanitizer,
   );
 }
 
@@ -324,6 +586,7 @@ export async function handleApiGeminiPro(
 
     const upstreamUrl = new URL("/api/geminipro", upstreamBase);
 
+    let responseSanitizer;
     if (mode) {
       if (mode !== "config" && mode !== "stats") {
         return jsonResponse(
@@ -338,6 +601,11 @@ export async function handleApiGeminiPro(
         );
       }
       upstreamUrl.searchParams.set("mode", mode);
+      responseSanitizer = (raw) =>
+        sanitizeGeminiProResponse(raw, {
+          includeStats: mode === "stats",
+          includeOrders: false,
+        });
     } else if (q) {
       if (q.length < 4) {
         return jsonResponse(
@@ -355,6 +623,11 @@ export async function handleApiGeminiPro(
         );
       }
       upstreamUrl.searchParams.set("q", q);
+      responseSanitizer = (raw) =>
+        sanitizeGeminiProResponse(raw, {
+          includeStats: false,
+          includeOrders: true,
+        });
     } else if (orderIds) {
       const cleanedIds = orderIds
         .split(",")
@@ -374,6 +647,11 @@ export async function handleApiGeminiPro(
         );
       }
       upstreamUrl.searchParams.set("orderIds", cleanedIds.join(","));
+      responseSanitizer = (raw) =>
+        sanitizeGeminiProResponse(raw, {
+          includeStats: false,
+          includeOrders: true,
+        });
     } else {
       return jsonResponse(
         {
@@ -388,6 +666,7 @@ export async function handleApiGeminiPro(
       upstreamUrl.toString(),
       { method: "GET" },
       fetchImpl,
+      responseSanitizer,
     );
   }
 
@@ -502,6 +781,7 @@ export async function handleApiGeminiPro(
         body: JSON.stringify(forwardPayload),
       },
       fetchImpl,
+      sanitizeGeminiProWriteResponse,
     );
   }
 

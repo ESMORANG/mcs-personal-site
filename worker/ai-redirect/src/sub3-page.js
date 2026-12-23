@@ -18,8 +18,31 @@ const FAVICON_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/200
 const CLIENT_SCRIPT = `
 (function () {
   var STORAGE_KEY = "esmo_sub3_tracked_orders_v1";
+  var NOTIFY_PREF_KEY = "esmo_sub3_notify_enabled_v1";
+  var SOUND_PREF_KEY = "esmo_sub3_sound_enabled_v1";
   var POLL_INTERVAL_SEC = 8;
+  var HIDDEN_POLL_INTERVAL_SEC = 16;
   var BATCH_DELAY_MS = 4200;
+  var BATCH_PRECHECK_TTL_MS = 60000;
+  var BATCH_PRECHECK_MAX_UNIQUE_CARDS = 35;
+  var DEFAULT_DOC_TITLE = "Gemini Advanced 三个月会员代开 | ESMORANG AI 自助核销中心";
+
+  function loadBoolPref(key, fallback) {
+    try {
+      var val = localStorage.getItem(key);
+      if (val === "1") return true;
+      if (val === "0") return false;
+      return fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function saveBoolPref(key, val) {
+    try {
+      localStorage.setItem(key, val ? "1" : "0");
+    } catch (e) {}
+  }
 
   var state = {
     mode: "single",
@@ -30,26 +53,54 @@ const CLIENT_SCRIPT = `
     lastAnnouncement: "",
     tracked: loadTracked(),
     ordersMap: {},
-    upstreamQueue: {
+    channelQueue: {
       waiting: null,
       processing: null,
       maintenance: false,
       ordersPaused: false,
       maintEta: null
     },
+    stats: {
+      activeCount: null,
+      successCount: null,
+      failedCount: null,
+      totalCount: null,
+      realPassRate: null,
+      avgDurationSec: null,
+      updatedAt: null
+    },
+    windowStats: {
+      passRate: null,
+      updatedAt: null
+    },
+    telemetryLoaded: false,
+    telemetrySyncedAt: null,
     lastSyncedAt: null,
     searchMode: false,
     searchQuery: "",
     searchResults: [],
+    cardSummary: null,
     pollCountdown: POLL_INTERVAL_SEC,
+    hiddenPollTick: 0,
     singleSubmitting: false,
     batchRunning: false,
+    batchPrechecking: false,
     batchStopRequested: false,
+    batchPrecheckCache: null,
     tickerIdx: 0,
+    tickerMessages: ["正在同步通道实时状态与统计数据..."],
     checkSeq: 0,
     querySeq: 0,
     pollSeq: 0,
-    pollInFlight: false
+    pollInFlight: false,
+    knownOrderStatuses: {},
+    notifiedOrderKeys: {},
+    refundVerifiedOrderIds: {},
+    notifyEnabled: loadBoolPref(NOTIFY_PREF_KEY, true),
+    soundEnabled: loadBoolPref(SOUND_PREF_KEY, false),
+    titleFlashTimer: null,
+    titleFlashText: "",
+    titleFlashOn: false
   };
 
   var DEFAULT_SINGLE_SUBMIT_TEXT = "核销卡密 · 提交 3 个月代开";
@@ -59,12 +110,6 @@ const CLIENT_SCRIPT = `
   var DEFAULT_ANNOUNCE_BODY = "提交前请确认：关闭 Google 付款资料、退出所有家庭群组、账号位于支持地区且已完成年龄验证，并填写 32 位 2FA 密钥（非 6 位验证码），优先使用可信老号。\\n排队期间请勿修改密码或手动登录；未成功开通或排队中主动取消均自动全额退回卡密额度。";
   var SVG_PAUSE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="4" y="3" width="2.8" height="10" rx="0.8" fill="currentColor"/><rect x="9.2" y="3" width="2.8" height="10" rx="0.8" fill="currentColor"/></svg>';
   var SVG_MAINT = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8v3.6M8 10.6v.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
-
-  var TICKER_MESSAGES = [
-    "[Live] Sub3 -> Processing",
-    "[Live] Gemini Pro -> Activated",
-    "[Live] Channel -> High-Speed Ready"
-  ];
 
   function $(id) { return document.getElementById(id); }
 
@@ -103,11 +148,18 @@ const CLIENT_SCRIPT = `
     return String(id).trim();
   }
 
+  function resolveTaskId(order) {
+    if (!order || typeof order !== "object") return "";
+    var raw = order.taskId;
+    return raw != null && String(raw).trim() ? String(raw).trim() : "";
+  }
+
   function rememberOrder(order, cardCode) {
     var oid = order ? normalizeOrderId(order.id) : "";
     if (!oid) return;
     var normalized = Object.assign({}, order, { id: oid });
     state.ordersMap[oid] = Object.assign({}, state.ordersMap[oid] || {}, normalized);
+    state.knownOrderStatuses[oid] = normalizeOrderStatus(normalized.status, normalized.message, normalized.uncertain);
     var idx = state.tracked.findIndex(function (t) { return normalizeOrderId(t.id) === oid; });
     var entry = {
       id: oid,
@@ -124,10 +176,16 @@ const CLIENT_SCRIPT = `
   }
 
   function getStoredCardCode(order) {
-    if (order && order.cardCode) return order.cardCode;
     var oid = order ? normalizeOrderId(order.id) : "";
     var found = state.tracked.find(function (t) { return normalizeOrderId(t.id) === oid; });
-    return found ? found.cardCode : "";
+    if (found && found.cardCode && found.cardCode.indexOf("*") === -1) return found.cardCode;
+    if (order && order.cardCode && order.cardCode.indexOf("*") === -1) return order.cardCode;
+    if (state.cardSummary && state.cardSummary.code && state.cardSummary.code.indexOf("*") === -1) {
+      if (state.searchMode && state.searchQuery === state.cardSummary.code) {
+        return state.cardSummary.code;
+      }
+    }
+    return found ? found.cardCode : (order && order.cardCode ? order.cardCode : "");
   }
 
   function escapeHtml(str) {
@@ -143,6 +201,18 @@ const CLIENT_SCRIPT = `
     var num = Number(n);
     if (!Number.isFinite(num)) return "--";
     return num.toLocaleString("en-US");
+  }
+
+  function formatAvgDuration(sec) {
+    var num = Number(sec);
+    if (!Number.isFinite(num) || num <= 0) return "--";
+    var totalSec = Math.round(num);
+    if (totalSec < 60) return "约 " + totalSec + " 秒";
+    var totalMin = Math.round(totalSec / 60);
+    if (totalMin < 60) return "约 " + totalMin + " 分钟";
+    var hours = Math.floor(totalMin / 60);
+    var remMin = totalMin % 60;
+    return remMin > 0 ? "约 " + hours + " 小时 " + remMin + " 分" : "约 " + hours + " 小时";
   }
 
   function setAlert(el, type, msg) {
@@ -216,6 +286,258 @@ const CLIENT_SCRIPT = `
       throw new Error("服务响应格式异常（HTTP " + res.status + "）");
     }
     return { ok: res.ok, status: res.status, data: data };
+  }
+
+  function getCardQuotaNumbers(card) {
+    if (!card || typeof card !== "object") {
+      return { maxUses: 0, usedCount: 0, remainingUses: 0 };
+    }
+    var maxUses = Number.isFinite(Number(card.maxUses)) ? Number(card.maxUses) : 0;
+    var usedCount = Number.isFinite(Number(card.usedCount)) ? Number(card.usedCount) : 0;
+    var rem = card.remainingUses != null && Number.isFinite(Number(card.remainingUses))
+      ? Number(card.remainingUses)
+      : Math.max(0, maxUses - usedCount);
+    if (maxUses <= 0 && (usedCount > 0 || rem > 0)) {
+      maxUses = usedCount + rem;
+    }
+    return { maxUses: maxUses, usedCount: usedCount, remainingUses: rem };
+  }
+
+  /* Completion notification helpers: Notification API + title flashing + optional Web Audio chime */
+  function getNotificationPermission() {
+    if (typeof Notification === "undefined") return "unsupported";
+    return Notification.permission || "default";
+  }
+
+  function playNotificationChime(normStatus) {
+    if (!state.soundEnabled) return;
+    try {
+      var AudioCtx = (typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext)) || null;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      var now = ctx.currentTime;
+      var notes = normStatus === "Success" ? [587.33, 880] : [523.25, 392];
+      notes.forEach(function (freq, idx) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.09, now + idx * 0.14 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.14);
+        osc.stop(now + idx * 0.14 + 0.18);
+      });
+      setTimeout(function () {
+        try { if (ctx && typeof ctx.close === "function") ctx.close(); } catch (e) {}
+      }, 600);
+    } catch (e) {}
+  }
+
+  function stopTitleFlash() {
+    if (state.titleFlashTimer) {
+      clearInterval(state.titleFlashTimer);
+      state.titleFlashTimer = null;
+    }
+    state.titleFlashText = "";
+    state.titleFlashOn = false;
+    if (typeof document !== "undefined" && document.title !== DEFAULT_DOC_TITLE) {
+      document.title = DEFAULT_DOC_TITLE;
+    }
+  }
+
+  function startTitleFlash(prefixText) {
+    stopTitleFlash();
+    state.titleFlashText = prefixText;
+    state.titleFlashOn = true;
+    if (typeof document !== "undefined") {
+      document.title = prefixText;
+    }
+    state.titleFlashTimer = setInterval(function () {
+      state.titleFlashOn = !state.titleFlashOn;
+      if (typeof document !== "undefined") {
+        document.title = state.titleFlashOn ? state.titleFlashText : DEFAULT_DOC_TITLE;
+      }
+    }, 1000);
+  }
+
+  function showNotifyEventBanner(normStatus, text) {
+    var banner = $("notifyEventBanner");
+    var msgEl = $("notifyEventText");
+    if (!banner || !msgEl) return;
+    banner.hidden = false;
+    banner.className = "notify-event-banner " + (normStatus === "Success" ? "is-ok" : "is-err");
+    msgEl.textContent = text;
+  }
+
+  function syncNotificationUi() {
+    var statusEl = $("notifyStatusText");
+    var toggleBtn = $("notifyToggleBtn");
+    var soundBtn = $("soundToggleBtn");
+    var perm = getNotificationPermission();
+
+    if (soundBtn) {
+      soundBtn.textContent = state.soundEnabled ? "提示音：开" : "提示音：关";
+      soundBtn.classList.toggle("is-active", state.soundEnabled);
+      soundBtn.setAttribute("aria-pressed", String(state.soundEnabled));
+    }
+    if (!statusEl || !toggleBtn) return;
+
+    if (perm === "unsupported") {
+      statusEl.textContent = "完成提醒：当前浏览器不支持桌面通知，订单结单时仍将自动闪烁标签页标题提醒。";
+      toggleBtn.hidden = true;
+    } else if (perm === "denied") {
+      statusEl.textContent = "完成提醒：桌面通知已被浏览器拦截，仍会自动闪烁标题；如需弹窗请在地址栏权限中重新允许。";
+      toggleBtn.hidden = false;
+      toggleBtn.textContent = "已拦截（标题提醒可用）";
+      toggleBtn.classList.remove("is-active");
+    } else if (perm === "granted") {
+      toggleBtn.hidden = false;
+      if (state.notifyEnabled) {
+        statusEl.textContent = "完成提醒已开启：订单成功、失败或取消时将发送桌面通知并闪烁标签页标题。";
+        toggleBtn.textContent = "桌面通知：开";
+        toggleBtn.classList.add("is-active");
+      } else {
+        statusEl.textContent = "桌面通知已暂停，仍会在订单结单时闪烁标签页标题；可随时重新开启。";
+        toggleBtn.textContent = "桌面通知：关";
+        toggleBtn.classList.remove("is-active");
+      }
+    } else {
+      toggleBtn.hidden = false;
+      statusEl.textContent = "排队期间可切换标签页：授权后订单结单将推送桌面通知，不授权仍会自动闪烁标题提醒。";
+      toggleBtn.textContent = "开启完成提醒";
+      toggleBtn.classList.remove("is-active");
+    }
+  }
+
+  function triggerCompletionAlert(order, normStatus) {
+    var oid = normalizeOrderId(order && order.id);
+    var dedupKey = oid + ":" + normStatus;
+    if (oid && state.notifiedOrderKeys[dedupKey]) return;
+    if (oid) state.notifiedOrderKeys[dedupKey] = true;
+
+    var label = (order && (order.email || order.orderNo || oid)) || "代开订单";
+    var isRefunded = order && (Number(order.refunded) === 1 || order.refunded === true);
+    var titlePrefix = normStatus === "Success"
+      ? "[开通成功] " + label
+      : (normStatus === "Cancelled" ? "[订单已取消] " + label : "[开通失败] " + label);
+    var bodyText = normStatus === "Success"
+      ? label + " 已成功开通 3 个月 Gemini Advanced" + (order && order.subExpiry ? "（到期 " + order.subExpiry + "）" : "") + "。"
+      : (normStatus === "Cancelled"
+        ? label + " 已取消排队" + (isRefunded ? "，卡密额度已退回。" : "。")
+        : label + " 未能开通成功" + (isRefunded ? "，卡密额度已自动退回。" : "，请查看报错排查。"));
+
+    startTitleFlash(titlePrefix + " - ESMORANG");
+    showNotifyEventBanner(normStatus, titlePrefix + " · " + bodyText);
+    playNotificationChime(normStatus);
+
+    if (getNotificationPermission() === "granted" && state.notifyEnabled) {
+      try {
+        var notif = new Notification(titlePrefix, {
+          body: bodyText,
+          tag: "esmo-sub3-" + (oid || "order")
+        });
+        if (typeof notif.addEventListener === "function") {
+          notif.addEventListener("click", function () {
+            try { window.focus(); } catch (e) {}
+            stopTitleFlash();
+            if (typeof notif.close === "function") notif.close();
+          });
+        }
+      } catch (e) {}
+    }
+  }
+
+  function processOrderTransitions(orders) {
+    if (!Array.isArray(orders)) return;
+    var cardsToRecheck = {};
+    orders.forEach(function (o) {
+      var oid = o ? normalizeOrderId(o.id) : "";
+      if (!oid) return;
+      var norm = normalizeOrderStatus(o.status, o.message, o.uncertain);
+      var prev = state.knownOrderStatuses[oid];
+      state.knownOrderStatuses[oid] = norm;
+      var isTerminal = norm === "Success" || norm === "Failed" || norm === "Cancelled";
+      if (prev && isActiveStatus(prev) && isTerminal) {
+        triggerCompletionAlert(o, norm);
+        var isRefunded = Number(o.refunded) === 1 || o.refunded === true;
+        if ((norm === "Failed" || norm === "Cancelled") && isRefunded && !state.refundVerifiedOrderIds[oid]) {
+          state.refundVerifiedOrderIds[oid] = true;
+          var fullCard = getStoredCardCode(o);
+          if (fullCard && fullCard.indexOf("*") === -1 && fullCard.length >= 4) {
+            cardsToRecheck[fullCard] = norm === "Cancelled" ? "cancel" : "refund";
+          }
+        }
+      }
+    });
+    Object.keys(cardsToRecheck).slice(0, 3).forEach(function (code) {
+      recheckCardBalance(code, cardsToRecheck[code]);
+    });
+  }
+
+  var notifyToggleBtn = $("notifyToggleBtn");
+  if (notifyToggleBtn) {
+    notifyToggleBtn.addEventListener("click", async function () {
+      var perm = getNotificationPermission();
+      if (perm === "unsupported") {
+        syncNotificationUi();
+        return;
+      }
+      if (perm === "denied") {
+        syncNotificationUi();
+        return;
+      }
+      if (perm === "granted") {
+        state.notifyEnabled = !state.notifyEnabled;
+        saveBoolPref(NOTIFY_PREF_KEY, state.notifyEnabled);
+        syncNotificationUi();
+        return;
+      }
+      try {
+        var result = await Notification.requestPermission();
+        if (result === "granted") {
+          state.notifyEnabled = true;
+          saveBoolPref(NOTIFY_PREF_KEY, true);
+        }
+      } catch (e) {}
+      syncNotificationUi();
+    });
+  }
+
+  var soundToggleBtn = $("soundToggleBtn");
+  if (soundToggleBtn) {
+    soundToggleBtn.addEventListener("click", function () {
+      state.soundEnabled = !state.soundEnabled;
+      saveBoolPref(SOUND_PREF_KEY, state.soundEnabled);
+      syncNotificationUi();
+      if (state.soundEnabled) {
+        playNotificationChime("Success");
+      }
+    });
+  }
+
+  var dismissNotifyBtn = $("dismissNotifyBannerBtn");
+  if (dismissNotifyBtn) {
+    dismissNotifyBtn.addEventListener("click", function () {
+      var banner = $("notifyEventBanner");
+      if (banner) banner.hidden = true;
+      stopTitleFlash();
+    });
+  }
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) {
+        stopTitleFlash();
+      }
+    });
+  }
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("focus", function () {
+      stopTitleFlash();
+    });
   }
 
   /* Theme toggle */
@@ -299,17 +621,16 @@ const CLIENT_SCRIPT = `
       if (mySeq !== state.checkSeq) return null;
       var d = res.data || {};
       if (d.valid && d.card) {
-        var c = d.card;
-        var rem = c.remainingUses != null ? c.remainingUses : Math.max(0, (c.maxUses || 0) - (c.usedCount || 0));
-        var msg = neutralizeUpstreamCopy("卡密有效 · 剩余 " + rem + " / " + (c.maxUses || rem) + " 次" + (c.status ? "（" + c.status + "）" : ""));
-        setCardStatus(rem > 0 ? "ok" : "err", rem > 0 ? msg : "卡密剩余次数为 0，已用尽");
+        var q = getCardQuotaNumbers(d.card);
+        var msg = neutralizeChannelCopy("卡密有效 · 剩余 " + q.remainingUses + " / " + q.maxUses + " 次（已用 " + q.usedCount + " 次" + (d.card.status ? " · " + d.card.status : "") + "）");
+        setCardStatus(q.remainingUses > 0 ? "ok" : "err", q.remainingUses > 0 ? msg : "卡密剩余次数为 0（已用 " + q.usedCount + " / " + q.maxUses + " 次），已用尽");
         return d;
       }
-      setCardStatus("err", neutralizeUpstreamCopy(d.message || d.error || "卡密无效或不属于 3 个月代开通道"));
+      setCardStatus("err", neutralizeChannelCopy(d.message || d.error || "卡密无效或不属于 3 个月代开通道"));
       return d;
     } catch (err) {
       if (mySeq !== state.checkSeq) return null;
-      setCardStatus("err", neutralizeUpstreamCopy(err.message || "卡密预检失败，请稍后重试"));
+      setCardStatus("err", neutralizeChannelCopy(err.message || "卡密预检失败，请稍后重试"));
       return null;
     } finally {
       if (mySeq === state.checkSeq) {
@@ -319,9 +640,61 @@ const CLIENT_SCRIPT = `
     }
   }
 
+  async function recheckCardBalance(cardCode, reason) {
+    var trimmed = String(cardCode || "").trim();
+    if (!trimmed || trimmed.length < 4 || trimmed.indexOf("*") !== -1) return null;
+    try {
+      var res = await apiJson("/api/orders?checkCard=" + encodeURIComponent(trimmed) + "&channel=sub3");
+      var d = res.data || {};
+      if (res.ok && d.valid && d.card) {
+        var q = getCardQuotaNumbers(d.card);
+        var prefix = "余额已复查";
+        if (reason === "submit") prefix = "提交后已自动复查余额";
+        else if (reason === "cancel") prefix = "取消后已自动复查余额（实证已退回）";
+        else if (reason === "refund") prefix = "失败退次后已自动复查余额（实证已退回）";
+        var proofText = prefix + "：剩余 " + q.remainingUses + " / " + q.maxUses + " 次（已用 " + q.usedCount + " 次 · " + formatClockTime(Date.now()) + "）";
+
+        if ($("singleCardCode") && $("singleCardCode").value.trim() === trimmed) {
+          setCardStatus(q.remainingUses > 0 ? "ok" : "err", proofText);
+        }
+
+        state.cardSummary = {
+          code: trimmed,
+          valid: true,
+          card: d.card,
+          checkedAt: Date.now(),
+          proofText: proofText,
+          error: ""
+        };
+        renderCardSummaryPanel();
+        return d;
+      }
+      return d;
+    } catch (e) {
+      return null;
+    }
+  }
+
   $("checkCardBtn").addEventListener("click", function () {
     checkCardKey($("singleCardCode").value);
   });
+  var inspectCardBtn = $("inspectCardBtn");
+  if (inspectCardBtn) {
+    inspectCardBtn.addEventListener("click", function () {
+      var code = $("singleCardCode").value.trim();
+      if (!code || code.length < 4) {
+        setCardStatus("err", "请先输入完整的 3 个月代开卡密后再查询明细。");
+        $("singleCardCode").focus();
+        return;
+      }
+      $("queryInput").value = code;
+      runQuery(code, false, { forceCardCheck: true });
+      var panel = $("cardSummaryPanel") || $("queryForm");
+      if (panel && typeof panel.scrollIntoView === "function") {
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
+  }
   $("singleCardCode").addEventListener("blur", function () {
     var val = this.value.trim();
     if (val.length >= 6) {
@@ -340,11 +713,16 @@ const CLIENT_SCRIPT = `
       : "<strong>2FA 密钥</strong> 32 位字符（非 6 位验证码）";
   });
 
+  function invalidateBatchPrecheck() {
+    state.batchPrecheckCache = null;
+  }
+
   function updateBatchCounts() {
     var cards = parseNonEmptyLines($("batchCards").value);
     var accounts = parseNonEmptyLines($("batchAccounts").value);
     $("batchCardCount").textContent = cards.length + " 条";
     $("batchAccountCount").textContent = accounts.length + " / 100";
+    invalidateBatchPrecheck();
   }
 
   function parseNonEmptyLines(text) {
@@ -360,14 +738,15 @@ const CLIENT_SCRIPT = `
   $("batchBackupToggle").addEventListener("click", function () {
     state.batchBackup = !state.batchBackup;
     this.setAttribute("aria-pressed", String(state.batchBackup));
+    invalidateBatchPrecheck();
     var ta = $("batchAccounts");
     var hint = $("batchFormatHint");
     if (state.batchBackup) {
       ta.placeholder = "you@gmail.com----密码----12345678----87654321\\nfriend@gmail.com----密码----11223344----55667788";
       hint.textContent = "格式：邮箱----密码----8位备用码1----8位备用码2（支持第3个备用码，每行一条）";
     } else {
-      ta.placeholder = "you@gmail.com----密码----32位2FA密钥\\nfriend@gmail.com----密码----32位2FA密钥";
-      hint.textContent = "格式：邮箱----密码----32位2FA密钥（每行一条，非6位动态验证码）";
+      ta.placeholder = "you@gmail.com----密码----32位2FA密钥\\nfriend@gmail.com----密码----32位2FA密钥----辅助邮箱(可选)";
+      hint.textContent = "格式：邮箱----密码----32位2FA密钥----辅助邮箱(可选)（每行一条，非6位动态验证码）";
     }
   });
 
@@ -432,17 +811,18 @@ const CLIENT_SCRIPT = `
       });
       var d = res.data || {};
       if (!res.ok || !d.success) {
-        setAlert(alertEl, "err", neutralizeUpstreamCopy(d.message || d.error || "提交失败，请检查信息后重试（未开通不扣次）。"));
+        setAlert(alertEl, "err", neutralizeChannelCopy(d.message || d.error || "提交失败，请检查信息后重试（未开通不扣次）。"));
         return;
       }
 
-      setAlert(alertEl, "ok", neutralizeUpstreamCopy(d.message || "提交成功！已进入 3 个月代开队列，右侧将自动同步进度。"));
+      setAlert(alertEl, "ok", neutralizeChannelCopy(d.message || "提交成功！已进入 3 个月代开队列，下方将自动同步进度并复查卡密余次。"));
       if (d.order) {
         rememberOrder(d.order, cardCode);
         state.searchMode = false;
         renderOrders();
         pollTrackedOrders();
       }
+      recheckCardBalance(cardCode, "submit");
       // Clear sensitive inputs immediately after successful handoff
       $("singlePassword").value = "";
       $("singleTwofa").value = "";
@@ -450,14 +830,14 @@ const CLIENT_SCRIPT = `
       $("backupCode2").value = "";
       $("backupCode3").value = "";
     } catch (err) {
-      setAlert(alertEl, "err", err.message || "网络异常，请先在右侧查询进度，切勿重复提交。");
+      setAlert(alertEl, "err", err.message || "网络异常，请先在下方查询进度，切勿重复提交。");
     } finally {
       state.singleSubmitting = false;
       syncSubmitAvailability();
     }
   });
 
-  /* Batch submit */
+  /* Batch parse, precheck & submit */
   function parseBatchRow(line, useBackup) {
     var parts = line.split("----").map(function (s) { return s.trim(); });
     if (useBackup) {
@@ -482,6 +862,302 @@ const CLIENT_SCRIPT = `
     if (secret.length < 16 || /^\\d{6}$/.test(secret)) return { error: "2FA 密钥需为 16～32 位（非 6 位动态码）" };
     if (recovery && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recovery)) return { error: "辅助邮箱格式错误" };
     return { email: email2, password: password2, twofa: secret, recovery_email: recovery };
+  }
+
+  function buildBatchPlan() {
+    var cards = parseNonEmptyLines($("batchCards").value);
+    var lines = parseNonEmptyLines($("batchAccounts").value);
+    if (cards.length === 0) {
+      return { error: "请先填写至少 1 张 3 个月代开卡密。" };
+    }
+    if (lines.length === 0) {
+      return { error: "请先填写至少 1 条 Google 账号信息。" };
+    }
+    if (lines.length > 100) {
+      return { error: "单次批量最多支持 100 条账号，请分批提交。" };
+    }
+    if (cards.length !== 1 && cards.length !== lines.length) {
+      return { error: "卡密数量需为 1 张（多次卡自动复用）或与账号条数一致（1 对 1 对应）。" };
+    }
+
+    var parsedRows = [];
+    var rowErrors = [];
+    var seenEmails = {};
+    var dupEmails = [];
+    var uniqueCardMap = {};
+    var uniqueCards = [];
+
+    for (var i = 0; i < lines.length; i++) {
+      var lineNo = i + 1;
+      var parsed = parseBatchRow(lines[i], state.batchBackup);
+      if (parsed.error) {
+        rowErrors.push("第 " + lineNo + " 行：" + parsed.error);
+        continue;
+      }
+      var emailKey = parsed.email.toLowerCase();
+      if (seenEmails[emailKey]) {
+        dupEmails.push("第 " + seenEmails[emailKey] + " / " + lineNo + " 行重复邮箱 " + parsed.email);
+      } else {
+        seenEmails[emailKey] = lineNo;
+      }
+      var cardCode = cards.length === 1 ? cards[0] : cards[i];
+      if (!uniqueCardMap[cardCode]) {
+        var cardEntry = {
+          code: cardCode,
+          requiredUses: 0,
+          lineNumbers: []
+        };
+        uniqueCardMap[cardCode] = cardEntry;
+        uniqueCards.push(cardEntry);
+      }
+      uniqueCardMap[cardCode].requiredUses += 1;
+      uniqueCardMap[cardCode].lineNumbers.push(lineNo);
+
+      parsedRows.push({
+        lineNo: lineNo,
+        cardCode: cardCode,
+        email: parsed.email,
+        password: parsed.password,
+        twofa: parsed.twofa,
+        recovery_email: parsed.recovery_email || ""
+      });
+    }
+
+    var signature = [state.batchBackup ? "b" : "t", cards.join("\\n"), lines.join("\\n")].join("\\u0000");
+    return {
+      cards: cards,
+      lines: lines,
+      parsedRows: parsedRows,
+      rowErrors: rowErrors,
+      dupEmails: dupEmails,
+      uniqueCards: uniqueCards,
+      totalRequired: lines.length,
+      signature: signature
+    };
+  }
+
+  function renderBatchPrecheckPanel(report) {
+    var panel = $("batchPrecheckPanel");
+    if (!panel) return;
+    if (!report) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+      panel.className = "batch-precheck-panel";
+      return;
+    }
+    panel.hidden = false;
+    panel.className = "batch-precheck-panel " + (report.passed ? "is-ok" : "is-err");
+
+    var badgeCls = report.passed ? "chip-emerald" : "chip-rose";
+    var badgeText = report.passed ? "批量预检通过" : "预检拦截 · 请先修正";
+    var summaryLine = "账号 " + report.totalRequired + " 条 · 去重卡密 " + report.uniqueCount + " 张（共输入 " + report.rawCardCount + " 行）· 需求 " + report.totalRequired + " 次 / 有效可用 " + report.totalAvailable + " 次";
+
+    var rowsHtml = (report.items || []).map(function (item) {
+      var chipCls = item.status === "ok" ? "chip-emerald" : "chip-rose";
+      var chipText = item.status === "ok"
+        ? "通过 · 剩 " + item.remainingUses + " / 需 " + item.requiredUses + " 次"
+        : item.reason;
+      var lineInfo = item.lineNumbers && item.lineNumbers.length > 0
+        ? "第 " + item.lineNumbers.slice(0, 6).join(",") + (item.lineNumbers.length > 6 ? "…" : "") + " 行"
+        : "";
+      return '<div class="batch-precheck-item">' +
+        '<div><span class="batch-precheck-code mono">' + escapeHtml(item.code) + '</span>' +
+        (lineInfo ? ' <span class="batch-precheck-meta">（' + escapeHtml(lineInfo) + '，需 ' + item.requiredUses + ' 次）</span>' : '') +
+        '</div>' +
+        '<span class="chip ' + chipCls + '">' + escapeHtml(chipText) + '</span>' +
+      '</div>';
+    }).join("");
+
+    var extraHtml = (report.extraErrors || []).map(function (msg) {
+      return '<div class="batch-precheck-item">' +
+        '<span class="batch-precheck-meta">' + escapeHtml(msg) + '</span>' +
+        '<span class="chip chip-rose">格式/重复异常</span>' +
+      '</div>';
+    }).join("");
+
+    panel.innerHTML =
+      '<div class="batch-precheck-head">' +
+        '<span>' + escapeHtml(summaryLine) + '</span>' +
+        '<span class="chip ' + badgeCls + '">' + escapeHtml(badgeText) + '</span>' +
+      '</div>' +
+      '<div class="batch-precheck-list">' + extraHtml + rowsHtml + '</div>';
+  }
+
+  async function runBatchPrecheck() {
+    var alertEl = $("batchAlert");
+    setAlert(alertEl, "", "");
+
+    var plan = buildBatchPlan();
+    if (plan.error) {
+      renderBatchPrecheckPanel(null);
+      setAlert(alertEl, "err", plan.error);
+      return { passed: false, plan: plan };
+    }
+
+    var preErrors = plan.rowErrors.concat(plan.dupEmails);
+    if (preErrors.length > 0) {
+      var failReport = {
+        passed: false,
+        totalRequired: plan.totalRequired,
+        totalAvailable: 0,
+        uniqueCount: plan.uniqueCards.length,
+        rawCardCount: plan.cards.length,
+        items: [],
+        extraErrors: preErrors
+      };
+      renderBatchPrecheckPanel(failReport);
+      setAlert(alertEl, "err", "预检拦截：发现 " + preErrors.length + " 处账号格式或重复邮箱问题，已阻止盲发，请修正后再提交。");
+      return { passed: false, plan: plan, report: failReport };
+    }
+
+    if (plan.uniqueCards.length > BATCH_PRECHECK_MAX_UNIQUE_CARDS) {
+      setAlert(alertEl, "err", "单次批量预检最多支持 " + BATCH_PRECHECK_MAX_UNIQUE_CARDS + " 张不同卡密（当前去重后 " + plan.uniqueCards.length + " 张），请拆分批次以避免触发限频。");
+      return { passed: false, plan: plan };
+    }
+
+    state.batchPrechecking = true;
+    var preBtn = $("batchPrecheckBtn");
+    var subBtn = $("batchSubmitBtn");
+    if (preBtn) {
+      preBtn.disabled = true;
+      preBtn.textContent = "逐卡预检中...";
+    }
+    if (subBtn) subBtn.disabled = true;
+
+    var items = [];
+    var totalAvailable = 0;
+    var failedCount = 0;
+    var rateLimited = false;
+
+    try {
+      for (var i = 0; i < plan.uniqueCards.length; i++) {
+        var entry = plan.uniqueCards[i];
+        if (preBtn) {
+          preBtn.textContent = "逐卡预检 " + (i + 1) + " / " + plan.uniqueCards.length + "...";
+        }
+        if (entry.code.length < 4) {
+          failedCount += 1;
+          items.push({
+            code: entry.code,
+            requiredUses: entry.requiredUses,
+            lineNumbers: entry.lineNumbers,
+            remainingUses: 0,
+            status: "err",
+            reason: "卡密格式过短（不足 4 位）"
+          });
+          continue;
+        }
+        try {
+          var res = await apiJson("/api/orders?checkCard=" + encodeURIComponent(entry.code) + "&channel=sub3");
+          var d = res.data || {};
+          if (res.status === 429) {
+            rateLimited = true;
+            failedCount += 1;
+            items.push({
+              code: entry.code,
+              requiredUses: entry.requiredUses,
+              lineNumbers: entry.lineNumbers,
+              remainingUses: 0,
+              status: "err",
+              reason: neutralizeChannelCopy(d.error || d.message || "预检触发限频，请稍后再试")
+            });
+            break;
+          }
+          if (res.ok && d.valid && d.card) {
+            var q = getCardQuotaNumbers(d.card);
+            totalAvailable += q.remainingUses;
+            if (q.remainingUses >= entry.requiredUses) {
+              items.push({
+                code: entry.code,
+                requiredUses: entry.requiredUses,
+                lineNumbers: entry.lineNumbers,
+                remainingUses: q.remainingUses,
+                maxUses: q.maxUses,
+                usedCount: q.usedCount,
+                status: "ok",
+                reason: "有效"
+              });
+            } else {
+              failedCount += 1;
+              items.push({
+                code: entry.code,
+                requiredUses: entry.requiredUses,
+                lineNumbers: entry.lineNumbers,
+                remainingUses: q.remainingUses,
+                maxUses: q.maxUses,
+                usedCount: q.usedCount,
+                status: "err",
+                reason: "余额不足（剩 " + q.remainingUses + " 次 < 需 " + entry.requiredUses + " 次）"
+              });
+            }
+          } else {
+            failedCount += 1;
+            items.push({
+              code: entry.code,
+              requiredUses: entry.requiredUses,
+              lineNumbers: entry.lineNumbers,
+              remainingUses: 0,
+              status: "err",
+              reason: neutralizeChannelCopy(d.message || d.error || "卡密无效或不属于 3 个月通道")
+            });
+          }
+        } catch (err) {
+          failedCount += 1;
+          items.push({
+            code: entry.code,
+            requiredUses: entry.requiredUses,
+            lineNumbers: entry.lineNumbers,
+            remainingUses: 0,
+            status: "err",
+            reason: neutralizeChannelCopy(err.message || "预检请求失败")
+          });
+        }
+      }
+
+      var passed = !rateLimited && failedCount === 0 && totalAvailable >= plan.totalRequired;
+      var report = {
+        passed: passed,
+        totalRequired: plan.totalRequired,
+        totalAvailable: totalAvailable,
+        uniqueCount: plan.uniqueCards.length,
+        rawCardCount: plan.cards.length,
+        items: items,
+        extraErrors: []
+      };
+      renderBatchPrecheckPanel(report);
+
+      if (passed) {
+        state.batchPrecheckCache = {
+          signature: plan.signature,
+          passed: true,
+          checkedAt: Date.now(),
+          report: report
+        };
+        setAlert(alertEl, "ok", "批量预检全部通过：去重 " + plan.uniqueCards.length + " 张卡密均有效，需求 " + plan.totalRequired + " 次 / 可用 " + totalAvailable + " 次，可安全开始批量提交。");
+      } else {
+        state.batchPrecheckCache = null;
+        var errMsg = rateLimited
+          ? "批量预检触发频率保护并已自动暂停，未发送任何扣次请求，请稍后再试。"
+          : "批量预检拦截：" + failedCount + " 张卡密异常或余额不足（需求 " + plan.totalRequired + " 次，有效可用 " + totalAvailable + " 次），未发送任何提交请求，请先修正。";
+        setAlert(alertEl, "err", errMsg);
+      }
+      return { passed: passed, plan: plan, report: report };
+    } finally {
+      state.batchPrechecking = false;
+      if (preBtn) {
+        preBtn.disabled = false;
+        preBtn.textContent = "预检全部卡密";
+      }
+      syncSubmitAvailability();
+    }
+  }
+
+  var batchPrecheckBtn = $("batchPrecheckBtn");
+  if (batchPrecheckBtn) {
+    batchPrecheckBtn.addEventListener("click", function () {
+      if (state.batchRunning || state.batchPrechecking) return;
+      runBatchPrecheck();
+    });
   }
 
   function appendBatchRow(email, statusType, text) {
@@ -510,7 +1186,7 @@ const CLIENT_SCRIPT = `
 
   $("batchForm").addEventListener("submit", async function (e) {
     e.preventDefault();
-    if (state.batchRunning) return;
+    if (state.batchRunning || state.batchPrechecking) return;
     var alertEl = $("batchAlert");
     setAlert(alertEl, "", "");
 
@@ -519,52 +1195,39 @@ const CLIENT_SCRIPT = `
       return;
     }
 
-    var cards = parseNonEmptyLines($("batchCards").value);
-    var lines = parseNonEmptyLines($("batchAccounts").value);
-    if (cards.length === 0) {
-      setAlert(alertEl, "err", "请先填写至少 1 张 3 个月代开卡密。");
-      return;
-    }
-    if (lines.length === 0) {
-      setAlert(alertEl, "err", "请先填写至少 1 条 Google 账号信息。");
-      return;
-    }
-    if (lines.length > 100) {
-      setAlert(alertEl, "err", "单次批量最多支持 100 条账号，请分批提交。");
-      return;
-    }
-    if (cards.length !== 1 && cards.length !== lines.length) {
-      setAlert(alertEl, "err", "卡密数量需为 1 张（多次卡自动复用）或与账号条数一致（1 对 1 对应）。");
+    var plan = buildBatchPlan();
+    if (plan.error) {
+      setAlert(alertEl, "err", plan.error);
       return;
     }
 
-    var parsedRows = [];
-    for (var i = 0; i < lines.length; i++) {
-      var parsed = parseBatchRow(lines[i], state.batchBackup);
-      if (parsed.error) {
-        setAlert(alertEl, "err", "第 " + (i + 1) + " 行格式有误：" + parsed.error);
+    var hasFreshPrecheck = state.batchPrecheckCache &&
+      state.batchPrecheckCache.passed &&
+      state.batchPrecheckCache.signature === plan.signature &&
+      (Date.now() - state.batchPrecheckCache.checkedAt) < BATCH_PRECHECK_TTL_MS;
+
+    if (!hasFreshPrecheck) {
+      var checkResult = await runBatchPrecheck();
+      if (!checkResult || !checkResult.passed) {
         return;
       }
-      parsedRows.push({
-        cardCode: cards.length === 1 ? cards[0] : cards[i],
-        email: parsed.email,
-        password: parsed.password,
-        twofa: parsed.twofa,
-        recovery_email: parsed.recovery_email || ""
-      });
+      plan = checkResult.plan;
     }
 
+    var parsedRows = plan.parsedRows;
     state.batchRunning = true;
     state.batchStopRequested = false;
     $("batchLog").innerHTML = "";
     $("batchLog").hidden = false;
     $("batchSubmitBtn").disabled = true;
+    if (batchPrecheckBtn) batchPrecheckBtn.disabled = true;
     $("batchStopBtn").hidden = false;
     $("batchStopBtn").disabled = false;
     $("batchStopBtn").textContent = "停止剩余提交";
 
     var okCount = 0;
     var failCount = 0;
+    var submittedCards = {};
 
     for (var j = 0; j < parsedRows.length; j++) {
       if (state.batchStopRequested) {
@@ -591,17 +1254,18 @@ const CLIENT_SCRIPT = `
         var d = res.data || {};
         if (res.ok && d.success) {
           okCount++;
+          submittedCards[item.cardCode] = true;
           appendBatchRow(item.email, "ok", "已入队" + (d.order && d.order.orderNo ? " · " + d.order.orderNo : ""));
           if (d.order) {
             rememberOrder(d.order, item.cardCode);
           }
         } else {
           failCount++;
-          appendBatchRow(item.email, "err", neutralizeUpstreamCopy(d.message || d.error || "提交失败"));
+          appendBatchRow(item.email, "err", neutralizeChannelCopy(d.message || d.error || "提交失败"));
         }
       } catch (err) {
         failCount++;
-        appendBatchRow(item.email, "err", neutralizeUpstreamCopy(err.message || "网络异常"));
+        appendBatchRow(item.email, "err", neutralizeChannelCopy(err.message || "网络异常"));
       }
 
       if (j < parsedRows.length - 1 && !state.batchStopRequested) {
@@ -622,6 +1286,8 @@ const CLIENT_SCRIPT = `
     }
 
     state.batchRunning = false;
+    state.batchPrecheckCache = null;
+    if (batchPrecheckBtn) batchPrecheckBtn.disabled = false;
     syncSubmitAvailability();
     $("batchStopBtn").hidden = true;
 
@@ -629,6 +1295,9 @@ const CLIENT_SCRIPT = `
       state.searchMode = false;
       renderOrders();
       pollTrackedOrders();
+      Object.keys(submittedCards).slice(0, 3).forEach(function (code) {
+        recheckCardBalance(code, "submit");
+      });
     }
   });
 
@@ -665,7 +1334,7 @@ const CLIENT_SCRIPT = `
       .trim();
   }
 
-  function neutralizeUpstreamCopy(text) {
+  function neutralizeChannelCopy(text) {
     return String(text == null ? "" : text)
       .replace(/\\u4e0a\\u6e38\\u670d\\u52a1/g, "通道服务")
       .replace(/\\u4e0a\\u6e38\\u901a\\u9053/g, "代开通道")
@@ -699,6 +1368,15 @@ const CLIENT_SCRIPT = `
       pad2(utc8.getUTCHours()) + ":" + pad2(utc8.getUTCMinutes());
   }
 
+  function isChannelPausedOrMaint() {
+    return Boolean(
+      state.maintenanceMode ||
+      !state.channelEnabled ||
+      state.channelQueue.maintenance ||
+      state.channelQueue.ordersPaused
+    );
+  }
+
   function parseAnnouncement(rawText, isHardBlocked, waiting) {
     var trimmed = typeof rawText === "string" ? rawText.trim() : "";
     if (!trimmed) {
@@ -721,7 +1399,7 @@ const CLIENT_SCRIPT = `
 
     var lines = trimmed
       .split(/\\r?\\n/)
-      .map(function (line) { return neutralizeUpstreamCopy(stripEmojis(line)); })
+      .map(function (line) { return neutralizeChannelCopy(stripEmojis(line)); })
       .filter(Boolean);
     if (lines.length === 0) {
       return {
@@ -776,8 +1454,8 @@ const CLIENT_SCRIPT = `
 
   function syncSubmitAvailability() {
     var isHardBlocked = Boolean(state.maintenanceMode || !state.channelEnabled);
-    var isUpstreamAlert = Boolean(state.upstreamQueue.maintenance || state.upstreamQueue.ordersPaused);
-    var isPaused = Boolean(state.upstreamQueue.ordersPaused);
+    var isChannelAlert = Boolean(state.channelQueue.maintenance || state.channelQueue.ordersPaused);
+    var isPaused = Boolean(state.channelQueue.ordersPaused);
 
     var singleBtn = $("singleSubmitBtn");
     if (singleBtn && !state.singleSubmitting) {
@@ -788,7 +1466,7 @@ const CLIENT_SCRIPT = `
     }
 
     var batchBtn = $("batchSubmitBtn");
-    if (batchBtn && !state.batchRunning) {
+    if (batchBtn && !state.batchRunning && !state.batchPrechecking) {
       batchBtn.disabled = isHardBlocked;
       batchBtn.textContent = isHardBlocked
         ? (state.maintenanceMode ? MAINTENANCE_SUBMIT_TEXT : "通道暂未开放，请稍后再试")
@@ -800,20 +1478,20 @@ const CLIENT_SCRIPT = `
       : "<strong>通道临时维护中：</strong>现在提交的订单会先安全排队，通道恢复后自动提交（未成功仍自动退回额度）。";
     var singleNote = $("singlePauseNote");
     if (singleNote) {
-      singleNote.hidden = !isUpstreamAlert || isHardBlocked;
+      singleNote.hidden = !isChannelAlert || isHardBlocked;
       if (!singleNote.hidden) singleNote.innerHTML = noteHtml;
     }
     var batchNote = $("batchPauseNote");
     if (batchNote) {
-      batchNote.hidden = !isUpstreamAlert || isHardBlocked;
+      batchNote.hidden = !isChannelAlert || isHardBlocked;
       if (!batchNote.hidden) batchNote.innerHTML = noteHtml;
     }
   }
 
-  function renderUpstreamNotice() {
+  function renderChannelNotice() {
     var isHardBlocked = Boolean(state.maintenanceMode || !state.channelEnabled);
-    var isUpstreamAlert = Boolean(state.upstreamQueue.maintenance || state.upstreamQueue.ordersPaused);
-    var isPaused = Boolean(state.upstreamQueue.ordersPaused);
+    var isChannelAlert = Boolean(state.channelQueue.maintenance || state.channelQueue.ordersPaused);
+    var isPaused = Boolean(state.channelQueue.ordersPaused);
 
     var statusPill = $("channelStatusPill");
     var stateTag = $("queueStateTag");
@@ -821,7 +1499,7 @@ const CLIENT_SCRIPT = `
       if (isHardBlocked) {
         stateTag.textContent = "通道维护中";
         if (statusPill) statusPill.className = "status-pill is-err";
-      } else if (isUpstreamAlert) {
+      } else if (isChannelAlert) {
         stateTag.textContent = isPaused ? "暂停新单" : "临时维护中";
         if (statusPill) statusPill.className = "status-pill is-gilt";
       } else {
@@ -830,24 +1508,176 @@ const CLIENT_SCRIPT = `
       }
     }
 
-    var banner = $("upstreamStatusBanner");
+    var banner = $("channelStatusBanner");
     if (!banner) return;
-    banner.hidden = !isUpstreamAlert;
-    if (!isUpstreamAlert) return;
+    banner.hidden = !isChannelAlert;
+    if (!isChannelAlert) return;
 
-    var iconEl = $("upstreamBannerIcon");
-    var titleEl = $("upstreamBannerTitle");
-    var bodyEl = $("upstreamBannerBody");
-    var etaText = formatBeijingEta(state.upstreamQueue.maintEta);
+    var iconEl = $("channelBannerIcon");
+    var titleEl = $("channelBannerTitle");
+    var bodyEl = $("channelBannerBody");
+    var etaText = formatBeijingEta(state.channelQueue.maintEta);
+    var activeNote = state.stats.activeCount != null
+      ? " 当前存量待处理 " + formatNumber(state.stats.activeCount) + " 单。"
+      : "";
     var bodyText = isPaused
-      ? "激活队列目前过长，新订单暂停接收一段时间。你仍然可以提交卡密——你的账号会被保存，订单恢复后自动提交（未成功仍自动退回额度）。"
-      : "现在提交的订单会先在本站安全排队，通道恢复后自动提交（未成功仍自动退回额度）。";
+      ? "激活队列目前过长，新订单暂停接收一段时间。" + activeNote + "你仍然可以提交卡密——你的账号会被保存，订单恢复后自动提交（未成功仍自动退回额度）。"
+      : "现在提交的订单会先在本站安全排队，通道恢复后自动提交（未成功仍自动退回额度）。" + activeNote;
     if (etaText) {
       bodyText += " 预计于北京时间 " + etaText + " 左右恢复开放。";
     }
     if (iconEl) iconEl.innerHTML = isPaused ? SVG_PAUSE : SVG_MAINT;
     if (titleEl) titleEl.textContent = isPaused ? "新订单提交暂时暂停" : "通道临时维护中";
     if (bodyEl) bodyEl.textContent = bodyText;
+  }
+
+  function buildLiveStatusMessages() {
+    if (!state.telemetryLoaded) {
+      return ["正在同步通道实时状态与统计数据..."];
+    }
+    var msgs = [];
+    var isHardBlocked = Boolean(state.maintenanceMode || !state.channelEnabled);
+    var isPaused = Boolean(state.channelQueue.ordersPaused);
+    var isMaint = Boolean(state.channelQueue.maintenance);
+    var active = state.stats.activeCount;
+    var total = state.stats.totalCount;
+    var success = state.stats.successCount;
+    var failed = state.stats.failedCount;
+    var realRate = state.stats.realPassRate;
+    var winRate = state.windowStats.passRate;
+    var avgSec = state.stats.avgDurationSec;
+    var etaText = formatBeijingEta(state.channelQueue.maintEta);
+
+    if (isHardBlocked) {
+      msgs.push("通道维护中 · 暂不接收新单" + (active != null ? " · 存量待处理 " + formatNumber(active) + " 单" : ""));
+    } else if (isPaused) {
+      msgs.push("暂停接收新单 · 存量待处理 " + (active != null ? formatNumber(active) + " 单" : "--") + "（新提交将安全暂存待恢复）");
+    } else if (isMaint) {
+      msgs.push("通道临时维护中 · 存量待处理 " + (active != null ? formatNumber(active) + " 单" : "--") + (etaText ? " · 预计 " + etaText + " 恢复" : ""));
+    } else {
+      var qMsg = "通道运行正常 · 排队 " + formatNumber(state.channelQueue.waiting) + " / 处理中 " + formatNumber(state.channelQueue.processing);
+      if (active != null) qMsg += " · 存量活跃 " + formatNumber(active) + " 单";
+      msgs.push(qMsg);
+    }
+
+    if (avgSec != null && avgSec > 0) {
+      msgs.push("近 " + formatNumber(total || 500) + " 单平均耗时 " + formatAvgDuration(avgSec) + " · 未成功自动退回额度");
+    }
+
+    if (realRate != null && Number.isFinite(realRate)) {
+      var rateMsg = "近 " + formatNumber(total || 500) + " 单实测通过率 " + realRate.toFixed(1) + "%";
+      if (success != null && failed != null) {
+        rateMsg += "（成 " + formatNumber(success) + " / 败 " + formatNumber(failed) + "）";
+      }
+      if (winRate != null && Number.isFinite(winRate)) {
+        rateMsg += " · 88 格窗口参考 " + winRate.toFixed(1) + "%";
+      }
+      msgs.push(rateMsg);
+    } else if (winRate != null && Number.isFinite(winRate)) {
+      msgs.push("近 88 格状态窗口参考通过率 " + winRate.toFixed(1) + "% · 未成功自动退回额度");
+    }
+
+    var latestTs = state.windowStats.updatedAt || state.stats.updatedAt || state.telemetrySyncedAt;
+    if (latestTs) {
+      msgs.push("统计口径更新于 " + (formatShortTime(latestTs) || formatClockTime(latestTs)) + " · 密码与 2FA 仅内存透传不落库");
+    }
+
+    return msgs.length > 0 ? msgs : ["通道状态实时同步中"];
+  }
+
+  function renderLiveTicker(advance) {
+    state.tickerMessages = buildLiveStatusMessages();
+    if (advance) {
+      state.tickerIdx = (state.tickerIdx + 1) % state.tickerMessages.length;
+    } else if (state.tickerIdx >= state.tickerMessages.length) {
+      state.tickerIdx = 0;
+    }
+    var el = $("liveTickerText");
+    if (el) el.textContent = state.tickerMessages[state.tickerIdx] || "";
+  }
+
+  function renderTelemetryMetrics() {
+    var realRateEl = $("realPassRateValue");
+    var realSampleEl = $("realPassSampleText");
+    var realRateNum = Number(state.stats.realPassRate);
+    if (realRateEl) {
+      realRateEl.textContent = state.stats.realPassRate != null && Number.isFinite(realRateNum)
+        ? realRateNum.toFixed(1) + "%"
+        : "--.-%";
+    }
+    if (realSampleEl) {
+      if (state.stats.totalCount != null && state.stats.successCount != null && state.stats.failedCount != null) {
+        realSampleEl.textContent = "近 " + formatNumber(state.stats.totalCount) + " 单 · 成 " + formatNumber(state.stats.successCount) + " / 败 " + formatNumber(state.stats.failedCount);
+      } else {
+        realSampleEl.textContent = "近 500 单结单统计";
+      }
+    }
+
+    var passRateEl = $("passRateValue");
+    var rateNum = Number(state.windowStats.passRate);
+    if (passRateEl && state.windowStats.passRate != null && Number.isFinite(rateNum)) {
+      passRateEl.textContent = rateNum.toFixed(1) + "%";
+    }
+
+    var avgEl = $("avgDurationValue");
+    var avgSubEl = $("avgDurationSampleText");
+    if (avgEl) {
+      avgEl.textContent = formatAvgDuration(state.stats.avgDurationSec);
+    }
+    if (avgSubEl) {
+      avgSubEl.textContent = state.stats.totalCount != null
+        ? "近 " + formatNumber(state.stats.totalCount) + " 单均值"
+        : "近 500 单均值";
+    }
+
+    var pausedOrMaint = isChannelPausedOrMaint();
+    var isHardBlocked = Boolean(state.maintenanceMode || !state.channelEnabled);
+    var isPaused = Boolean(state.channelQueue.ordersPaused);
+    var queueCard = $("queueMetricCard");
+    var queueLabel = $("queueMetricLabel");
+    var queueVal = $("queueMetricValue");
+    var queueSub = $("queueMetricSub");
+
+    if (queueCard) {
+      queueCard.className = "telemetry-kpi" + (pausedOrMaint ? " is-paused" : "");
+    }
+    if (pausedOrMaint) {
+      if (queueLabel) queueLabel.textContent = "存量待处理";
+      if (queueVal) {
+        queueVal.textContent = state.stats.activeCount != null
+          ? formatNumber(state.stats.activeCount) + " 单"
+          : "--";
+      }
+      if (queueSub) {
+        queueSub.textContent = isHardBlocked
+          ? "维护期暂停接单，待恢复处理"
+          : (isPaused ? "暂停接收新单，存量待恢复消化" : "临时维护中，存量待恢复处理");
+      }
+    } else {
+      if (queueLabel) queueLabel.textContent = "排队 / 处理中";
+      if (queueVal) {
+        queueVal.textContent = formatNumber(state.channelQueue.waiting) + " / " + formatNumber(state.channelQueue.processing);
+      }
+      if (queueSub) {
+        queueSub.textContent = state.stats.activeCount != null
+          ? "存量活跃 " + formatNumber(state.stats.activeCount) + " 单"
+          : "当前实时队列";
+      }
+    }
+
+    var latestTs = state.windowStats.updatedAt || state.stats.updatedAt || state.telemetrySyncedAt;
+    var updatedLabel = latestTs ? (formatShortTime(latestTs) || formatClockTime(latestTs)) : "";
+    var updatedEl = $("telemetryUpdatedAt");
+    if (updatedEl) {
+      updatedEl.textContent = updatedLabel ? "更新于 " + updatedLabel : "实时状态";
+    }
+    var sampleNoteEl = $("telemetrySampleNote");
+    if (sampleNoteEl) {
+      var sampleBase = state.stats.totalCount != null ? formatNumber(state.stats.totalCount) : "500";
+      sampleNoteEl.textContent = "口径说明：实测通过率按近 " + sampleBase + " 单最终结单统计（不含进行中存量）；88 格窗口参考率对应下方状态矩阵" + (updatedLabel ? " · 更新于 " + updatedLabel : "") + "。";
+    }
+
+    renderLiveTicker(false);
   }
 
   function applyConfig(cfg) {
@@ -860,46 +1690,59 @@ const CLIENT_SCRIPT = `
     }
 
     var queueChanged = false;
-    if ("upstreamQueue" in cfg) {
-      var uq = cfg.upstreamQueue;
-      if (uq && typeof uq === "object") {
-        if (uq.waiting != null) {
-          if (state.upstreamQueue.waiting !== Number(uq.waiting)) queueChanged = true;
-          state.upstreamQueue.waiting = Number(uq.waiting);
-          $("waitingCount").textContent = formatNumber(uq.waiting);
+    var cq = "channelQueue" in cfg ? cfg.channelQueue : undefined;
+    if (cq !== undefined) {
+      if (cq && typeof cq === "object") {
+        if (cq.waiting != null) {
+          if (state.channelQueue.waiting !== Number(cq.waiting)) queueChanged = true;
+          state.channelQueue.waiting = Number(cq.waiting);
         }
-        if (uq.processing != null) {
-          if (state.upstreamQueue.processing !== Number(uq.processing)) queueChanged = true;
-          state.upstreamQueue.processing = Number(uq.processing);
-          $("processingCount").textContent = formatNumber(uq.processing);
+        if (cq.processing != null) {
+          if (state.channelQueue.processing !== Number(cq.processing)) queueChanged = true;
+          state.channelQueue.processing = Number(cq.processing);
         }
-        state.upstreamQueue.maintenance = Boolean(uq.maintenance);
-        state.upstreamQueue.ordersPaused = Boolean(uq.ordersPaused);
-        var etaNum = Number(uq.maintEta);
-        state.upstreamQueue.maintEta = uq.maintEta != null && Number.isFinite(etaNum) && etaNum > 0 ? etaNum : null;
-      } else if (uq === null) {
-        state.upstreamQueue.maintenance = false;
-        state.upstreamQueue.ordersPaused = false;
-        state.upstreamQueue.maintEta = null;
+        state.channelQueue.maintenance = Boolean(cq.maintenance);
+        state.channelQueue.ordersPaused = Boolean(cq.ordersPaused);
+        var etaNum = Number(cq.maintEta);
+        state.channelQueue.maintEta = cq.maintEta != null && Number.isFinite(etaNum) && etaNum > 0 ? etaNum : null;
+      } else if (cq === null) {
+        state.channelQueue.maintenance = false;
+        state.channelQueue.ordersPaused = false;
+        state.channelQueue.maintEta = null;
       }
     }
+
+    var statsKeys = ["activeCount", "successCount", "failedCount", "totalCount", "realPassRate", "avgDurationSec"];
+    statsKeys.forEach(function (k) {
+      if (k in cfg && cfg[k] != null && cfg[k] !== "") {
+        var n = Number(cfg[k]);
+        if (Number.isFinite(n)) state.stats[k] = n;
+      }
+    });
+    if ("updatedAt" in cfg && cfg.updatedAt) {
+      state.stats.updatedAt = cfg.updatedAt;
+    }
+
+    state.telemetryLoaded = true;
+    state.telemetrySyncedAt = Date.now();
 
     if (queueChanged && getDisplayedOrders().some(function (o) { return normalizeOrderStatus(o.status, o.message, o.uncertain) === "Pending"; })) {
       renderOrders();
     }
 
-    renderUpstreamNotice();
+    renderChannelNotice();
     syncSubmitAvailability();
+    renderTelemetryMetrics();
 
     if ("announcement" in cfg) {
       state.lastAnnouncement = typeof cfg.announcement === "string" ? cfg.announcement : "";
     }
     var isHardBlocked = Boolean(state.maintenanceMode || !state.channelEnabled);
-    if ("announcement" in cfg || "maintenanceMode" in cfg || "enabled" in cfg || "upstreamQueue" in cfg) {
+    if ("announcement" in cfg || "maintenanceMode" in cfg || "enabled" in cfg || cq !== undefined) {
       var parsedAnn = parseAnnouncement(
         state.lastAnnouncement,
         isHardBlocked,
-        state.upstreamQueue.waiting
+        state.channelQueue.waiting
       );
       var annBadgeEl = $("announceBadge");
       $("announceTitle").textContent = parsedAnn.title;
@@ -913,18 +1756,25 @@ const CLIENT_SCRIPT = `
     try {
       var results = await Promise.allSettled([
         apiJson("/api/orders?realtimeStats=1&channel=sub3"),
-        apiJson("/api/geminipro?mode=config")
+        apiJson("/api/geminipro?mode=stats")
       ]);
       if (results[0].status === "fulfilled" && results[0].value.ok) {
-        var stats = results[0].value.data || {};
-        var rateNum = Number(stats.passRate);
-        if (stats.passRate != null && stats.passRate !== "" && Number.isFinite(rateNum)) {
-          $("passRateValue").textContent = rateNum.toFixed(1) + "%";
+        var rt = results[0].value.data || {};
+        var rateNum = Number(rt.passRate);
+        if (rt.passRate != null && rt.passRate !== "" && Number.isFinite(rateNum)) {
+          state.windowStats.passRate = rateNum;
         }
-        renderMatrix(stats.blocks);
+        if (rt.updatedAt) {
+          state.windowStats.updatedAt = rt.updatedAt;
+        }
+        renderMatrix(rt.blocks);
       }
       if (results[1].status === "fulfilled" && results[1].value.ok) {
         applyConfig(results[1].value.data);
+      } else {
+        state.telemetryLoaded = true;
+        state.telemetrySyncedAt = Date.now();
+        renderTelemetryMetrics();
       }
     } catch (e) {}
   }
@@ -950,9 +1800,9 @@ const CLIENT_SCRIPT = `
     return n < 10 ? "0" + n : String(n);
   }
 
-  function formatShortTime(isoStr) {
-    if (!isoStr) return "";
-    var d = new Date(isoStr);
+  function formatShortTime(tsOrIso) {
+    if (!tsOrIso) return "";
+    var d = new Date(typeof tsOrIso === "number" && tsOrIso < 1e12 ? tsOrIso * 1000 : tsOrIso);
     if (Number.isNaN(d.getTime())) return "";
     return pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " +
       pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
@@ -1066,8 +1916,8 @@ const CLIENT_SCRIPT = `
       if (rules[i].re.test(msg) || rules[i].re.test(lower)) {
         return {
           stage: rules[i].stage,
-          title: neutralizeUpstreamCopy(rules[i].title),
-          advice: neutralizeUpstreamCopy(rules[i].advice),
+          title: neutralizeChannelCopy(rules[i].title),
+          advice: neutralizeChannelCopy(rules[i].advice),
           showRawCode: Boolean(msg && msg !== rules[i].title)
         };
       }
@@ -1075,7 +1925,7 @@ const CLIENT_SCRIPT = `
     var inferredStage = /login|auth|credential|sign.?in|登录|凭证/i.test(msg) ? 2 : 3;
     return {
       stage: inferredStage,
-      title: neutralizeUpstreamCopy(msg) || "执行节点未能完成本次开通",
+      title: neutralizeChannelCopy(msg) || "执行节点未能完成本次开通",
       advice: "请对照 6 项核对清单与常见报错排查修复后重新提交。",
       showRawCode: false
     };
@@ -1094,12 +1944,13 @@ const CLIENT_SCRIPT = `
 
   function buildOrderProgress(o) {
     var rawMsg = String(o.message || o.error || o.failReason || "").trim();
-    var displayMsg = neutralizeUpstreamCopy(rawMsg);
+    var displayMsg = neutralizeChannelCopy(rawMsg);
     var isRefunded = Number(o.refunded) === 1 || o.refunded === true;
     var normStatus = normalizeOrderStatus(o.status, rawMsg, o.uncertain);
     var isUncertain = Number(o.uncertain) === 1 && normStatus !== "Success" && normStatus !== "Failed" && normStatus !== "Cancelled";
     if (isUncertain) normStatus = "Uncertain";
 
+    var taskId = resolveTaskId(o);
     var createdStr = formatShortTime(o.createdAt);
     var updatedStr = formatShortTime(o.updatedAt);
     var completedStr = formatShortTime(o.completedAt || o.updatedAt);
@@ -1108,17 +1959,21 @@ const CLIENT_SCRIPT = `
       : formatDurationText(o.createdAt, "");
 
     var queueAhead = o.queueCount != null ? o.queueCount : (o.queuePosition != null ? o.queuePosition : null);
-    var queueWait = neutralizeUpstreamCopy(o.queueWaitText || o.estimatedWait || "");
-    var globalWaiting = state.upstreamQueue && state.upstreamQueue.waiting;
-    var globalProcessing = state.upstreamQueue && state.upstreamQueue.processing;
+    var queueWait = neutralizeChannelCopy(o.queueWaitText || o.estimatedWait || "");
+    var globalWaiting = state.channelQueue && state.channelQueue.waiting;
+    var globalProcessing = state.channelQueue && state.channelQueue.processing;
 
     var queueParts = [];
-    if (queueAhead != null) queueParts.push("前方排队 " + formatNumber(queueAhead) + " 人");
+    if (queueAhead != null) {
+      queueParts.push("排队第 " + formatNumber(Number(queueAhead) + 1) + " 位 · 前方排队 " + formatNumber(queueAhead) + " 人");
+    }
     if (queueWait) queueParts.push(queueWait);
     var queueText = queueParts.join(" · ");
-    var globalQueueText = (globalWaiting != null || globalProcessing != null)
-      ? ("当前全网排队 " + formatNumber(globalWaiting) + " · 处理中 " + formatNumber(globalProcessing))
-      : "";
+    var globalQueueText = isChannelPausedOrMaint()
+      ? (state.stats.activeCount != null ? "通道暂停/维护期间 · 当前存量待处理 " + formatNumber(state.stats.activeCount) + " 单" : "通道暂停/维护期间，恢复后自动继续处理")
+      : ((globalWaiting != null || globalProcessing != null)
+        ? ("当前全网排队 " + formatNumber(globalWaiting) + " · 处理中 " + formatNumber(globalProcessing))
+        : "");
 
     var steps = [];
     var timeline = [];
@@ -1145,7 +2000,7 @@ const CLIENT_SCRIPT = `
       detailMain = displayMsg || "正在向代开通道提交任务并等待接单确认，通常数秒内完成。";
       detailHint = "如通道未能接单，系统会自动全额退回卡密额度，请勿重复提交。";
       timeline = [
-        { state: "active", icon: "…", title: "提交排队", desc: "正在向代开通道发起接单确认" + (o.upstreamTaskId ? "（任务 #" + o.upstreamTaskId + "）" : ""), time: createdStr },
+        { state: "active", icon: "…", title: "提交排队", desc: "正在向代开通道发起接单确认" + (taskId ? "（任务 #" + taskId + "）" : ""), time: createdStr },
         { state: "idle", icon: "2", title: "校验凭证", desc: "待接单后自动验证 Google 账号密码与 2FA", time: "" },
         { state: "idle", icon: "3", title: "开通订阅", desc: "待凭证通过后自动开通 3 个月 Gemini Pro", time: "" },
         { state: "idle", icon: "4", title: "开通完成", desc: "完成后实时回传订阅到期状态", time: "" }
@@ -1156,7 +2011,7 @@ const CLIENT_SCRIPT = `
       badgeCls = "chip-amber";
       badgeActive = true;
       steps = [
-        { num: 1, label: "1. 提交排队", sub: queueAhead != null ? ("前方 " + formatNumber(queueAhead) + " 人") : "排队等待中", state: "waiting" },
+        { num: 1, label: "1. 提交排队", sub: queueAhead != null ? ("第 " + formatNumber(Number(queueAhead) + 1) + " 位") : "排队等待中", state: "waiting" },
         { num: 2, label: "2. 校验凭证", sub: "待分配节点", state: "idle" },
         { num: 3, label: "3. 开通订阅", sub: "待执行", state: "idle" },
         { num: 4, label: "4. 开通完成", sub: "待完成", state: "idle" }
@@ -1165,9 +2020,9 @@ const CLIENT_SCRIPT = `
       if (rawMsg && rawMsg !== "正在同步最新状态...") {
         detailMain += "（" + displayMsg + "）";
       }
-      detailHint = "排队期间请勿修改密码或手动登录账号；如需撤销，可点击下方按钮随时自助取消并全额退回卡密额度。";
+      detailHint = "排队期间请勿修改密码或手动登录账号；获取接单编号后可随时点击下方按钮自助取消并全额退回卡密额度。";
       timeline = [
-        { state: "waiting", icon: "1", title: "提交排队", desc: (queueText ? "已入队 · " + queueText : "已入队，等待执行节点调度") + (o.upstreamTaskId ? " · 任务 #" + o.upstreamTaskId : ""), time: createdStr },
+        { state: "waiting", icon: "1", title: "提交排队", desc: (queueText ? "已入队 · " + queueText : "已入队，等待执行节点调度") + (taskId ? " · 任务 #" + taskId : ""), time: createdStr },
         { state: "idle", icon: "2", title: "校验凭证", desc: "轮到本单后将自动登录 Google 账号并校验 2FA 密钥", time: "" },
         { state: "idle", icon: "3", title: "开通订阅", desc: "校验通过后自动绑定并激活 3 个月 Gemini Advanced", time: "" },
         { state: "idle", icon: "4", title: "开通完成", desc: "系统每 8 秒自动同步，开通成功或失败均实时回传", time: "" }
@@ -1189,7 +2044,7 @@ const CLIENT_SCRIPT = `
         : "执行节点正在执行 3 个月 Gemini Advanced 会员订阅激活，请耐心等待。");
       detailHint = "处理期间请勿改密、勿重复提交；如手机弹出登录确认提示无需点击任何按钮。";
       timeline = [
-        { state: "done", icon: "1", title: "提交排队", desc: "已出队并分配至自动执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+        { state: "done", icon: "1", title: "提交排队", desc: "已出队并分配至自动执行节点" + (taskId ? "（#" + taskId + "）" : ""), time: createdStr },
         { state: runStage === 2 ? "active" : "done", icon: "2", title: "校验凭证", desc: runStage === 2 ? "正在登录账号并验证密码与 2FA 凭据" : "已开始账号登录与凭证环境校验", time: runStage === 2 ? updatedStr : "" },
         { state: runStage === 3 ? "active" : "idle", icon: "3", title: "开通订阅", desc: runStage === 3 ? (displayMsg || "正在自动激活 3 个月 Pro 会员权益") : "待凭证校验通过后自动发起订阅开通", time: runStage === 3 ? updatedStr : "" },
         { state: "idle", icon: "4", title: "开通完成", desc: "等待执行节点回传最终开通结果与到期时间", time: "" }
@@ -1229,7 +2084,7 @@ const CLIENT_SCRIPT = `
       }
       detailHint = "请前往 Google Play 订阅页核实到期时间，并及时修改密码与 2FA 密钥以保障账号安全。";
       timeline = [
-        { state: "success", icon: "1", title: "提交排队", desc: "已核销卡密并生成任务" + (o.upstreamTaskId ? " #" + o.upstreamTaskId : ""), time: createdStr },
+        { state: "success", icon: "1", title: "提交排队", desc: "已核销卡密并生成任务" + (taskId ? " #" + taskId : ""), time: createdStr },
         { state: "success", icon: "2", title: "校验凭证", desc: "Google 账号登录、2FA 与账号资格校验通过", time: "" },
         { state: "success", icon: "3", title: "开通订阅", desc: "3 个月 Gemini Pro 会员权益已成功激活", time: "" },
         { state: "success", icon: "4", title: "开通成功", desc: (o.subExpiry ? "已交付到账 · 到期时间 " + o.subExpiry : "已交付到账，可前往 Google Play 核实"), time: completedStr }
@@ -1256,7 +2111,7 @@ const CLIENT_SCRIPT = `
           { num: 4, label: step4Label, sub: step4Sub, state: "error" }
         ];
         timeline = [
-          { state: "done", icon: "1", title: "提交排队", desc: "已提交排队并主动撤销任务" + (o.upstreamTaskId ? " #" + o.upstreamTaskId : ""), time: createdStr },
+          { state: "done", icon: "1", title: "提交排队", desc: "已提交排队并主动撤销任务" + (taskId ? " #" + taskId : ""), time: createdStr },
           { state: "skipped", icon: "-", title: "校验凭证", desc: "排队已取消，未进入登录校验阶段", time: "" },
           { state: "skipped", icon: "-", title: "开通订阅", desc: "未执行订阅开通", time: "" },
           { state: "error", icon: "4", title: isRefunded ? "取消退次" : "任务结束", desc: isRefunded ? "卡密额度已全额退回，可随时重新提交" : "排队任务已结束", time: completedStr }
@@ -1269,7 +2124,7 @@ const CLIENT_SCRIPT = `
           { num: 4, label: step4Label, sub: step4Sub, state: "error" }
         ];
         timeline = [
-          { state: "done", icon: "1", title: "提交排队", desc: "已入队并分配至自动执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+          { state: "done", icon: "1", title: "提交排队", desc: "已入队并分配至自动执行节点" + (taskId ? "（#" + taskId + "）" : ""), time: createdStr },
           { state: "error", icon: "!", title: "校验凭证", desc: diagnosis.title + (diagnosis.showRawCode ? "（" + displayMsg + "）" : ""), time: completedStr },
           { state: "skipped", icon: "-", title: "开通订阅", desc: "因前置登录/凭证校验失败，未发起订阅开通", time: "" },
           { state: "error", icon: "4", title: isRefunded ? "自动退次" : "任务失败", desc: isRefunded ? "本次未开通成功，卡密额度已自动全额退回" : "未开通成功，请排查后重试", time: completedStr }
@@ -1282,7 +2137,7 @@ const CLIENT_SCRIPT = `
           { num: 4, label: step4Label, sub: step4Sub, state: "error" }
         ];
         timeline = [
-          { state: "done", icon: "1", title: "提交排队", desc: "已入队并分配至自动执行节点" + (o.upstreamTaskId ? "（#" + o.upstreamTaskId + "）" : ""), time: createdStr },
+          { state: "done", icon: "1", title: "提交排队", desc: "已入队并分配至自动执行节点" + (taskId ? "（#" + taskId + "）" : ""), time: createdStr },
           { state: "done", icon: "2", title: "校验凭证", desc: "已完成账号登录并进入订阅激活阶段", time: "" },
           { state: "error", icon: "!", title: "开通订阅", desc: diagnosis.title + (diagnosis.showRawCode ? "（" + displayMsg + "）" : ""), time: completedStr },
           { state: "error", icon: "4", title: isRefunded ? "自动退次" : "任务失败", desc: isRefunded ? "本次未开通成功，卡密额度已自动全额退回" : "未开通成功，请排查后重试", time: completedStr }
@@ -1296,6 +2151,7 @@ const CLIENT_SCRIPT = `
     return {
       normStatus: normStatus,
       isRefunded: isRefunded,
+      taskId: taskId,
       tone: tone,
       badgeText: badgeText,
       badgeCls: badgeCls,
@@ -1336,26 +2192,140 @@ const CLIENT_SCRIPT = `
       });
   }
 
-  function summarizeOrderCounts(list) {
-    var counts = { pending: 0, running: 0, success: 0, failed: 0 };
-    list.forEach(function (o) {
+  function computeOrderStats(list) {
+    var counts = { total: 0, pending: 0, running: 0, success: 0, failed: 0, cancelled: 0, refunded: 0 };
+    (list || []).forEach(function (o) {
+      counts.total += 1;
       var st = normalizeOrderStatus(o.status, o.message, o.uncertain);
       if (st === "Success") counts.success += 1;
-      else if (st === "Failed" || st === "Cancelled") counts.failed += 1;
+      else if (st === "Cancelled") counts.cancelled += 1;
+      else if (st === "Failed") counts.failed += 1;
       else if (st === "Running" || st === "Uncertain") counts.running += 1;
       else counts.pending += 1;
+      if (Number(o.refunded) === 1 || o.refunded === true) {
+        counts.refunded += 1;
+      }
     });
+    return counts;
+  }
+
+  function summarizeOrderCounts(list) {
+    var counts = computeOrderStats(list);
     var parts = [];
     if (counts.pending > 0) parts.push("排队 " + counts.pending);
     if (counts.running > 0) parts.push("处理中 " + counts.running);
     if (counts.success > 0) parts.push("成功 " + counts.success);
-    if (counts.failed > 0) parts.push("失败/退次 " + counts.failed);
+    if (counts.failed + counts.cancelled > 0) parts.push("失败/退次 " + (counts.failed + counts.cancelled));
     return parts.join(" · ");
+  }
+
+  function renderCardSummaryPanel() {
+    var panel = $("cardSummaryPanel");
+    if (!panel) return;
+    var cs = state.cardSummary;
+    if (!cs) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+      panel.className = "card-summary-panel";
+      return;
+    }
+
+    panel.hidden = false;
+    panel.className = "card-summary-panel" + (cs.valid ? "" : " is-err");
+
+    var relatedOrders = [];
+    if (state.searchMode && state.searchQuery === cs.code) {
+      relatedOrders = state.searchResults;
+    } else {
+      relatedOrders = getDisplayedOrders().filter(function (o) {
+        return getStoredCardCode(o) === cs.code;
+      });
+    }
+    var oStats = computeOrderStats(relatedOrders);
+    var activeOrders = oStats.pending + oStats.running;
+
+    if (!cs.valid) {
+      panel.innerHTML =
+        '<div class="card-summary-head">' +
+          '<div class="card-summary-id"><span class="mono">' + escapeHtml(cs.code) + '</span><span class="chip chip-rose">卡密无效</span></div>' +
+          '<div class="card-summary-actions">' +
+            '<button type="button" class="copy-mini-btn" data-card-recheck="' + escapeHtml(cs.code) + '">重新检测</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="helper-muted">' + escapeHtml(cs.error || "未查到有效 3 个月代开卡密信息。") + '</div>';
+      return;
+    }
+
+    var q = getCardQuotaNumbers(cs.card);
+    var statusChipCls = q.remainingUses > 0 ? "chip-emerald" : "chip-amber";
+    var statusChipText = q.remainingUses > 0
+      ? ("有效" + (cs.card.status ? " · " + cs.card.status : ""))
+      : "次数已用尽";
+    var checkedClock = cs.checkedAt ? " · 核验于 " + formatClockTime(cs.checkedAt) : "";
+
+    panel.innerHTML =
+      '<div class="card-summary-head">' +
+        '<div class="card-summary-id">' +
+          '<span class="mono">' + escapeHtml(cs.code) + '</span>' +
+          '<span class="chip ' + statusChipCls + '">' + escapeHtml(statusChipText) + '</span>' +
+          '<span class="helper-muted">一站式卡密体检' + escapeHtml(checkedClock) + '</span>' +
+        '</div>' +
+        '<div class="card-summary-actions">' +
+          '<button type="button" class="copy-mini-btn" data-card-recheck="' + escapeHtml(cs.code) + '">刷新余额</button>' +
+          (q.remainingUses > 0 ? '<button type="button" class="retry-mini-btn" data-card-fill="' + escapeHtml(cs.code) + '">填入表单</button>' : '') +
+          '<button type="button" class="copy-mini-btn" data-card-close="1">收起</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card-summary-grid tabular">' +
+        '<div class="card-summary-stat ' + (q.remainingUses > 0 ? 'is-ok' : 'is-err') + '"><span>剩余次数</span><strong>' + formatNumber(q.remainingUses) + ' / ' + formatNumber(q.maxUses) + '</strong></div>' +
+        '<div class="card-summary-stat"><span>已用次数</span><strong>' + formatNumber(q.usedCount) + '</strong></div>' +
+        '<div class="card-summary-stat is-cobalt"><span>历史订单</span><strong>' + formatNumber(oStats.total) + '</strong></div>' +
+        '<div class="card-summary-stat is-ok"><span>开通成功</span><strong>' + formatNumber(oStats.success) + '</strong></div>' +
+        '<div class="card-summary-stat is-err"><span>失败 / 取消</span><strong>' + formatNumber(oStats.failed) + ' / ' + formatNumber(oStats.cancelled) + '</strong></div>' +
+        '<div class="card-summary-stat is-gilt"><span>已退次数</span><strong>' + formatNumber(oStats.refunded) + '</strong></div>' +
+      '</div>' +
+      '<div class="helper-muted">名下汇总：共 ' + formatNumber(oStats.total) + ' 单（成功 ' + formatNumber(oStats.success) + ' · 进行中 ' + formatNumber(activeOrders) + ' · 失败 ' + formatNumber(oStats.failed) + ' · 取消 ' + formatNumber(oStats.cancelled) + ' · 已退次 ' + formatNumber(oStats.refunded) + '）</div>' +
+      (cs.proofText ? '<div id="cardBalanceProof" class="card-balance-proof">' + escapeHtml(cs.proofText) + '</div>' : '');
+  }
+
+  var cardSummaryPanelEl = $("cardSummaryPanel");
+  if (cardSummaryPanelEl) {
+    cardSummaryPanelEl.addEventListener("click", function (e) {
+      var recheckBtn = e.target && e.target.closest ? e.target.closest("[data-card-recheck]") : null;
+      if (recheckBtn) {
+        var code = recheckBtn.getAttribute("data-card-recheck");
+        if (code) {
+          recheckBtn.disabled = true;
+          recheckBtn.textContent = "核验中...";
+          recheckCardBalance(code, "manual");
+        }
+        return;
+      }
+      var fillBtn = e.target && e.target.closest ? e.target.closest("[data-card-fill]") : null;
+      if (fillBtn) {
+        var fillCode = fillBtn.getAttribute("data-card-fill");
+        if (fillCode) {
+          setMode("single");
+          $("singleCardCode").value = fillCode;
+          checkCardKey(fillCode);
+          if ($("singleEmail") && typeof $("singleEmail").focus === "function") {
+            $("singleEmail").focus();
+          }
+        }
+        return;
+      }
+      var closeBtn = e.target && e.target.closest ? e.target.closest("[data-card-close]") : null;
+      if (closeBtn) {
+        state.cardSummary = null;
+        renderCardSummaryPanel();
+      }
+    });
   }
 
   function renderOrderCard(o) {
     var p = buildOrderProgress(o);
-    var canCancel = p.normStatus === "Pending" && Boolean(o.upstreamTaskId || o.id);
+    var canCancel = p.normStatus === "Pending" && Boolean(p.taskId);
+    var waitingTaskId = p.normStatus === "Pending" && !p.taskId;
     var canRetry = (p.normStatus === "Failed" || p.normStatus === "Cancelled") && Boolean(o.email);
     var primaryNo = o.orderNo || o.id;
     var timeMetaParts = [];
@@ -1379,7 +2349,7 @@ const CLIENT_SCRIPT = `
       detailTags.push('<span class="chip chip-emerald">有效期至 ' + escapeHtml(o.subExpiry) + '</span>');
     }
     if (p.normStatus === "Pending" && p.queueAhead != null) {
-      detailTags.push('<span class="chip chip-amber tabular">前方 ' + escapeHtml(formatNumber(p.queueAhead)) + ' 人</span>');
+      detailTags.push('<span class="chip chip-amber tabular">第 ' + escapeHtml(formatNumber(Number(p.queueAhead) + 1)) + ' 位 · 前方 ' + escapeHtml(formatNumber(p.queueAhead)) + ' 人</span>');
     }
     if ((p.normStatus === "Failed" || p.normStatus === "Cancelled") && p.isRefunded) {
       detailTags.push('<span class="chip chip-emerald">已自动退回额度</span>');
@@ -1426,7 +2396,7 @@ const CLIENT_SCRIPT = `
       '<div class="order-top">' +
         '<div class="order-id-group">' +
           '<span class="order-no-pill mono">' + escapeHtml(primaryNo) + '</span>' +
-          (o.upstreamTaskId ? '<span class="order-task-tag mono">#' + escapeHtml(o.upstreamTaskId) + '</span>' : '') +
+          (p.taskId ? '<span class="order-task-tag mono">#' + escapeHtml(p.taskId) + '</span>' : '') +
           (o.cardCode && o.cardCode !== primaryNo ? '<span class="order-task-tag mono">卡密 ' + escapeHtml(o.cardCode) + '</span>' : '') +
         '</div>' +
         '<span class="order-status-pill ' + p.badgeCls + '">' +
@@ -1440,11 +2410,12 @@ const CLIENT_SCRIPT = `
       '<div class="order-actions">' +
         '<div class="order-actions-left">' +
           '<button type="button" class="copy-mini-btn" data-copy="' + escapeHtml(primaryNo) + '" data-copy-label="复制单号">复制单号</button>' +
-          (o.upstreamTaskId ? '<button type="button" class="copy-mini-btn" data-copy="' + escapeHtml(o.upstreamTaskId) + '" data-copy-label="复制任务号">复制任务号</button>' : '') +
+          (p.taskId ? '<button type="button" class="copy-mini-btn" data-copy="' + escapeHtml(p.taskId) + '" data-copy-label="复制任务号">复制任务号</button>' : '') +
         '</div>' +
         '<div class="order-actions-right">' +
           (canRetry ? '<button type="button" class="retry-mini-btn" data-retry-order-id="' + escapeHtml(o.id) + '">回填邮箱重试</button>' : '') +
           (canCancel ? '<button type="button" class="cancel-btn" data-cancel-id="' + escapeHtml(o.id) + '">取消排队并退回额度</button>' : '') +
+          (waitingTaskId ? '<span class="order-wait-tag">等待接单编号后可取消</span>' : '') +
         '</div>' +
       '</div>' +
     '</article>';
@@ -1460,6 +2431,8 @@ const CLIENT_SCRIPT = `
     var clearBtn = $("clearTrackedBtn");
     var countText = list.length > 0 ? summarizeOrderCounts(list) : "";
     var syncClock = state.lastSyncedAt ? (" · 同步 " + formatClockTime(state.lastSyncedAt)) : "";
+
+    renderCardSummaryPanel();
 
     if (state.searchMode) {
       toolbar.hidden = false;
@@ -1482,7 +2455,9 @@ const CLIENT_SCRIPT = `
       listEl.hidden = true;
       $("emptyTitle").textContent = state.searchMode ? "未查到匹配订单" : "等待提交 3 个月代开任务";
       $("emptyDesc").textContent = state.searchMode
-        ? "未找到与「" + state.searchQuery + "」关联的 3 个月代开记录，请核对邮箱、卡密或单号。"
+        ? (state.cardSummary && state.cardSummary.valid
+          ? "该卡密有效且暂无历史代开订单，可直接点击上方「填入表单」提交。"
+          : "未找到与「" + state.searchQuery + "」关联的 3 个月代开记录，请核对邮箱、卡密或单号。")
         : "填入卡密、Google 账号邮箱、密码和 2FA 密钥后提交，此处将自动同步排队与开通结果。";
       return;
     }
@@ -1544,8 +2519,8 @@ const CLIENT_SCRIPT = `
       if (!order) return;
 
       var cardCode = getStoredCardCode(order);
-      if (!cardCode) {
-        cardCode = window.prompt("请输入下单时使用的卡密以校验归属并取消排队：", "");
+      if (!cardCode || cardCode.indexOf("*") !== -1) {
+        cardCode = window.prompt("请输入下单时使用的完整卡密以校验归属并取消排队：", "");
         if (!cardCode || !cardCode.trim()) return;
         cardCode = cardCode.trim();
       } else if (!window.confirm("确认取消该排队任务并立即退回卡密额度？")) {
@@ -1566,25 +2541,29 @@ const CLIENT_SCRIPT = `
         });
         var d = res.data || {};
         if (!res.ok || !d.success) {
-          window.alert(neutralizeUpstreamCopy(d.message || d.error || "取消失败，任务可能已进入开通中状态。"));
+          window.alert(neutralizeChannelCopy(d.message || d.error || "取消失败，任务可能已进入开通中状态。"));
           cancelBtn.disabled = false;
           cancelBtn.textContent = "取消排队并退回额度";
           return;
         }
         state.pollSeq += 1;
+        var updatedOrder;
         if (d.order) {
-          state.ordersMap[orderId] = Object.assign({}, order, d.order, { id: orderId });
+          updatedOrder = Object.assign({}, order, d.order, { id: orderId });
         } else {
-          state.ordersMap[orderId] = Object.assign({}, order, { id: orderId, status: "Failed", refunded: 1, message: neutralizeUpstreamCopy(d.message || "任务已取消，卡密额度已退回") });
+          updatedOrder = Object.assign({}, order, { id: orderId, status: "Failed", refunded: 1, message: neutralizeChannelCopy(d.message || "任务已取消，卡密额度已退回") });
         }
+        state.ordersMap[orderId] = updatedOrder;
+        state.knownOrderStatuses[orderId] = "Cancelled";
         if (state.searchMode) {
           state.searchResults = state.searchResults.map(function (item) {
-            return normalizeOrderId(item.id) === orderId ? state.ordersMap[orderId] : item;
+            return normalizeOrderId(item.id) === orderId ? updatedOrder : item;
           });
         }
         renderOrders();
+        recheckCardBalance(cardCode, "cancel");
       } catch (err) {
-        window.alert(neutralizeUpstreamCopy(err.message || "取消请求失败，请稍后刷新查看。"));
+        window.alert(neutralizeChannelCopy(err.message || "取消请求失败，请稍后刷新查看。"));
         cancelBtn.disabled = false;
         cancelBtn.textContent = "取消排队并退回额度";
       }
@@ -1597,7 +2576,7 @@ const CLIENT_SCRIPT = `
       if (state.searchQuery) await runQuery(state.searchQuery, true);
       return;
     }
-    var ids = state.tracked.map(function (t) { return normalizeOrderId(t.id); }).filter(Boolean).slice(0, 30);
+    var ids = state.tracked.map(function (t) { return normalizeOrderId(t.id); }).filter(Boolean).slice(0, 40);
     if (ids.length === 0) return;
     var myPollSeq = ++state.pollSeq;
     state.pollInFlight = true;
@@ -1614,6 +2593,7 @@ const CLIENT_SCRIPT = `
             state.ordersMap[oid] = Object.assign({}, state.ordersMap[oid] || {}, o, { id: oid });
           }
         });
+        processOrderTransitions(d.orders);
       }
       renderOrders();
     } catch (e) {} finally {
@@ -1621,12 +2601,23 @@ const CLIENT_SCRIPT = `
     }
   }
 
-  async function runQuery(q, silent) {
+  function isLikelyCardQuery(q) {
+    var trimmed = String(q || "").trim();
+    if (trimmed.length < 4) return false;
+    if (trimmed.indexOf("@") !== -1) return false;
+    if (/^SUB3-\\d{10,}-[A-Z0-9]+$/i.test(trimmed)) return false;
+    if (/^sub3_\\d+/i.test(trimmed)) return false;
+    return true;
+  }
+
+  async function runQuery(q, silent, opts) {
+    var options = opts || {};
     var trimmed = String(q || "").trim();
     if (!trimmed) {
       state.querySeq += 1;
       state.searchMode = false;
       state.searchQuery = "";
+      state.cardSummary = null;
       renderOrders();
       await Promise.allSettled([pollTrackedOrders(), refreshTelemetry()]);
       return;
@@ -1641,14 +2632,25 @@ const CLIENT_SCRIPT = `
       btn.disabled = true;
       btn.textContent = "查询中...";
     }
+    var shouldCheckCard = Boolean(options.forceCardCheck || (!silent && isLikelyCardQuery(trimmed)));
     try {
-      var res = await apiJson("/api/geminipro?q=" + encodeURIComponent(trimmed));
+      var tasks = [apiJson("/api/geminipro?q=" + encodeURIComponent(trimmed))];
+      if (shouldCheckCard) {
+        tasks.push(apiJson("/api/orders?checkCard=" + encodeURIComponent(trimmed) + "&channel=sub3"));
+      }
+      var settled = await Promise.allSettled(tasks);
       if (myQuerySeq !== state.querySeq) return;
+
+      if (settled[0].status !== "fulfilled") {
+        throw settled[0].reason || new Error("查询失败，请稍后重试");
+      }
+      var res = settled[0].value;
       var d = res.data || {};
       if (!res.ok) {
-        if (!silent) window.alert(neutralizeUpstreamCopy(d.error || d.message || "查询失败，请稍后重试"));
+        if (!silent) window.alert(neutralizeChannelCopy(d.error || d.message || "查询失败，请稍后重试"));
         return;
       }
+
       applyConfig(d);
       state.lastSyncedAt = Date.now();
       state.searchMode = true;
@@ -1663,9 +2665,39 @@ const CLIENT_SCRIPT = `
           state.ordersMap[oid] = Object.assign({}, state.ordersMap[oid] || {}, o, { id: oid });
         }
       });
+
+      if (shouldCheckCard && settled[1] && settled[1].status === "fulfilled") {
+        var cardRes = settled[1].value;
+        var cardData = cardRes.data || {};
+        if (cardRes.ok && cardData.valid && cardData.card) {
+          state.cardSummary = {
+            code: trimmed,
+            valid: true,
+            card: cardData.card,
+            checkedAt: Date.now(),
+            proofText: "",
+            error: ""
+          };
+        } else if (options.forceCardCheck) {
+          state.cardSummary = {
+            code: trimmed,
+            valid: false,
+            card: null,
+            checkedAt: Date.now(),
+            proofText: "",
+            error: neutralizeChannelCopy(cardData.message || cardData.error || "卡密无效或不属于 3 个月代开通道")
+          };
+        } else {
+          state.cardSummary = null;
+        }
+      } else if (!silent) {
+        state.cardSummary = null;
+      }
+
+      processOrderTransitions(state.searchResults);
       renderOrders();
     } catch (err) {
-      if (!silent && myQuerySeq === state.querySeq) window.alert(neutralizeUpstreamCopy(err.message || "查询失败，请稍后重试"));
+      if (!silent && myQuerySeq === state.querySeq) window.alert(neutralizeChannelCopy(err.message || "查询失败，请稍后重试"));
     } finally {
       if (!silent && myQuerySeq === state.querySeq) {
         btn.disabled = false;
@@ -1684,6 +2716,7 @@ const CLIENT_SCRIPT = `
     $("queryInput").value = "";
     state.searchMode = false;
     state.searchQuery = "";
+    state.cardSummary = null;
     renderOrders();
   });
 
@@ -1691,34 +2724,43 @@ const CLIENT_SCRIPT = `
     if (!window.confirm("仅清除本浏览器本地追踪列表（不影响已提交的线上任务），确认清除？")) return;
     state.tracked = [];
     state.ordersMap = {};
+    state.knownOrderStatuses = {};
+    state.cardSummary = null;
     saveTracked();
     renderOrders();
   });
 
-  /* Timers: 1s sync countdown + ticker + 20s telemetry refresh */
+  /* Timers: 1s sync countdown (keeps background polling for active orders) + ticker + 20s telemetry refresh */
   setInterval(function () {
-    if (document.hidden) return;
     var list = getDisplayedOrders();
     var hasActive = list.some(function (o) { return isActiveStatus(o.status); });
     var badge = $("syncBadge");
-    if (hasActive) {
-      state.pollCountdown -= 1;
-      if (state.pollCountdown <= 0) {
-        state.pollCountdown = POLL_INTERVAL_SEC;
+    if (!hasActive) {
+      state.pollCountdown = POLL_INTERVAL_SEC;
+      state.hiddenPollTick = 0;
+      if (badge) badge.textContent = "读秒同步";
+      return;
+    }
+    if (document.hidden) {
+      state.hiddenPollTick += 1;
+      if (state.hiddenPollTick >= HIDDEN_POLL_INTERVAL_SEC) {
+        state.hiddenPollTick = 0;
         pollTrackedOrders();
       }
-      badge.textContent = state.pollCountdown + "s 后同步";
-    } else {
-      state.pollCountdown = POLL_INTERVAL_SEC;
-      badge.textContent = "读秒同步";
+      return;
     }
+    state.hiddenPollTick = 0;
+    state.pollCountdown -= 1;
+    if (state.pollCountdown <= 0) {
+      state.pollCountdown = POLL_INTERVAL_SEC;
+      pollTrackedOrders();
+    }
+    if (badge) badge.textContent = state.pollCountdown + "s 后同步";
   }, 1000);
 
   setInterval(function () {
     if (document.hidden) return;
-    state.tickerIdx = (state.tickerIdx + 1) % TICKER_MESSAGES.length;
-    var el = $("liveTickerText");
-    if (el) el.textContent = TICKER_MESSAGES[state.tickerIdx];
+    renderLiveTicker(true);
   }, 4500);
 
   setInterval(function () {
@@ -1790,6 +2832,7 @@ const CLIENT_SCRIPT = `
   }
 
   /* Initial boot */
+  syncNotificationUi();
   renderMatrix([]);
   renderOrders();
   refreshTelemetry();
@@ -1817,7 +2860,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Gemini Advanced 三个月会员代开 | ESMORANG AI 自助核销中心</title>
-  <meta name="description" content="ESMORANG AI 自助核销中心：Gemini Advanced 三个月高级会员卡密自助兑换、卡密预检、批量提交、实时排队进度同步与自助取消退次。" />
+  <meta name="description" content="ESMORANG AI 自助核销中心：Gemini Advanced 三个月高级会员卡密自助兑换、一站式卡密查询、批量预检与提交、实时排队进度同步与自助取消退次。" />
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="${FAVICON_DATA_URI}" />
   <style>${SHARED_STYLES}</style>
@@ -1862,22 +2905,43 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
             </span>
             <span class="sync-source-note">实时状态</span>
           </div>
-          <div class="telemetry-metrics tabular">
-            <span class="telemetry-metric"><span>通过率</span><span id="passRateValue" class="rate-value">--.-%</span></span>
-            <span class="telemetry-metric"><span>排队</span><strong id="waitingCount">--</strong></span>
-            <span class="telemetry-metric"><span>处理中</span><strong id="processingCount">--</strong></span>
+          <span id="telemetryUpdatedAt" class="sync-source-note mono tabular">同步中...</span>
+        </div>
+
+        <div class="telemetry-kpi-grid tabular" aria-label="通道真实运行指标">
+          <div class="telemetry-kpi is-emphasis">
+            <span class="telemetry-kpi-label">近 500 单实测通过率</span>
+            <strong id="realPassRateValue" class="telemetry-kpi-value">--.-%</strong>
+            <span id="realPassSampleText" class="telemetry-kpi-sub">近 500 单结单统计</span>
+          </div>
+          <div class="telemetry-kpi">
+            <span class="telemetry-kpi-label">88 格窗口参考率</span>
+            <strong id="passRateValue" class="telemetry-kpi-value">--.-%</strong>
+            <span id="windowSampleText" class="telemetry-kpi-sub">近 88 格状态矩阵</span>
+          </div>
+          <div class="telemetry-kpi">
+            <span class="telemetry-kpi-label">平均耗时</span>
+            <strong id="avgDurationValue" class="telemetry-kpi-value">--</strong>
+            <span id="avgDurationSampleText" class="telemetry-kpi-sub">近 500 单均值</span>
+          </div>
+          <div id="queueMetricCard" class="telemetry-kpi">
+            <span id="queueMetricLabel" class="telemetry-kpi-label">排队 / 处理中</span>
+            <strong id="queueMetricValue" class="telemetry-kpi-value">-- / --</strong>
+            <span id="queueMetricSub" class="telemetry-kpi-sub">当前实时队列</span>
           </div>
         </div>
 
-        <div id="upstreamStatusBanner" class="upstream-banner" aria-label="通道状态提示" hidden>
-          <div class="upstream-banner-main">
-            <div id="upstreamBannerIcon" class="upstream-banner-icon" aria-hidden="true">${PAUSE_ICON_SVG}</div>
-            <div class="upstream-banner-copy">
-              <div class="upstream-banner-head">
-                <h2 id="upstreamBannerTitle" class="upstream-banner-title">新订单提交暂时暂停</h2>
-                <span class="upstream-banner-tag">实时状态</span>
+        <p id="telemetrySampleNote" class="telemetry-sample-note">口径说明：实测通过率按近 500 单最终结单统计（不含进行中存量）；88 格窗口参考率对应下方状态矩阵。</p>
+
+        <div id="channelStatusBanner" class="channel-banner" aria-label="通道状态提示" hidden>
+          <div class="channel-banner-main">
+            <div id="channelBannerIcon" class="channel-banner-icon" aria-hidden="true">${PAUSE_ICON_SVG}</div>
+            <div class="channel-banner-copy">
+              <div class="channel-banner-head">
+                <h2 id="channelBannerTitle" class="channel-banner-title">新订单提交暂时暂停</h2>
+                <span class="channel-banner-tag">实时状态</span>
               </div>
-              <p id="upstreamBannerBody" class="upstream-banner-body">激活队列目前过长，新订单暂停接收一段时间。你仍然可以提交卡密——你的账号会被保存，订单恢复后自动提交（未成功仍自动退回额度）。</p>
+              <p id="channelBannerBody" class="channel-banner-body">激活队列目前过长，新订单暂停接收一段时间。你仍然可以提交卡密——你的账号会被保存，订单恢复后自动提交（未成功仍自动退回额度）。</p>
             </div>
           </div>
         </div>
@@ -1889,7 +2953,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
         <div class="telemetry-foot">
           <span class="ticker-line mono">
             <span class="live-tag">LIVE</span>
-            <span id="liveTickerText">[Live] Sub3 -&gt; Processing</span>
+            <span id="liveTickerText">正在同步通道实时状态与统计数据...</span>
           </span>
         </div>
 
@@ -1925,6 +2989,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
                   <span class="step-label"><span class="step-num">1</span>填写代开卡密</span>
                   <div class="step-actions">
                     <button id="pasteCardBtn" class="text-btn" type="button">粘贴卡密</button>
+                    <button id="inspectCardBtn" class="text-btn" type="button">查余额与订单</button>
                     <a class="text-btn" href="${safeShopUrl}" target="_blank" rel="noopener noreferrer">购买卡密 ↗</a>
                   </div>
                 </div>
@@ -1993,7 +3058,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
                   <span class="step-label"><span class="step-num">1</span>卡密列表（每行 1 个）</span>
                   <span id="batchCardCount" class="chip">0 条</span>
                 </div>
-                <textarea id="batchCards" class="textarea mono" rows="4" placeholder="SUB3-CARD-XXXXXXXX&#10;SUB3-CARD-YYYYYYYY&#10;（若只填 1 张多次卡密，将自动复用到下方所有账号）"></textarea>
+                <textarea id="batchCards" class="textarea mono" rows="4" placeholder="SUB3-CARD-XXXXXXXX&#10;SUB3-CARD-YYYYYYYY&#10;（若只填 1 张多次卡密，将自动复用到下方所有账号；提交前将自动去重并逐卡预检余额）"></textarea>
               </div>
 
               <div class="step-box">
@@ -2007,19 +3072,21 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
                     <span id="batchAccountCount" class="chip">0 / 100</span>
                   </div>
                 </div>
-                <textarea id="batchAccounts" class="textarea mono" rows="5" placeholder="you@gmail.com----密码----32位2FA密钥&#10;friend@gmail.com----密码----32位2FA密钥"></textarea>
+                <textarea id="batchAccounts" class="textarea mono" rows="5" placeholder="you@gmail.com----密码----32位2FA密钥&#10;friend@gmail.com----密码----32位2FA密钥----辅助邮箱(可选)"></textarea>
                 <div class="step-foot">
-                  <span id="batchFormatHint">格式：邮箱----密码----32位2FA密钥（每行一条，非6位动态验证码）</span>
+                  <span id="batchFormatHint">格式：邮箱----密码----32位2FA密钥----辅助邮箱(可选)（每行一条，非6位动态验证码）</span>
                 </div>
               </div>
 
               <div id="batchPauseNote" class="pause-submit-note" hidden>
                 <strong>当前暂停接收新单：</strong>你仍可直接提交卡密，账号会先安全保存，通道恢复后自动提交（未成功仍自动退回额度）。
               </div>
-              <div style="display:flex;gap:10px;">
+              <div class="batch-actions-row">
+                <button id="batchPrecheckBtn" class="batch-precheck-btn" type="button">预检全部卡密</button>
                 <button id="batchSubmitBtn" class="submit-btn" type="submit">批量核销 · 提交 3 个月代开</button>
                 <button id="batchStopBtn" class="cancel-btn" type="button" hidden style="white-space:nowrap;">停止剩余提交</button>
               </div>
+              <div id="batchPrecheckPanel" class="batch-precheck-panel" hidden></div>
               <div id="batchAlert" class="alert-box" hidden role="alert"></div>
               <div id="batchLog" class="batch-log" hidden></div>
             </form>
@@ -2041,19 +3108,36 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
         </div>
       </section>
 
-      <!-- Live Progress & Query -->
+      <!-- Live Progress & One-Stop Card Query -->
       <div class="card">
         <div class="card-pad">
           <div class="panel-head">
             <div class="panel-title">
-              <span>代开进度</span>
+              <span>代开进度与卡密查询</span>
               <span id="syncBadge" class="chip tabular">读秒同步</span>
             </div>
             <form id="queryForm" class="search-bar">
-              <input id="queryInput" class="search-input mono" type="text" placeholder="按邮箱 / 卡密 / 单号查询" aria-label="按邮箱、卡密或单号查询进度" />
+              <input id="queryInput" class="search-input mono" type="text" placeholder="输入卡密查余额+订单 / 邮箱 / 单号" aria-label="输入卡密、邮箱或单号查询余额与进度" />
               <button id="refreshOrdersBtn" class="refresh-btn" type="submit">查询</button>
             </form>
           </div>
+
+          <div id="notifyBar" class="notify-bar" aria-label="完成提醒设置">
+            <div class="notify-bar-copy">
+              <span id="notifyStatusText">排队期间可切换标签页：授权后订单结单将推送桌面通知，不授权仍会自动闪烁标题提醒。</span>
+            </div>
+            <div class="notify-bar-actions">
+              <button id="notifyToggleBtn" class="notify-btn" type="button">开启完成提醒</button>
+              <button id="soundToggleBtn" class="notify-btn" type="button" aria-pressed="false">提示音：关</button>
+            </div>
+          </div>
+
+          <div id="notifyEventBanner" class="notify-event-banner" role="status" aria-live="polite" hidden>
+            <span id="notifyEventText"></span>
+            <button id="dismissNotifyBannerBtn" class="copy-mini-btn" type="button">知道了</button>
+          </div>
+
+          <div id="cardSummaryPanel" class="card-summary-panel" aria-label="卡密一站式体检与退次汇总" hidden></div>
 
           <div id="ordersToolbar" class="orders-toolbar" hidden>
             <span id="ordersSummary" class="orders-summary-wrap"></span>
@@ -2065,7 +3149,7 @@ export function renderSub3Page({ shopUrl = "https://esmorang.dev/workshop/gemini
 
           <div id="ordersEmpty" class="empty-state">
             <h3 id="emptyTitle">等待提交 3 个月代开任务</h3>
-            <p id="emptyDesc">提交后此处将自动同步排队与开通状态；排队中支持自助取消并退回卡密额度。</p>
+            <p id="emptyDesc">提交后此处将自动同步排队与开通状态；上方输入卡密可一站式查询剩余次数、历史订单与退次汇总。</p>
           </div>
 
           <div id="ordersList" class="orders-list" hidden></div>
