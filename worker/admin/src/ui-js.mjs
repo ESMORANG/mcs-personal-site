@@ -80,6 +80,21 @@ function fmtRelTime(ms) {
   return Math.floor(diff / 86400) + "天前";
 }
 
+function isAccountFrozen(acc) {
+  return Boolean(acc && (acc.frozen || acc.healthStatus === "frozen" || acc.quotaTier === "frozen"));
+}
+
+function fmtShortDateTime(ms) {
+  const ts = Number(ms);
+  if (!Number.isFinite(ts) || ts <= 0) return "";
+  const dt = new Date(ts);
+  const mm = String(dt.getMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getDate()).padStart(2, "0");
+  const hh = String(dt.getHours()).padStart(2, "0");
+  const mi = String(dt.getMinutes()).padStart(2, "0");
+  return \`\${mm}-\${dd} \${hh}:\${mi}\`;
+}
+
 function quotaBarClass(pct) {
   if (pct === null || pct === undefined) return "bar-fill";
   if (pct <= 10) return "bar-fill bar-fill-bad";
@@ -374,22 +389,32 @@ function renderHub(hub) {
     el("span", { class: "kpi-unit", text: "进行中" })
   );
 
-  const activePool = hub.accountPool.find((a) => a.active) || hub.accountPool[0];
+  const usablePool = hub.accountPool.filter((a) => !isAccountFrozen(a));
+  const frozenCount = hub.accountPool.length - usablePool.length;
+  const activePool = usablePool.find((a) => a.active) || usablePool[0];
   const roundPct = (v) => (v === null || v === undefined ? "—" : Math.round(Number(v)) + "%");
-  $("#kpi-hub-sub").textContent = activePool
-    ? \`\${activePool.alias} · 5h \${roundPct(activePool.gemini5hPct)} / 周 \${roundPct(activePool.geminiWeeklyPct)}\`
-    : \`近 30 条完成 \${hub.tasksSummary.succeeded}\`;
+  if (hub.accountPool.length > 0 && usablePool.length === 0) {
+    $("#kpi-hub-sub").textContent = \`共享池 \${hub.accountPool.length} 个账号已全部冻结\`;
+  } else if (activePool) {
+    $("#kpi-hub-sub").textContent =
+      \`\${activePool.alias} · 5h \${roundPct(activePool.gemini5hPct)} / 周 \${roundPct(activePool.geminiWeeklyPct)}\`;
+  } else {
+    $("#kpi-hub-sub").textContent = \`近 30 条完成 \${hub.tasksSummary.succeeded}\`;
+  }
 
   hub.nodes.forEach((n) => {
-    const pill = el("div", { class: "node-pill" }, [
+    const nodeFrozen = Boolean(n.frozen || n.healthStatus === "frozen" || n.quotaTier === "frozen");
+    const nodeMeta = !n.online
+      ? \`离线 · \${fmtRelTime(n.lastSeenMs)}\`
+      : nodeFrozen
+        ? \`\${n.activeAccountAlias || "账号"} · 已冻结\`
+        : \`\${n.activeAccountAlias || "就绪"} · \${n.os}\`;
+    const pill = el("div", { class: n.online && nodeFrozen ? "node-pill is-frozen" : "node-pill" }, [
       el("div", { class: "node-left" }, [
         el("span", { class: n.online ? "dot is-online" : "dot" }),
         el("div", {}, [
           el("div", { class: "node-name", text: n.name }),
-          el("div", {
-            class: "node-meta",
-            text: n.online ? \`\${n.activeAccountAlias || "就绪"} · \${n.os}\` : \`离线 · \${fmtRelTime(n.lastSeenMs)}\`,
-          }),
+          el("div", { class: "node-meta", text: nodeMeta }),
         ]),
       ]),
       el("div", { class: "node-meta", text: \`槽位 \${n.activeCount}/\${n.maxConcurrency}\` }),
@@ -397,16 +422,55 @@ function renderHub(hub) {
     nodesWrap.appendChild(pill);
   });
 
-  $("#hub-pool-summary").textContent = \`\${hub.accountPool.length} 个隔离账号\`;
+  $("#hub-pool-summary").textContent = frozenCount > 0
+    ? \`\${usablePool.length}/\${hub.accountPool.length} 可用 · \${frozenCount} 冻结\`
+    : \`\${hub.accountPool.length} 个隔离账号\`;
   if (hub.accountPool.length === 0) {
     poolWrap.appendChild(el("div", { class: "empty-hint", text: "暂无共享池额度记录" }));
   } else {
     hub.accountPool.forEach((acc) => {
+      if (isAccountFrozen(acc)) {
+        const frozenReason = String(acc.frozenReason || "").trim();
+        const noteText = frozenReason || "已暂停选号与切换";
+        const frozenAt = fmtShortDateTime(acc.frozenAtMs);
+        const tipParts = [
+          acc.alias,
+          acc.maskedHint,
+          "已冻结（已暂停选号与切换）",
+          frozenReason,
+          frozenAt ? \`冻结于 \${frozenAt}\` : "",
+        ].filter(Boolean);
+        const card = el("div", { class: "pool-card is-frozen", title: tipParts.join(" · ") }, [
+          el("div", { class: "pool-top" }, [
+            el("span", { class: "pool-name", text: acc.alias }),
+            el("span", { class: "pool-badge pool-badge-frozen", text: "已冻结" }),
+          ]),
+          el("div", { class: "pool-row is-frozen" }, [
+            el("span", { text: "Gemini 5h" }),
+            el("strong", { text: "冻结" }),
+          ]),
+          el("div", { class: "bar-track is-frozen" }, [
+            el("div", { class: "bar-fill bar-fill-frozen" }),
+          ]),
+          el("div", { class: "pool-row is-frozen" }, [
+            el("span", { text: "Gemini 周" }),
+            el("strong", { text: "禁用" }),
+          ]),
+          el("div", { class: "bar-track is-frozen" }, [
+            el("div", { class: "bar-fill bar-fill-frozen" }),
+          ]),
+          el("div", { class: "pool-frozen-note", text: noteText, title: noteText }),
+        ]);
+        poolWrap.appendChild(card);
+        return;
+      }
+
       const g5 = clampPct(acc.gemini5hPct);
       const gw = clampPct(acc.geminiWeeklyPct);
+      const tierSuffix = acc.planTier && acc.planTier !== "Unknown" ? \` (\${acc.planTier})\` : "";
       const card = el("div", { class: acc.active ? "pool-card is-active" : "pool-card" }, [
         el("div", { class: "pool-top" }, [
-          el("span", { class: "pool-name", text: \`\${acc.alias} (\${acc.planTier || "Pro"})\` }),
+          el("span", { class: "pool-name", text: \`\${acc.alias}\${tierSuffix}\` }),
           acc.active
             ? el("span", { class: "pool-badge", text: "使用中" })
             : el("span", { class: "pool-hint", text: acc.maskedHint }),

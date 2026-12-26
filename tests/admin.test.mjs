@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 import { handleAdminFetch } from "../worker/admin/src/index.mjs";
 import { clearJwksCache } from "../worker/admin/src/auth.mjs";
 import { parseBulkLedgerText, validateLedgerEntry } from "../worker/admin/src/ledger-do.mjs";
+import { fetchHubOverview } from "../worker/admin/src/sources.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -682,4 +684,312 @@ test("7. Admin security audit regressions: CSRF, Content-Type, body limit, malfo
   const jsText = await jsRes.text();
   assert.ok(jsText.includes("AbortController"), "loadOverview should abort stale range requests");
   assert.ok(jsText.includes("isSafeHttpsUrl"), "admin UI should validate dynamic https URLs before setting href");
+});
+
+test("8. Hub frozen account semantics: global propagation, no cached quota leak, and frozen card UI rendering", async () => {
+  const nowMs = Date.parse("2026-12-26T09:00:00Z");
+  const frozenAtMs = nowMs - 3600_000;
+  const mockHubFetch = async () =>
+    new Response(
+      JSON.stringify({
+        frozen_accounts: [
+          {
+            account_id: "acc_a",
+            frozen: 1,
+            reason: "Google Pro 订阅失效",
+            frozen_at_ms: frozenAtMs,
+          },
+          {
+            account_id: "acc_b",
+            frozen: 0,
+            reason: "已解冻",
+          },
+        ],
+        nodes: [
+          {
+            node_id: "mac",
+            name: "MacBook",
+            os: "macos",
+            online: true,
+            active_task_ids: [],
+            max_concurrency: 4,
+            quota: {
+              active_account_id: "acc_c",
+              account_alias: "账号 C",
+              plan_tier: "Pro",
+              gemini_5h_pct: 100,
+              gemini_weekly_pct: 59.9,
+              account_pool: [
+                {
+                  id: "acc_a",
+                  alias: "账号 A",
+                  masked_hint: "mi***@gmail.com",
+                  plan_tier: "Pro",
+                  active: false,
+                  frozen: false,
+                  health_status: "healthy",
+                  gemini_5h_pct: null,
+                  gemini_weekly_pct: 100,
+                  claude_5h_pct: 80,
+                  claude_weekly_pct: 90,
+                  min_remaining_pct: 100,
+                  stale: false,
+                  last_checked_ms: nowMs - 10_000,
+                },
+                {
+                  id: "acc_b",
+                  alias: "账号 B",
+                  masked_hint: "sj***@gmail.com",
+                  plan_tier: "Pro",
+                  active: false,
+                  health_status: "healthy",
+                  gemini_5h_pct: 92.3,
+                  gemini_weekly_pct: 73.4,
+                  min_remaining_pct: 73.4,
+                  stale: false,
+                  last_checked_ms: nowMs - 60_000,
+                },
+                {
+                  id: "acc_c",
+                  alias: "账号 C",
+                  masked_hint: "es***@gmail.com",
+                  plan_tier: "Pro",
+                  active: true,
+                  health_status: "healthy",
+                  gemini_5h_pct: 100,
+                  gemini_weekly_pct: 59.9,
+                  min_remaining_pct: 59.9,
+                  stale: false,
+                  last_checked_ms: nowMs - 20_000,
+                },
+              ],
+            },
+          },
+          {
+            node_id: "win",
+            name: "Windows",
+            os: "windows",
+            online: true,
+            active_task_ids: [],
+            max_concurrency: 6,
+            quota: {
+              active_account_id: "acc_a",
+              account_alias: "账号 A",
+              plan_tier: "Pro",
+              gemini_5h_pct: 88,
+              gemini_weekly_pct: 100,
+              min_remaining_pct: 88,
+              account_pool: [
+                {
+                  id: "acc_a",
+                  alias: "账号 A",
+                  masked_hint: "mi***@gmail.com",
+                  plan_tier: "Pro",
+                  active: true,
+                  frozen: false,
+                  health_status: "healthy",
+                  gemini_5h_pct: 88,
+                  gemini_weekly_pct: 100,
+                  min_remaining_pct: 88,
+                  stale: false,
+                  last_checked_ms: nowMs - 1_000,
+                },
+                {
+                  id: "acc_b",
+                  alias: "账号 B",
+                  masked_hint: "sj***@gmail.com",
+                  plan_tier: "Pro",
+                  active: false,
+                  health_status: "collect_failed",
+                  gemini_5h_pct: 12.0,
+                  gemini_weekly_pct: 15.0,
+                  stale: true,
+                  last_checked_ms: nowMs - 5_000,
+                },
+              ],
+            },
+          },
+        ],
+        tasks: [],
+      }),
+      { status: 200 }
+    );
+
+  const hub = await fetchHubOverview(
+    { HUB_API_URL: "https://hub.esmorang.dev", HUB_READONLY_TOKEN: "ro_test_tok" },
+    { fetchImpl: mockHubFetch }
+  );
+  assert.equal(hub.status, "ok");
+
+  // Node mounted on globally frozen account must report frozen and drop cached quota
+  const macNode = hub.nodes.find((n) => n.nodeId === "mac");
+  const winNode = hub.nodes.find((n) => n.nodeId === "win");
+  assert.equal(macNode.frozen, false);
+  assert.equal(winNode.frozen, true);
+  assert.equal(winNode.healthStatus, "frozen");
+  assert.equal(winNode.quotaTier, "frozen");
+  assert.equal(winNode.gemini5hPct, null);
+  assert.equal(winNode.geminiWeeklyPct, null);
+  assert.equal(winNode.minRemainingPct, null);
+
+  // Account A must be globally frozen with all cached quotas cleared and active forced false
+  const accA = hub.accountPool.find((a) => a.id === "acc_a");
+  assert.equal(accA.frozen, true);
+  assert.equal(accA.active, false);
+  assert.equal(accA.healthStatus, "frozen");
+  assert.equal(accA.quotaTier, "frozen");
+  assert.equal(accA.frozenReason, "Google Pro 订阅失效");
+  assert.equal(accA.frozenAtMs, frozenAtMs);
+  assert.equal(accA.gemini5hPct, null);
+  assert.equal(accA.geminiWeeklyPct, null);
+  assert.equal(accA.minRemainingPct, null);
+  assert.equal(accA.claude5hPct, null);
+  assert.equal(accA.claudeWeeklyPct, null);
+
+  // Fresh B must not be overwritten by stale B with newer last_checked_ms, and frozen: 0 must not freeze B
+  const accB = hub.accountPool.find((a) => a.id === "acc_b");
+  assert.equal(accB.frozen, false);
+  assert.equal(accB.gemini5hPct, 92.3);
+  assert.equal(accB.geminiWeeklyPct, 73.4);
+
+  // Account C remains normal and active
+  const accC = hub.accountPool.find((a) => a.id === "acc_c");
+  assert.equal(accC.frozen, false);
+  assert.equal(accC.active, true);
+  assert.equal(accC.gemini5hPct, 100);
+  assert.equal(accC.geminiWeeklyPct, 59.9);
+
+  // Render real DASHBOARD_JS renderHub() against a lightweight DOM shim
+  const { ADMIN_DO } = createMockLedgerDo();
+  const BEARER = "frozen-ui-test-token";
+  const env = { ADMIN_DO, ADMIN_VERIFY_TOKEN: BEARER };
+  const headers = { Authorization: `Bearer ${BEARER}` };
+  const css = await (await handleAdminFetch(new Request("https://admin.esmorang.dev/app.css", { headers }), env)).text();
+  assert.ok(css.includes(".pool-card.is-frozen"));
+  assert.ok(css.includes(".pool-badge-frozen"));
+  assert.ok(css.includes(".bar-track.is-frozen"));
+  assert.ok(css.includes(".bar-fill-frozen"));
+
+  const js = await (await handleAdminFetch(new Request("https://admin.esmorang.dev/app.js", { headers }), env)).text();
+  function makeNode(tag) {
+    const attrs = {};
+    const children = [];
+    return {
+      tagName: tag,
+      className: "",
+      textContent: "",
+      hidden: false,
+      disabled: false,
+      value: "",
+      dataset: {},
+      style: {
+        setProperty(k, v) {
+          this[k] = String(v);
+        },
+      },
+      attrs,
+      children,
+      setAttribute(k, v) {
+        attrs[k] = String(v);
+      },
+      appendChild(c) {
+        children.push(c);
+        return c;
+      },
+      append(...cs) {
+        children.push(...cs);
+      },
+      replaceChildren(...cs) {
+        children.length = 0;
+        children.push(...cs);
+      },
+      addEventListener() {},
+      classList: { toggle() {} },
+    };
+  }
+  function nodeText(n) {
+    if (!n) return "";
+    if (typeof n === "string") return n;
+    return [n.textContent || "", ...(n.children || []).map(nodeText)].join(" ");
+  }
+  const elements = new Map();
+  const getEl = (sel) => {
+    if (!elements.has(sel)) elements.set(sel, makeNode("div"));
+    return elements.get(sel);
+  };
+  const sandbox = {
+    URL,
+    Date,
+    Math,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    AbortController,
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ analytics: { status: "unconfigured", days: 7 }, kb: { status: "error" }, hub, linlin: null, redeem: null }) }),
+    document: {
+      querySelector: getEl,
+      querySelectorAll: () => [],
+      createElement: makeNode,
+      createTextNode: (t) => String(t),
+      createElementNS: (_ns, tag) => makeNode(tag),
+    },
+    location: { reload() {} },
+  };
+  vm.runInNewContext(`${js}\n;globalThis.__renderHub = renderHub;`, sandbox);
+  sandbox.__renderHub(hub);
+
+  assert.equal(getEl("#hub-pool-summary").textContent, "2/3 可用 · 1 冻结");
+  assert.equal(getEl("#kpi-hub-sub").textContent, "账号 C · 5h 100% / 周 60%");
+
+  const nodePills = getEl("#hub-nodes").children;
+  assert.equal(nodePills[0].className, "node-pill");
+  assert.equal(nodePills[1].className, "node-pill is-frozen");
+  assert.ok(nodeText(nodePills[1]).includes("已冻结"));
+
+  const cards = getEl("#hub-pool").children;
+  assert.equal(cards.length, 3);
+  const cardA = cards[0];
+  const cardAText = nodeText(cardA);
+  assert.equal(cardA.className, "pool-card is-frozen");
+  assert.ok(cardAText.includes("账号 A"));
+  assert.ok(cardAText.includes("已冻结"));
+  assert.ok(cardAText.includes("冻结"));
+  assert.ok(cardAText.includes("禁用"));
+  assert.ok(cardAText.includes("Google Pro 订阅失效"));
+  assert.equal(cardAText.includes("(Pro)"), false, "frozen card must not show (Pro) label");
+  assert.equal(cardAText.includes("100%"), false, "frozen card must not display cached 100% quota");
+  assert.ok(cardA.attrs.title.includes("mi***@gmail.com"));
+  const frozenTracks = cardA.children.filter((c) => c.className === "bar-track is-frozen");
+  assert.equal(frozenTracks.length, 2, "frozen card must render 2 grayed-out tracks");
+  assert.ok(frozenTracks.every((t) => t.children[0].className === "bar-fill bar-fill-frozen" && !t.children[0].style.width));
+
+  const cardB = cards[1];
+  const cardBText = nodeText(cardB);
+  assert.equal(cardB.className, "pool-card");
+  assert.ok(cardBText.includes("账号 B (Pro)"));
+  assert.ok(cardBText.includes("sj***@gmail.com"));
+  assert.ok(cardBText.includes("92.3%"));
+  assert.ok(cardBText.includes("73.4%"));
+
+  const cardC = cards[2];
+  const cardCText = nodeText(cardC);
+  assert.equal(cardC.className, "pool-card is-active");
+  assert.ok(cardCText.includes("账号 C (Pro)"));
+  assert.ok(cardCText.includes("使用中"));
+  assert.ok(cardCText.includes("100%"));
+  assert.ok(cardCText.includes("59.9%"));
+
+  // All-frozen pool must not leak a frozen account into KPI subtitle
+  sandbox.__renderHub({ ...hub, accountPool: [accA] });
+  assert.equal(getEl("#kpi-hub-sub").textContent, "共享池 1 个账号已全部冻结");
+  assert.equal(getEl("#hub-pool-summary").textContent, "0/1 可用 · 1 冻结");
+
+  // Unknown planTier on non-frozen account must not fabricate (Pro)
+  sandbox.__renderHub({
+    ...hub,
+    accountPool: [{ ...accB, planTier: "Unknown" }],
+  });
+  assert.equal(nodeText(getEl("#hub-pool").children[0]).includes("(Pro)"), false);
 });

@@ -288,6 +288,67 @@ export async function fetchKbRanking(env, { fetchImpl = fetch } = {}) {
 /**
  * 3. ESMORANG Agent Hub overview via read-only token
  */
+function toNullableNumber(v) {
+  if (v === undefined || v === null || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function isRawAccountFrozen(acc) {
+  return Boolean(acc && (acc.frozen === true || acc.health_status === "frozen" || acc.quota_tier === "frozen"));
+}
+
+function recordFrozenEntry(map, rawId, reason = "", frozenAtMs = 0) {
+  const id = String(rawId || "").trim().slice(0, 64);
+  if (!id) return;
+  const nextReason = String(reason || "").trim().slice(0, 120);
+  const rawTs = Number(frozenAtMs);
+  const nextTs = Number.isFinite(rawTs) && rawTs > 0 ? Math.floor(rawTs) : 0;
+  const prev = map.get(id);
+  if (!prev) {
+    map.set(id, { reason: nextReason, frozenAtMs: nextTs });
+  } else {
+    if (!prev.reason && nextReason) prev.reason = nextReason;
+    if (!prev.frozenAtMs && nextTs) prev.frozenAtMs = nextTs;
+  }
+}
+
+function buildGlobalFrozenMap(stateJson, rawNodes) {
+  const map = new Map();
+  const topFrozen = Array.isArray(stateJson?.frozen_accounts) ? stateJson.frozen_accounts : [];
+  for (const f of topFrozen) {
+    if (typeof f === "string") {
+      recordFrozenEntry(map, f);
+    } else if (f && f.frozen !== false && f.frozen !== 0) {
+      recordFrozenEntry(map, f.account_id || f.id, f.reason, f.frozen_at_ms);
+    }
+  }
+  for (const n of rawNodes) {
+    const q = n?.quota;
+    if (!q || typeof q !== "object") continue;
+    if (Array.isArray(q.frozen_accounts)) {
+      for (const f of q.frozen_accounts) {
+        if (typeof f === "string") {
+          recordFrozenEntry(map, f);
+        } else if (f && f.frozen !== false && f.frozen !== 0) {
+          recordFrozenEntry(map, f.account_id || f.id, f.reason, f.frozen_at_ms);
+        }
+      }
+    }
+    if ((q.frozen === true || q.health_status === "frozen" || q.quota_tier === "frozen") && q.active_account_id) {
+      recordFrozenEntry(map, q.active_account_id, q.frozen_reason, 0);
+    }
+    if (Array.isArray(q.account_pool)) {
+      for (const acc of q.account_pool) {
+        if (isRawAccountFrozen(acc)) {
+          recordFrozenEntry(map, acc?.id || acc?.alias, acc?.frozen_reason, acc?.frozen_at_ms);
+        }
+      }
+    }
+  }
+  return map;
+}
+
 export async function fetchHubOverview(env, { fetchImpl = fetch } = {}) {
   const hubBase = String(env?.HUB_API_URL || "https://hub.esmorang.dev").replace(/\/+$/, "");
   const token = String(env?.HUB_READONLY_TOKEN || "").trim();
@@ -332,75 +393,160 @@ export async function fetchHubOverview(env, { fetchImpl = fetch } = {}) {
     }
 
     const rawNodes = Array.isArray(res.json.nodes) ? res.json.nodes : [];
-    const nodes = rawNodes.map((n) => ({
-      nodeId: String(n?.node_id || ""),
-      name: String(n?.name || n?.node_id || ""),
-      os: String(n?.os || ""),
-      online: Boolean(n?.online),
-      draining: Boolean(n?.draining),
-      activeCount: Array.isArray(n?.active_task_ids) ? n.active_task_ids.length : n?.active_task_id ? 1 : 0,
-      maxConcurrency: Number(n?.max_concurrency) || 1,
-      queuedCount: Number(n?.queued_count) || 0,
-      lastSeenMs: Number(n?.last_seen_ms) || 0,
-      activeAccountAlias: String(n?.quota?.account_alias || ""),
-      planTier: String(n?.quota?.plan_tier || ""),
-      minRemainingPct:
-        n?.quota?.min_remaining_pct !== undefined && n?.quota?.min_remaining_pct !== null
-          ? Number(n.quota.min_remaining_pct)
-          : null,
-      gemini5hPct:
-        n?.quota?.gemini_5h_pct !== undefined && n?.quota?.gemini_5h_pct !== null
-          ? Number(n.quota.gemini_5h_pct)
-          : null,
-      geminiWeeklyPct:
-        n?.quota?.gemini_weekly_pct !== undefined && n?.quota?.gemini_weekly_pct !== null
-          ? Number(n.quota.gemini_weekly_pct)
-          : null,
-    }));
+    const globalFrozenMap = buildGlobalFrozenMap(res.json, rawNodes);
 
-    // Merge shared account pool across nodes (preferring fresher non-stale records)
+    const nodes = rawNodes.map((n) => {
+      const q = n?.quota && typeof n.quota === "object" ? n.quota : null;
+      const activeAccountId = String(q?.active_account_id || "").trim();
+      const nodeFrozenMeta = activeAccountId ? globalFrozenMap.get(activeAccountId) || null : null;
+      const nodeFrozen = Boolean(
+        q?.frozen === true || q?.health_status === "frozen" || q?.quota_tier === "frozen" || nodeFrozenMeta
+      );
+      return {
+        nodeId: String(n?.node_id || ""),
+        name: String(n?.name || n?.node_id || ""),
+        os: String(n?.os || ""),
+        online: Boolean(n?.online),
+        draining: Boolean(n?.draining),
+        activeCount: Array.isArray(n?.active_task_ids) ? n.active_task_ids.length : n?.active_task_id ? 1 : 0,
+        maxConcurrency: Number(n?.max_concurrency) || 1,
+        queuedCount: Number(n?.queued_count) || 0,
+        lastSeenMs: Number(n?.last_seen_ms) || 0,
+        activeAccountId,
+        activeAccountAlias: String(q?.account_alias || ""),
+        planTier: String(q?.plan_tier || ""),
+        frozen: nodeFrozen,
+        frozenReason: nodeFrozen ? String(nodeFrozenMeta?.reason || q?.frozen_reason || "").trim().slice(0, 120) : "",
+        healthStatus: nodeFrozen ? "frozen" : String(q?.health_status || "unknown"),
+        quotaTier: nodeFrozen ? "frozen" : String(q?.quota_tier || ""),
+        minRemainingPct: nodeFrozen ? null : toNullableNumber(q?.min_remaining_pct),
+        gemini5hPct: nodeFrozen ? null : toNullableNumber(q?.gemini_5h_pct),
+        geminiWeeklyPct: nodeFrozen ? null : toNullableNumber(q?.gemini_weekly_pct),
+      };
+    });
+
+    // Merge shared account pool across nodes (matching Hub's freshness and global frozen rules)
     const poolMap = new Map();
     for (const n of rawNodes) {
       const pool = Array.isArray(n?.quota?.account_pool) ? n.quota.account_pool : [];
       for (const acc of pool) {
-        const id = String(acc?.id || acc?.alias || "");
+        const id = String(acc?.id || acc?.alias || "").trim();
         if (!id) continue;
         const checkedMs = Number(acc?.last_checked_ms) || 0;
+        const minPct = toNullableNumber(acc?.min_remaining_pct);
+        const g5hPct = toNullableNumber(acc?.gemini_5h_pct);
+        const gWeekPct = toNullableNumber(acc?.gemini_weekly_pct);
+        const c5hPct = toNullableNumber(acc?.claude_5h_pct);
+        const cWeekPct = toNullableNumber(acc?.claude_weekly_pct);
         const existing = poolMap.get(id);
-        if (!existing || (!acc.stale && existing.stale) || checkedMs > existing.lastCheckedMs) {
-          poolMap.set(id, {
-            id,
-            alias: String(acc?.alias || id),
-            maskedHint: String(acc?.masked_hint || ""),
-            planTier: String(acc?.plan_tier || ""),
-            active: Boolean(acc?.active),
-            minRemainingPct:
-              acc?.min_remaining_pct !== undefined && acc?.min_remaining_pct !== null
-                ? Number(acc.min_remaining_pct)
-                : null,
-            gemini5hPct:
-              acc?.gemini_5h_pct !== undefined && acc?.gemini_5h_pct !== null ? Number(acc.gemini_5h_pct) : null,
-            geminiWeeklyPct:
-              acc?.gemini_weekly_pct !== undefined && acc?.gemini_weekly_pct !== null
-                ? Number(acc.gemini_weekly_pct)
-                : null,
-            claude5hPct:
-              acc?.claude_5h_pct !== undefined && acc?.claude_5h_pct !== null ? Number(acc.claude_5h_pct) : null,
-            claudeWeeklyPct:
-              acc?.claude_weekly_pct !== undefined && acc?.claude_weekly_pct !== null
-                ? Number(acc.claude_weekly_pct)
-                : null,
-            healthStatus: String(acc?.health_status || "unknown"),
-            stale: Boolean(acc?.stale),
-            quotaErrorBackoff: Boolean(acc?.quota_error_backoff),
-            lastCheckedMs: checkedMs,
-          });
-        } else if (acc?.active) {
-          existing.active = true;
+        const hasMetric = g5hPct !== null || gWeekPct !== null || minPct !== null;
+        const prevHasMetric = existing
+          ? existing.gemini5hPct !== null || existing.geminiWeeklyPct !== null || existing.minRemainingPct !== null
+          : false;
+        const recFresh = hasMetric && !acc?.stale;
+        const prevFresh = existing ? prevHasMetric && !existing.stale : false;
+        const shouldReplace =
+          !existing ||
+          (recFresh && !prevFresh) ||
+          (recFresh === prevFresh && hasMetric && (!prevHasMetric || checkedMs > existing.lastCheckedMs)) ||
+          (recFresh === prevFresh && hasMetric === prevHasMetric && checkedMs > existing.lastCheckedMs);
+
+        const incoming = {
+          id,
+          alias: String(acc?.alias || id),
+          maskedHint: String(acc?.masked_hint || ""),
+          planTier: String(acc?.plan_tier || ""),
+          planTierSource: String(acc?.plan_tier_source || ""),
+          active: Boolean(acc?.active),
+          frozen: isRawAccountFrozen(acc),
+          frozenReason: String(acc?.frozen_reason || "").trim().slice(0, 120),
+          frozenAtMs: Number(acc?.frozen_at_ms) > 0 ? Math.floor(Number(acc.frozen_at_ms)) : 0,
+          quotaTier: String(acc?.quota_tier || ""),
+          minRemainingPct: minPct,
+          gemini5hPct: g5hPct,
+          geminiWeeklyPct: gWeekPct,
+          claude5hPct: c5hPct,
+          claudeWeeklyPct: cWeekPct,
+          healthStatus: String(acc?.health_status || "unknown"),
+          stale: Boolean(acc?.stale),
+          quotaErrorBackoff: Boolean(acc?.quota_error_backoff),
+          lastCheckedMs: checkedMs,
+        };
+
+        if (shouldReplace) {
+          const merged = { ...incoming };
+          if (existing) {
+            merged.active = Boolean(existing.active || incoming.active);
+            merged.frozen = Boolean(existing.frozen || incoming.frozen);
+            if (!merged.frozenReason && existing.frozenReason) merged.frozenReason = existing.frozenReason;
+            if (!merged.frozenAtMs && existing.frozenAtMs) merged.frozenAtMs = existing.frozenAtMs;
+            if (!merged.maskedHint && existing.maskedHint) merged.maskedHint = existing.maskedHint;
+            if (!merged.planTier || merged.planTier === "Unknown") {
+              if (existing.planTier && existing.planTier !== "Unknown") {
+                merged.planTier = existing.planTier;
+                merged.planTierSource = existing.planTierSource || merged.planTierSource;
+              }
+            } else if (
+              existing.planTierSource === "live_probe" &&
+              merged.planTierSource !== "live_probe" &&
+              existing.planTier &&
+              existing.planTier !== "Unknown"
+            ) {
+              merged.planTier = existing.planTier;
+              merged.planTierSource = "live_probe";
+            }
+          }
+          poolMap.set(id, merged);
+        } else if (existing) {
+          if (incoming.active) existing.active = true;
+          if (incoming.frozen) existing.frozen = true;
+          if (!existing.frozenReason && incoming.frozenReason) existing.frozenReason = incoming.frozenReason;
+          if (!existing.frozenAtMs && incoming.frozenAtMs) existing.frozenAtMs = incoming.frozenAtMs;
+          if (!existing.maskedHint && incoming.maskedHint) existing.maskedHint = incoming.maskedHint;
+          if (!existing.planTier || existing.planTier === "Unknown") {
+            if (incoming.planTier && incoming.planTier !== "Unknown") {
+              existing.planTier = incoming.planTier;
+              existing.planTierSource = incoming.planTierSource || existing.planTierSource;
+            }
+          } else if (
+            incoming.planTierSource === "live_probe" &&
+            existing.planTierSource !== "live_probe" &&
+            incoming.planTier &&
+            incoming.planTier !== "Unknown"
+          ) {
+            existing.planTier = incoming.planTier;
+            existing.planTierSource = "live_probe";
+          }
         }
       }
     }
-    const accountPool = Array.from(poolMap.values()).sort((a, b) => a.id.localeCompare(b.id));
+
+    const accountPool = Array.from(poolMap.values())
+      .map((acc) => {
+        const frozenMeta = globalFrozenMap.get(acc.id) || null;
+        const isFrozen = Boolean(
+          acc.frozen || acc.healthStatus === "frozen" || acc.quotaTier === "frozen" || frozenMeta
+        );
+        if (!isFrozen) return acc;
+        return {
+          ...acc,
+          active: false,
+          frozen: true,
+          frozenReason: String(frozenMeta?.reason || acc.frozenReason || "").trim().slice(0, 120),
+          frozenAtMs: Number(frozenMeta?.frozenAtMs || acc.frozenAtMs || 0),
+          healthStatus: "frozen",
+          quotaTier: "frozen",
+          stale: false,
+          quotaErrorBackoff: false,
+          // Never expose historical cached quota as available quota for frozen accounts
+          minRemainingPct: null,
+          gemini5hPct: null,
+          geminiWeeklyPct: null,
+          claude5hPct: null,
+          claudeWeeklyPct: null,
+        };
+      })
+      .sort((a, b) => a.id.localeCompare(b.id));
 
     const rawTasks = Array.isArray(res.json.tasks) ? res.json.tasks : [];
     const tasksSummary = {

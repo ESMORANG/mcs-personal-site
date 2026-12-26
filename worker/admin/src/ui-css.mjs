@@ -657,6 +657,13 @@ a:hover { text-decoration: underline; }
 
 .dot.is-online { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
 
+.node-pill.is-frozen {
+  border-style: dashed;
+  border-color: #CFCFD4;
+  background: #F3F2ED;
+  opacity: 0.85;
+}
+
 .node-name { font-weight: 600; font-size: 13.5px; line-height: 1.25; }
 .node-meta { font-size: 11.5px; color: var(--muted); font-family: var(--font-mono); white-space: nowrap; }
 
@@ -679,6 +686,15 @@ a:hover { text-decoration: underline; }
   background: #F5F9FE;
 }
 
+.pool-card.is-frozen {
+  border-style: dashed;
+  border-color: #C7C9CE;
+  background: #F2F1EC;
+  opacity: 0.82;
+}
+
+.pool-card.is-frozen .pool-name { color: var(--muted); }
+
 .pool-top {
   display: flex;
   align-items: center;
@@ -697,6 +713,12 @@ a:hover { text-decoration: underline; }
   background: var(--cobalt);
   color: #fff;
   flex-shrink: 0;
+}
+
+.pool-badge-frozen {
+  background: #E5E7EB;
+  color: #4B5563;
+  border: 1px solid #D1D5DB;
 }
 
 .pool-hint {
@@ -720,6 +742,29 @@ a:hover { text-decoration: underline; }
 }
 
 .pool-row strong { color: var(--ink); font-weight: 600; }
+.pool-row.is-frozen strong { color: var(--muted); font-weight: 500; }
+
+.bar-track.is-frozen {
+  background: repeating-linear-gradient(-45deg, #E5E4DF, #E5E4DF 4px, #EFECE6 4px, #EFECE6 8px);
+  border: 1px solid #D9D8D1;
+}
+
+.bar-fill-frozen {
+  width: 0;
+  background: #9CA3AF;
+}
+
+.pool-frozen-note {
+  margin-top: 7px;
+  padding-top: 5px;
+  border-top: 1px dashed #D5D4CD;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 .task-list {
   list-style: none;
